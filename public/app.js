@@ -1,0 +1,53 @@
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)]
+const ar=document.documentElement.lang==='ar',t=(a,b)=>ar?b:a
+const message=msg=>{const el=$('#message');el.hidden=false;el.textContent=msg}
+for(const el of $$('[data-open]'))el.onclick=()=>{const dlg=$('#'+el.dataset.open);dlg.showModal();dlg.addEventListener('close',()=>el.focus(),{once:true})}
+for(const el of $$('[data-close]'))el.onclick=()=>el.closest('dialog').close()
+for(const el of $$('[data-print]'))el.onclick=()=>window.print()
+for(const el of $$('[data-pic]'))el.onclick=()=>$$('.primary').forEach(pic=>pic.src=el.querySelector('img').src)
+for(const el of $$('.flip'))el.onclick=()=>el.closest('article').classList.toggle('turn')
+for(const el of $$('img')){const fallback=()=>{el.alt=t('Image unavailable','الصورة مش متاحة');el.classList.add('missing')};el.onerror=fallback;if(el.complete&&!el.naturalWidth)fallback()}
+let n=0
+function rotate(delta){
+ n=(n+4+delta)%4
+ const i=$('#hero');i.removeAttribute('srcset');i.src='/p/'+['hero','0b','8','8b'][n]+'.webp'
+ i.alt=$('[data-caption]').textContent=t('Meridian · ','ميريديان · ')+(n<2?t('Midnight','كحلي'):t('Blue','أزرق'))+(n%2?t(' / Back',' / خلف'):'')
+}
+for(const el of $$('[data-frame]'))el.onclick=()=>rotate(+el.dataset.frame)
+for(const el of $$('.show,.images,#zoom,.picture')){
+ let start
+ el.onpointerdown=ev=>{start=ev};el.ondragstart=()=>false
+ el.onpointerup=ev=>{
+ if(!start)return
+ const dx=start.clientX-ev.clientX
+ if(el.id==='zoom'&&ev.clientY-start.clientY>85)el.close()
+ if(Math.abs(dx)>45){
+ el.addEventListener('click',event=>{event.preventDefault();event.stopImmediatePropagation()},{once:true,capture:true})
+ if(el.classList.contains('show'))rotate(Math.sign(dx))
+ else if(el.closest('.card'))el.closest('.card').classList.toggle('turn')
+ else{const pics=$$('.product .thumbs:first-of-type button');if(pics.length)pics[(pics.findIndex(b=>b.firstChild.src===$('.primary').src)+pics.length+Math.sign(dx))%pics.length].click()}
+ }
+ start=null}
+}
+if($('#zoom'))$('#zoom img').onclick=()=>$('#zoom').classList.toggle('big')
+for(const el of $$('[data-time]')){
+ const update=()=>{const s=Math.max(0,Math.ceil((Number(el.dataset.time)-Date.now())/1000));el.textContent=s?Math.floor(s/60)+'m '+s%60+'s':t('Time elapsed','انتهى الوقت')}
+ update();setInterval(update,1000)
+}
+for(const el of $$('form'))el.addEventListener('submit',()=>{
+ el.setAttribute('aria-busy','true')
+ setTimeout(()=>message(t('Still working…','لحظة لو سمحت…')),2500)
+ if(el.method==='post')localStorage.setItem('021:sync',Date.now())
+})
+onstorage=ev=>{if(ev.key==='021:sync'&&!$('input:focus'))setTimeout(()=>location.reload(),550)}
+onoffline=()=>message(t('Offline. Check your connection and retry.','ما فيش اتصال. تأكد من الشبكة وعاود.'))
+ononline=()=>location.reload()
+onpageshow=ev=>{if(ev.persisted)location.reload()}
+const loc=location.pathname.slice(3)+location.search
+addEventListener('pagehide',()=>sessionStorage.setItem('021:'+loc,scrollY))
+if(performance.getEntriesByType('navigation')[0]?.type==='back_forward'||sessionStorage.getItem('021:restore')===loc){
+ sessionStorage.removeItem('021:restore');scrollTo(0,Number(sessionStorage.getItem('021:'+loc)))
+}
+for(const a of $$('.lang'))a.onclick=()=>sessionStorage.setItem('021:restore',loc)
+for(const file of ['tools','mirror','office'])if($('[data-'+file+']')) import('/'+file+'.js').catch(()=>message(t('Unavailable. Try the manual options.','جرّب الاختيارات اليدوية.')))
+

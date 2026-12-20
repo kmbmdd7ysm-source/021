@@ -1,0 +1,1 @@
+ALTER SCHEMA cv021_archived RENAME TO cv021;

@@ -1,0 +1,18 @@
+
+> test
+> node --test test/*.test.ts
+
+✔ F18 | serializable PostgreSQL last unit and cross-tenant isolation (2920.929583ms)
+✔ stale quote, unavailable size, COD zone, duplicate tab submission, secure ownership (1.953084ms)
+✔ abandon, late signed event, duplicate and out-of-order reversal prevention (2.038612ms)
+✔ transfer review, rejected deposit, duplicate digest, cart preserved (0.664652ms)
+✔ F48 | split parcel, partial cancel, return exchange, F10 reversal, failed refund retry (1.769627ms)
+✔ COD settlement and append-only corrections (0.744903ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3212.824129
