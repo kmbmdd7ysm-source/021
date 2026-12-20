@@ -3,3 +3,7 @@ dist/
 node_modules/
 .cache/
 .env
+.env.*
+!.env.example
+.vercel/
+.deployment/

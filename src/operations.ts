@@ -1,3 +1,4 @@
+import { issue } from './lots.ts'
 import { restricted } from './releases.ts'
 import { campaignReport } from './service.ts'
 import { all, check, taxonomy, day, get, id, row, type Data, type Dict, type Row } from './model.ts'
@@ -78,7 +79,18 @@ export function receive(
     d,
     'lot',
     '021',
-    { sku, remaining: String(qty), value: String(landed), ordinal: String(lots.length + 1), ref },
+    {
+      sku,
+      received: String(qty),
+      purchase: String(total),
+      freight: String(freight),
+      customs: String(customs),
+      handling: String(handling),
+      remaining: String(qty),
+      value: String(landed),
+      ordinal: String(lots.length + 1),
+      ref,
+    },
     'open',
   )
   post(d, r.id, 'Inventory', 'Supplier payable', total)
@@ -97,13 +109,24 @@ export function balance(d: Data) {
   }
   const sum = (...keys: string[]) => keys.reduce((s, k) => s + (accounts[k] || 0), 0)
   const gross = -sum('Revenue', 'Shipping', 'Wrapping', 'Discounts', 'Returns', 'COGS')
-  const contribution = gross - sum('Packaging', 'Fees', 'Subsidy', 'Campaign', 'Partner', 'Chargeback','Delivery expense','Return expense')
+  const contribution =
+    gross -
+    sum(
+      'Packaging',
+      'Fees',
+      'Subsidy',
+      'Campaign',
+      'Partner',
+      'Chargeback',
+      'Delivery expense',
+      'Return expense',
+    )
   return {
     accounts,
     check: all(accounts).reduce((s, x) => s + x, 0),
     gross,
     contribution,
-    net: contribution - sum('Expenses','FX'),
+    net: contribution - sum('Expenses', 'FX'),
   }
 }
 export function rewards(d: Data, now = Date.now()) {
@@ -118,6 +141,21 @@ export function rewards(d: Data, now = Date.now()) {
       continue
     if (r.state === 'reversed' && r.data.post) {
       if (!all(d.posts).some((p) => p.reverses === r.data.post)) reverse(d, r.data.post)
+      if (
+        all(d.rows).some((x) => x.kind === 'remittance' && x.data.item === r.data.post) &&
+        !r.data.recovery
+      ) {
+        const original = d.posts[r.data.post]
+        r.data.recovery = post(
+          d,
+          o.id,
+          'Partner receivable',
+          'Partner payable',
+          original.amount,
+          original.currency,
+          original.fx,
+        )!.id
+      }
       r.state = 'corrected'
     }
     if (
@@ -254,9 +292,24 @@ export function insight(d: Data, now = Date.now()) {
     replenishment,
     drift: drift(d),
     queue: all(d.jobs).filter((j) => j.state !== 'done').length,
+    alerts: {
+      failedJobs: all(d.jobs).filter((j) => j.state === 'failed').length,
+      overdueRefunds: all(d.jobs).filter(
+        (j) => j.kind === 'refund' && j.state !== 'done' && now - j.at > day,
+      ).length,
+      pendingCarrier: rows.filter((r) => r.kind === 'failed delivery' && r.state === 'awaiting finance')
+        .length,
+      pendingInspection: rows.filter((r) => r.kind === 'inspection' && r.state === 'pending').length,
+      lowStock: replenishment.filter((r) => r.buy > 0).length,
+      overdueHolds: orders.filter((o) => o.status === 'holding' && o.expires <= now).length,
+    },
     stuck: orders
       .filter(
-        (o) => o.status === 'confirmed' && o.parcels.some((p) => p.stage !== 'delivered' && p.eta < now),
+        (o) =>
+          o.status === 'confirmed' &&
+          o.parcels.some(
+            (p) => !['delivered', 'returned', 'cancelled'].includes(p.stage) && p.eta < now,
+          ),
       )
       .map((x) => x.id),
   }
@@ -354,6 +407,18 @@ export function ticket(d: Data, r: Row, b: Dict<string>) {
       ].includes(r.kind),
   )
   const { next } = b
+  if (
+    r.kind === 'restore' &&
+    ['intake', 'cleaning', 'reshaped', 'returning', 'closed', 'condition'].includes(next)
+  ) {
+    check(b.response && d.cfg.trained === 'sandbox')
+    const previous = JSON.parse(r.data.custody || '[]')
+    r.data.custody = JSON.stringify([
+      ...previous,
+      { at: Date.now(), stage: next, reference: b.response },
+    ])
+    row(d, 'custody', r.owner, { case: r.id, reference: b.response }, next, 0, 'events')
+  }
   if (next === 'quoted') {
     check(
       ['finder', 'team', 'custom', 'restore'].includes(r.kind) &&
@@ -441,17 +506,23 @@ export function ticket(d: Data, r: Row, b: Dict<string>) {
 }
 export function pos(d: Data, staff: string, barcode: string, cash: number) {
   const v = all(d.variants).find((v) => v.barcode === barcode)
-  check(v && v.available > 0 && cash === v.price.LYD)
+  check(v && v.mode === 'ready' && !restricted(d, v.id) && v.available > 0 && cash === v.price.LYD)
   const shift = row(
     d,
     'shift',
     staff,
-    { channel: 'POS', location: 'LY-LAB', cash: String(cash), sku: v.id, barcode },
+    { channel: 'POS', location: d.cfg.location, cash: String(cash), sku: v.id, barcode },
     'open',
   )
   v.available--
   post(d, shift.id, 'Cash', 'Revenue', cash)
-  post(d, shift.id, 'COGS', 'Inventory', v.cost)
+  post(
+    d,
+    shift.id,
+    'COGS',
+    'Inventory',
+    all(d.rows).some((r) => r.kind === 'lot' && r.data.sku === v.id) ? issue(d, v.id, 1) : v.cost,
+  )
   return shift
 }
 export function closeShift(d: Data, r: Row, counted: number) {

@@ -1,0 +1,11 @@
+log Graph successfully started running.
+error INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+warning [.WebGL-0x280400fa4200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+warning [.WebGL-0x280400fa9600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+warning [.WebGL-0x280400fa4200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+warning [.WebGL-0x280400fa9600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+log Graph finished closing successfully.
+log Graph successfully started running.
+error INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+log Graph finished closing successfully.
+F02 PASS · fixture stream only, local model startup, switch, double capture, erase, lost and reacquired landmarks, orientation event, revoked track, restart, stopped track

@@ -1,0 +1,2 @@
+verify	Exercise production-build test isolation with hosted settings	2026-12-20T03:05:48.9774343Z PASS server-src/modules/cv021/cv021.spec.ts
+verify	Tests	2026-12-20T03:06:15.5373341Z PASS server-src/modules/cv021/cv021.spec.ts

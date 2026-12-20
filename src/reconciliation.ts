@@ -49,7 +49,7 @@ export function reconcile(d: Data, o: Order, b: Dict<string>, staff: string) {
     case 'chargeback':
       check(
         o.status === 'complete' &&
-          !['bank', 'cod'].includes(o.method) &&
+          !['bank', 'cod', 'credit'].includes(o.method) &&
           n <= o.paid - o.refunded - summary.chargebacks,
       )
       entry('Chargeback', 'Bank', n)

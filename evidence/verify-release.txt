@@ -1,0 +1,90 @@
+
+> verify
+> npm run lint && npm run types && npm run build && npm test
+
+
+> lint
+> eslint src public/*.js
+
+
+> types
+> tsc --noEmit
+
+
+> build
+> tsc && node tools/build.mjs
+
+
+> test
+> node --test test/*.test.ts
+
+5 grounded query samples · ms 6.306893000000002 external model calls 0
+✔ F01, F15 | chart boundary, inches, known, no chart and fit memory (18.318371ms)
+✔ F21 | dialect, natural ceiling, mixed and typo; F17 triple facets (9.961887ms)
+✔ F03 | Finder stock first, case, private quote expiry and reprice (15.651929ms)
+✔ F04 F22 F23 F24 F25 | rank, total budget, wardrobe and deletion (2.332018ms)
+✔ F05 F47 | embroidery limits, team sizes and proof approvals (2.954316ms)
+✔ F06 F09 F29 F32 F40 | fulfillment, numbered passport, scoped QR, annual share and revoke (3.478848ms)
+✔ F07 | gift size swap, private destination and expiration (1.342485ms)
+✔ F08 F11 F12 F13 | compare two matching views, like, undo, opt out (1.318008ms)
+✔ F14 F33 | moderation and removal require consent (0.544532ms)
+✔ F16 F39 | ballot dedup, revocation and expired week (0.634157ms)
+✔ F19 | target threshold, consent, dedup and quiet hours (0.696601ms)
+✔ F20 F31 | compatible two pack, real saving and Black eligibility (0.842221ms)
+✔ F26 F49 | service authorization, private packing order confirmation, expiry (5.66106ms)
+✔ F27 | permission denials, bulk count preview and drift evidence (1.68335ms)
+✔ F36 F37 F38 F41 F42 | codes, caps, self-referral, held commission and return (6.098248ms)
+✔ F43 F44 F45 F46 | material guide, prototype capacity and intake gate (2.373039ms)
+✔ CV CMS invalid links, schedule, rollback, barcode shift and close (1.116574ms)
+✔ two lots and landed costs, split advance, fulfillment, return, settlement (2.75133ms)
+✔ F41 F42 | rights review and finance separation, per-item share and disputed settlement reversal (4.461359ms)
+✔ Statement matching | bank, carrier COD and refund settlement with no duplicate credit (5.004049ms)
+✔ F03 F26 | quote to checkout, staff-confirmed address change and private order replies (13.267162ms)
+✔ F18 | serializable PostgreSQL last unit and cross-tenant isolation (4057.242731ms)
+✔ stale quote, unavailable size, COD zone, duplicate tab submission, secure ownership (2.229072ms)
+✔ abandon, late signed event, duplicate and out-of-order reversal prevention (2.560452ms)
+✔ transfer review, rejected deposit, duplicate digest, cart preserved (0.96788ms)
+✔ F48 | split parcel, partial cancel, return exchange, F10 reversal, failed refund retry (2.35416ms)
+✔ COD settlement and append-only corrections (1.1068ms)
+✔ F50 | reselect, merge, secret authentication, cap quantities and preferences (8.471599ms)
+✔ F47 F05 | proposal approval and team test deposit, full settlement and production gate (24.939969ms)
+✔ F44 | trained fixture, condition quote, custody and return (1.76377ms)
+✔ F10 | margin floor for free shipping and loyalty expiry (1.137155ms)
+✔ F29 | deterministic full-set reward, seven passport numbers and one posting (3.781804ms)
+✔ F28 F31 F38 F43 F45 F46 | packaging layers, prototype assets and QR suite (6.125104ms)
+✔ F30 F33 F34 F35 F39 F40 F41 F42 | message pairs, campaign formats and portrait register (5.353646ms)
+✔ F18 payments | regional capabilities and dead letter (1.36563ms)
+✔ Weighted stock valuation and staging SEO controls (1.383767ms)
+✔ F12 F20 F22 F25 F39 F40 | personal advice, age limits, purchase review votes and recap (121.044968ms)
+✔ F07 F09 | gift differences in either direction, renewal and private passport history (49.766276ms)
+✔ F10 F36 | drop windows, exclusive stock, attempted bypass, lapse, release and one per customer (8.313421ms)
+✔ CMS | role-gated drafts, checks, preview, scheduling and withdrawal (45.804932ms)
+✔ F21 | Libyan, English, numeral systems, typos, teams, ceilings and hard stock filters (212.449757ms)
+✔ F27 | private demand and return reasons are aggregated (3.315822ms)
+✔ F28 F31 | unbranded outer cartons, locking insert and one-cap Black limit (2.769287ms)
+✔ F04 F22 | three-neighbor recommendation ignores opted-out history and cannot change eligibility (1.69701ms)
+✔ F27 | evidence to human-approved PO with permission, stale quantity and replay checks (1.672593ms)
+✔ F31 | reserve one Black kit, rescan, insert, checks, restricted release and single expense (18.599846ms)
+✔ F48 | return to sender, failed handoff, prepaid vs COD, return expense and write-off (8.789968ms)
+✔ F48 | split undelivered first shipment, second delivered, no duplicate wrap or revenue (1.581335ms)
+✔ Warehouse | actual issue value, two purchase lots, return tax, inspection and next resale (2.271706ms)
+✔ LYD bank | each instalment requires individual matched proof and finance review (1.689969ms)
+✔ F21 | held-out colloquial limits, translated teams, transpositions and runtime labels (12.126051ms)
+✔ Store credit | explicit member election, full tender, redemption limit and reversal (3.199356ms)
+✔ CV | scanned sale idempotence, permission boundaries and finance count (1.314062ms)
+✔ F01 F15 | chart version, fractional sizes, inch import, missing rows and explicit preference (19.738994ms)
+✔ F14 F33 | two-phase model review, rights check, moderation, publication, revocation (1.8828ms)
+✔ F32 | provision and confirm readback, replacement, revocation and return safety (0.711043ms)
+✔ F37 F38 | partner inventory, contract, limits, member reward, reversal and settlement (7.32591ms)
+✔ F43 F45 F46 | registration, capacity, compatibility, unique SKUs and regional restrictions (2.164355ms)
+✔ F48 | saved addresses, owner boundary, failed dropoff, revised ETA and tracking (2.725421ms)
+✔ International hosted card contract | server lookup, signature, timeout, replay and refund (89.496595ms)
+✔ FX | supplier remittance settlement variance and duplicate prevention (0.762239ms)
+ℹ tests 61
+ℹ suites 0
+ℹ pass 61
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4365.084033

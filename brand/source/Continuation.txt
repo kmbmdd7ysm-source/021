@@ -1,0 +1,1385 @@
+021 — FINAL CONTINUATION, COMPLETION, INTEGRATION,
+PRODUCTION DEPLOYMENT & QUALITY ASSURANCE DIRECTIVE
+
+EXECUTION MODE: CONTINUE FROM THE LAST VERIFIED CHECKPOINT
+PRIORITY: COMPLETE ALL REMAINING WORK
+EFFICIENCY: MAXIMUM
+REDUNDANT WORK: MINIMUM
+SCOPE: 021 + STRICTLY NECESSARY CENTER VISION INTEGRATION
+
+This is an execution directive.
+
+Resume the existing 021 implementation immediately from its
+latest actual working state and verified checkpoint.
+
+You already have the original specifications, implementation,
+architecture, creative assets, execution history, verification
+reports, completion matrix and previous decisions.
+
+Preserve and use that existing context.
+
+Do not restart the project.
+Do not regenerate the application.
+Do not rebuild completed functionality.
+Do not repeat the original discovery process.
+Do not stop at another audit, plan, prototype or progress report.
+
+Your responsibility is to finish everything remaining,
+integrate the real systems, verify the implementation,
+connect the repositories and infrastructure, and deploy
+everything that is authorized and technically ready.
+
+==================================================
+01. EXISTING VERIFIED BASELINE
+==================================================
+
+The previous delivery reported:
+
+- 50 total feature requirements.
+- 37 locally verified capabilities.
+- 1 incomplete capability.
+- 3 dependency-blocked capabilities.
+- 9 future physical-operation capabilities.
+- 45/45 application tests passed.
+- 836 Center Vision API tests passed.
+- 78 skipped Center Vision tests.
+- 84 screenshots captured.
+- 280 layout measurements.
+- 18 accessibility scans.
+- Chromium, Firefox and WebKit checkout verification.
+- Lighthouse results between 98 and 100.
+- Arabic and English storefront implementation.
+- Private sandbox implementation.
+- Center Vision integration bridge.
+- Brand identity and creative deliverables.
+- Packaging and launch materials.
+- Original approved logo preservation.
+
+Treat these as the previous reported baseline.
+
+Use existing evidence where it remains applicable.
+
+Local verification does not establish production readiness.
+
+Do not automatically repeat these tests or regenerate these
+deliverables.
+
+Determine what changed, what remains incomplete, what was
+only simulated, and what still requires real integration.
+
+Inspect only the necessary checkpoint information, repository
+state, relevant files, existing evidence and affected dependencies.
+
+Then proceed directly into implementation.
+
+==================================================
+02. EXECUTION AND WEEKLY LIMIT EFFICIENCY
+==================================================
+
+Optimize for maximum completed work per unit of execution.
+
+The user's weekly usage budget is important.
+
+Apply all of the following throughout execution:
+
+- Reuse existing conversation context.
+- Reuse existing repository knowledge.
+- Reuse previously generated evidence.
+- Reuse valid build and dependency caches.
+- Reuse installed dependencies where compatible.
+- Reuse existing test fixtures and browser infrastructure.
+- Reuse existing authentication and deployment connections.
+- Avoid repeated repository-wide scans.
+- Avoid repeatedly opening unchanged files.
+- Avoid reading generated files unnecessarily.
+- Avoid printing large files and repetitive logs.
+- Avoid repeated dependency installation.
+- Avoid repeated clean builds.
+- Avoid unnecessary browser sessions.
+- Avoid regenerating unchanged screenshots.
+- Avoid redundant Lighthouse measurements.
+- Avoid unrelated refactoring.
+- Avoid speculative architecture rewrites.
+- Avoid unnecessary dependency upgrades.
+- Avoid repeatedly summarizing completed work.
+- Avoid lengthy explanations during implementation.
+
+Use targeted searches and incremental changes.
+
+Group related modifications into coherent batches before
+testing them.
+
+Run impacted tests during implementation.
+
+Run one consolidated release verification after the relevant
+changes stabilize.
+
+Reuse existing passing evidence when the source, dependencies,
+configuration and tested behavior remain unchanged.
+
+Repeat a test when a relevant change, failed result, uncertainty
+or release requirement justifies it.
+
+Do not skip necessary verification merely to reduce usage.
+
+Use deterministic scripts and automated checks for repetitive
+operations.
+
+Parallelize independent operations only when this genuinely
+reduces execution time and does not introduce conflicts,
+duplicate effort or unnecessary usage.
+
+Do not repeatedly poll long-running operations.
+
+Keep progress communication brief and meaningful.
+
+Spend the available execution budget on implementation,
+integration, correction and verification.
+
+==================================================
+03. STRICT PROJECT ISOLATION
+==================================================
+
+The authorized implementation scope consists of:
+
+1. The existing 021 project.
+2. Its dedicated GitHub repository and deployment resources.
+3. The strictly necessary Center Vision changes for 021.
+4. Dedicated 021 infrastructure and configuration.
+
+Protected projects:
+
+- Libya Hoops Academy.
+- Shababuna.
+- Legacy Hoops Agency.
+- Every unrelated application, brand and business.
+
+Do not modify their:
+
+- Source code.
+- Visual design.
+- Components.
+- Business logic.
+- Environment variables.
+- Deployment configuration.
+- Domains.
+- Authentication behavior.
+- Data.
+- Database records.
+- Orders.
+- Customers.
+- Financial records.
+- Inventory.
+- Assets.
+- Existing integrations.
+
+Center Vision is a shared operational platform.
+
+Only introduce isolated, backward-compatible, additive changes
+necessary to support 021.
+
+Preserve existing Center Vision behavior for all other brands.
+
+Do not perform broad shared-platform refactoring.
+
+Do not weaken existing authentication, authorization, tenant
+isolation or database protections.
+
+Confirm isolation using targeted regression checks and
+disposable test data.
+
+Preserve unrelated working-tree changes.
+
+Do not overwrite another developer's work.
+
+==================================================
+04. CLOSE THE REMAINING 13 FEATURE REQUIREMENTS
+==================================================
+
+Use the existing completion matrix and actual implementation
+as the authoritative starting point.
+
+Complete every technically achievable portion of the following
+features.
+
+F01 — 021 FIT
+
+- Complete versioned manufacturer size-chart management.
+- Support model-specific and brand-specific size mapping.
+- Support circumference in centimeters and inches.
+- Handle intermediate sizes and uncertain recommendations.
+- Support editable fit preferences.
+- Integrate fit memory and My Size Only.
+- Add chart import, validation and management through
+  Center Vision.
+- Use verified manufacturer information where available.
+- Never fabricate unsupported sizing information.
+- Leave individual unavailable charts clearly identified.
+
+F02 — 021 MIRROR
+
+Complete the existing augmented reality implementation.
+
+- Camera permission lifecycle.
+- Permission denial and revocation.
+- Front-facing camera behavior.
+- Head landmark tracking.
+- Calibration and scaling.
+- Rotation and perspective.
+- Forehead and head positioning.
+- Occlusion.
+- Tracking loss and reacquisition.
+- Different face positions.
+- Glasses and hairstyle handling.
+- Different lighting conditions.
+- Model and color switching.
+- Image capture.
+- Optional sharing.
+- Orientation changes.
+- Background and foreground transitions.
+- Camera cleanup.
+- Mobile performance.
+- Privacy protection.
+- Accessible non-camera fallback.
+
+Use real iOS Safari and Android Chrome when appropriate
+devices or authorized device-testing services are available.
+
+Complete automated and simulated verification independently
+of physical-device availability.
+
+Do not falsely claim physical-device validation.
+
+F14 — ON PEOPLE
+
+Complete the operational workflow for:
+
+- Model photography.
+- Customer-submitted photography.
+- Consent and rights management.
+- Moderation.
+- Product and variant association.
+- Size and fit metadata.
+- Approval and publication.
+- Removal and consent withdrawal.
+- Private Center Vision management.
+
+F28 — DISPLAY BOX
+
+Complete editable packaging engineering files,
+parametric dimensions, folding instructions, component
+specifications, manufacturing handoff and physical test criteria.
+
+F31 — BLACK BOX
+
+Complete premium packaging specifications, eligibility,
+inventory management, cost controls, margin validation and
+fulfillment workflows.
+
+F32 — NFC
+
+Complete tag provisioning, secure token generation,
+passport association, activation, revocation, replacement,
+QR fallback and administrative controls.
+
+F33 — 021 SPOTTED
+
+Complete content submission, approval, licensing,
+location metadata, campaign management and shoppable
+content workflows.
+
+F37 — THE 021 HUNT
+
+Complete merchant/location management, QR campaigns,
+redemption rules, fraud prevention, attribution,
+reward handling and optional map functionality.
+
+F38 — BARBERSHOP EXPERIENCE
+
+Complete partner onboarding, sample inventory,
+partner-specific QR links, order attribution, commissions,
+refund reversals and settlement reporting.
+
+F43 — 021 CARE
+
+Complete product compatibility, care accessory management,
+recommendations, inventory and merchandising workflows.
+
+F44 — 021 RESTORE
+
+Complete service intake, condition photographs, quotations,
+customer approval, custody tracking, service stages,
+payment and return workflows.
+
+F45 — 021 TRAVEL
+
+Complete protective travel case catalog, capacity,
+compatibility, merchandising, inventory and fulfillment logic.
+
+F46 — 021 STORAGE
+
+Complete storage product specifications, dimensions,
+capacity, compatibility, inventory and purchasing workflows.
+
+For requirements involving physical samples, manufacturing,
+human permissions or external partners:
+
+Complete all software, operational, administrative and
+documentation work that can be completed independently.
+
+Do not leave software unfinished simply because the physical
+operation has not launched.
+
+Separate software readiness from physical readiness.
+
+Never manufacture false evidence of physical completion.
+
+==================================================
+05. VERIFY THE OTHER 37 FEATURES BY IMPLEMENTATION GAP
+==================================================
+
+Preserve all previously implemented capabilities.
+
+Perform a targeted gap assessment of the 37 locally verified
+features using existing implementation and evidence.
+
+Do not repeat a full audit of working features.
+
+Identify capabilities that are:
+
+- Fixture-only.
+- Demonstration-only.
+- Hardcoded.
+- Partially implemented.
+- Frontend-only.
+- Missing persistence.
+- Missing administrative control.
+- Missing authorization.
+- Missing production configuration.
+- Missing real integration.
+- Missing error handling.
+- Missing operational workflows.
+
+Replace incomplete simulations with working production-capable
+implementations wherever technically possible.
+
+Ensure every applicable feature has:
+
+- A functional customer entry point.
+- A real underlying data model.
+- Persistent storage.
+- Appropriate operational controls in Center Vision.
+- Security and permission enforcement.
+- Loading, empty, success and failure states.
+- Arabic and English support.
+- Mobile and desktop support.
+- Realistic verification.
+
+Do not consider a button, screen, static response, mock
+service or feature flag sufficient implementation.
+
+==================================================
+06. COMPLETE REAL CENTER VISION INTEGRATION
+==================================================
+
+This is a primary execution requirement.
+
+Move the existing 021 integration beyond the isolated sandbox
+into the actual authorized Center Vision architecture.
+
+Locate and reuse the existing Center Vision repository,
+backend, database architecture, authentication, deployment
+configuration and operational modules.
+
+Do not create a competing production administration system.
+
+Center Vision must become the authoritative operational
+platform for 021.
+
+Ensure 021 has a dedicated, isolated business context.
+
+Complete integration for:
+
+- Products.
+- Product variants.
+- Brands.
+- Teams.
+- Categories.
+- Collections.
+- Sizes.
+- Colors.
+- Product media.
+- SKU and barcode management.
+- Suppliers.
+- Purchase orders.
+- Warehouse receipts.
+- Inventory.
+- Stock movements.
+- Stock reservations.
+- Pre-orders.
+- Customer accounts.
+- Guest orders.
+- Customer preferences.
+- Fit profiles.
+- Orders.
+- Order history.
+- Shipping.
+- Tracking.
+- Payments.
+- Deposits.
+- Outstanding balances.
+- Bank transfer receipts.
+- Cash on delivery.
+- Payment reconciliation.
+- Returns.
+- Exchanges.
+- Refunds.
+- Store credits.
+- Invoices.
+- Accounting.
+- Expenses.
+- Profit calculations.
+- Financial reporting.
+- Packaging inventory.
+- Customer service.
+- Custom orders.
+- Special product requests.
+- Team orders.
+- Gift orders.
+- Loyalty.
+- Rewards.
+- Referrals.
+- Partner commissions.
+- Campaigns.
+- Coupons.
+- Drops.
+- Notifications.
+- Website content.
+- Media management.
+- Analytics.
+- Staff.
+- Roles and permissions.
+- Audit logs.
+- Business settings.
+
+Complete the actual Center Vision administrative interfaces
+for all applicable 021 operations.
+
+Provide direct navigation through the existing Center Vision
+administration experience.
+
+Avoid requiring staff to manually transfer authentication
+tickets between applications during normal operation.
+
+Reuse the existing secure identity system and implement
+seamless authorized session handoff where supported.
+
+Preserve MFA, role checks, grant expiration and brand isolation.
+
+Implement and verify the actual storefront-to-Center-Vision
+data lifecycle in both directions.
+
+A product update in Center Vision must correctly affect
+the 021 storefront.
+
+An order placed through 021 must correctly appear inside
+Center Vision.
+
+Inventory, reservations, payments, shipment updates, refunds,
+customer information and operational changes must remain
+consistent.
+
+Handle concurrent updates, failures, retries, delayed events,
+duplicate requests and synchronization conflicts.
+
+Implement actionable reconciliation and recovery tools.
+
+No disconnected duplicate production data sources.
+
+==================================================
+07. DATABASE AND DATA INTEGRITY
+==================================================
+
+Use the existing authorized Center Vision database
+infrastructure and established conventions.
+
+Verify actual database targets before making changes.
+
+Complete all required isolated 021 schema changes, migrations,
+indexes, constraints, relations and access controls.
+
+Ensure:
+
+- Tenant isolation.
+- Transactional integrity.
+- Atomic inventory reservations.
+- Idempotent order creation.
+- Idempotent financial operations.
+- Correct reservation expiration.
+- Prevention of overselling.
+- Prevention of duplicate payments.
+- Accurate cancellation behavior.
+- Accurate refund behavior.
+- Immutable financial history.
+- Reliable inventory movement history.
+- Safe synchronization.
+- Durable operational events.
+- Retry and reconciliation handling.
+- Appropriate backup and recovery procedures.
+
+Use reversible, non-destructive migrations.
+
+Validate migrations against an isolated environment before
+applying eligible production changes.
+
+Confirm backups and rollback readiness.
+
+Never reset, truncate, overwrite or replace existing
+production data.
+
+Do not insert demonstration customers, products, orders,
+payments or financial transactions into production.
+
+==================================================
+08. COMPLETE PAYMENTS AND CHECKOUT
+==================================================
+
+Complete production-capable integration for all established
+payment requirements.
+
+LIBYA:
+
+- International Visa.
+- International Mastercard.
+- Supported Libyan bank cards.
+- Libyan bank transfers.
+- Private receipt submission.
+- Administrative receipt review.
+- Cash on delivery.
+- Configurable pre-order deposits.
+- Full pre-order payments.
+- Remaining balance collection.
+
+INTERNATIONAL:
+
+- International payment cards.
+- Eligible Apple Pay.
+- Eligible Google Pay.
+- Supported international payment providers.
+
+Use existing authorized payment infrastructure and provider
+integrations when available.
+
+Never assume provider availability.
+
+Implement provider-specific adapters, correct callback handling,
+transaction verification, refunds, reconciliation and failure
+recovery.
+
+Verify payment state server-side.
+
+Never trust a browser redirect as proof of payment.
+
+Never store raw payment card details.
+
+Never mark a transfer as paid merely because a receipt
+was uploaded.
+
+Support:
+
+- Guest checkout.
+- Registered customer checkout.
+- Multiple saved addresses.
+- Libyan addresses.
+- International addresses.
+- Accurate currency handling.
+- Configurable exchange rates.
+- Delivery charges.
+- Eligible discounts.
+- Mixed carts.
+- Split shipments.
+- Pre-orders.
+- Approximately 15-day configurable pre-order estimates.
+- Payment cancellation.
+- Payment retries.
+- Duplicate submission prevention.
+- Correct cart restoration.
+- Cross-tab synchronization.
+
+Use sandbox transactions for verification.
+
+Do not initiate real customer charges or real refunds
+for testing.
+
+Keep unavailable providers safely disabled until their actual
+credentials and commercial requirements are satisfied.
+
+==================================================
+09. SHIPPING AND FULFILLMENT
+==================================================
+
+Complete configurable shipping coverage for Libyan cities
+and supported international destinations.
+
+Implement:
+
+- Shipping zones.
+- Cities.
+- Regional pricing.
+- Carrier settings.
+- International destination rules.
+- Product and destination restrictions.
+- Delivery estimates.
+- Service availability.
+- Order tracking.
+- Partial fulfillment.
+- Split shipments.
+- Tracking numbers.
+- Carrier settlements.
+- Failed delivery handling.
+- Return shipments.
+- Delivery exceptions.
+- Customer tracking pages.
+- Administrative updates.
+
+Ensure product availability and delivery estimates are
+calculated per variant and destination.
+
+Ensure mixed ready-stock and pre-order carts behave correctly.
+
+Connect every operational status to Center Vision.
+
+Do not use simulated shipping progress in production.
+
+==================================================
+10. ACCOUNTING AND FINANCIAL ACCURACY
+==================================================
+
+Complete the financial integration with Center Vision.
+
+Ensure accurate tracking of:
+
+- Product acquisition cost.
+- Supplier payments.
+- Batch-specific costs.
+- Exchange rates.
+- Freight.
+- Customs.
+- Packaging costs.
+- Payment processing fees.
+- Delivery expenses.
+- Shipping subsidies.
+- Discounts.
+- Refunds.
+- Return expenses.
+- Marketing expenses.
+- Partner commissions.
+- Customer deposits.
+- Outstanding balances.
+- Carrier receivables.
+- Inventory value.
+- Revenue.
+- Cost of goods sold.
+- Gross profit.
+- Contribution margin.
+- Net operating profit.
+
+Prevent double counting.
+
+Never classify customer deposits as earned revenue before
+the applicable recognition event.
+
+Complete invoice generation, payment receipts, credit notes,
+refund documentation, purchase documents, financial exports
+and Arabic/English printable documents.
+
+Verify representative financial scenarios involving:
+
+- Multiple purchase batches.
+- Different acquisition prices.
+- Deposits.
+- Split shipments.
+- Partial cancellation.
+- Returns.
+- Refunds.
+- Carrier settlements.
+- Payment fees.
+- Exchange-rate differences.
+
+Every financial result must be explainable through its
+underlying records.
+
+==================================================
+11. ADVANCED INTELLIGENCE AND CUSTOMER EXPERIENCE
+==================================================
+
+Improve the existing intelligence implementation beyond
+limited demonstration cases.
+
+The previous verification included 24 authored search cases
+and limited visual-search examples.
+
+Expand actual functional capability where necessary.
+
+Complete and integrate:
+
+- Natural-language product search.
+- Libyan Arabic understanding.
+- Mixed Arabic and English queries.
+- Typographical error handling.
+- Product discovery.
+- Image-based product search.
+- Product identification.
+- Outfit matching.
+- Color matching.
+- Personalized recommendations.
+- AI stylist.
+- Gift recommendations.
+- Private wardrobe.
+- Customer concierge.
+- Fit recommendations.
+- Customer preference learning.
+- Administrative intelligence.
+- Demand analysis.
+- Inventory forecasting.
+- Product sourcing recommendations.
+
+Use actual approved catalog and business data.
+
+Where suitable infrastructure and authorized AI providers
+exist, integrate them using secure server-side adapters.
+
+Maintain efficient deterministic fallbacks.
+
+Never invent products, prices, stock, customer data,
+delivery dates or operational actions.
+
+Ensure strict controls over personal images, user consent,
+private information, retention and deletion.
+
+Evaluate representative unseen queries and realistic images
+where approved assets are available.
+
+Do not misrepresent simple matching heuristics as fully
+validated advanced AI.
+
+==================================================
+12. PRESERVE AND PERFECT THE APPROVED VISUAL IDENTITY
+==================================================
+
+Preserve the existing approved direction.
+
+- Original 021 logo.
+- Approximately 85% cream.
+- Approximately 15% navy.
+- New York streetwear character.
+- Quiet Italian luxury.
+- Premium visual restraint.
+- Generous whitespace.
+- Large product photography.
+- Spacious layouts.
+- Comfortable navigation.
+- Lightweight custom icons.
+- Consistent typography.
+- Smooth and subtle interactions.
+- Natural Arabic typography.
+- High-quality English typography.
+
+Do not redesign the brand unnecessarily.
+
+Do not change the original approved logo.
+
+Do not replace it with generated typography.
+
+Do not introduce visual clutter while adding functionality.
+
+Preserve the six default homepage regions.
+
+Maintain progressive disclosure for advanced features.
+
+Inspect changed interfaces for:
+
+- Incorrect spacing.
+- Crowded layouts.
+- Inconsistent alignment.
+- Poor icon proportions.
+- Uncomfortable touch targets.
+- Typography inconsistencies.
+- RTL issues.
+- Horizontal overflow.
+- Excessive overlays.
+- Broken transitions.
+- Unexpected layout shifts.
+- Mobile navigation problems.
+- Weak product presentation.
+- Unnecessary visual elements.
+
+Improve genuine defects without destroying approved work.
+
+Preserve the premium, spacious and calm shopping experience
+across mobile, tablet and desktop.
+
+Heavy AI, AR, camera and 3D functionality must remain
+on-demand.
+
+==================================================
+13. CREATIVE, PACKAGING AND MARKETING COMPLETION
+==================================================
+
+Preserve existing approved creative assets.
+
+Complete missing or unfinished elements within:
+
+- Brand guidelines.
+- Logo exports.
+- Custom icon system.
+- Product photography guidelines.
+- Packaging.
+- One-cap boxes.
+- Two-cap boxes.
+- Three-cap boxes.
+- Premium boxes.
+- Gift packaging.
+- Shopping bags.
+- Shipping protection.
+- Tissue paper.
+- Stickers.
+- Seals.
+- Dust bags.
+- Shape protection.
+- Thank-you cards.
+- Collector cards.
+- QR and NFC inserts.
+- Customer communication templates.
+- Email templates.
+- WhatsApp templates.
+- Business documents.
+- Social media assets.
+- Launch campaigns.
+- Marketing calendar.
+- Promotional campaigns.
+- Referral workflows.
+- Partner campaigns.
+
+Ensure editable source files remain available.
+
+Provide manufacturing-ready specifications wherever actual
+verified dimensions and material requirements permit.
+
+Clearly identify provisional physical specifications.
+
+Do not regenerate unchanged creative deliverables simply
+to create another delivery archive.
+
+==================================================
+14. GITHUB CONNECTION AND REPOSITORY COMPLETION
+==================================================
+
+Locate the authorized GitHub account, organization and
+existing repositories.
+
+Reuse the correct existing 021 repository when available.
+
+If no dedicated 021 repository exists, create a dedicated
+private repository using the authorized account when possible.
+
+Do not create unnecessary duplicate repositories.
+
+Connect the complete 021 source project to GitHub.
+
+Ensure the repository contains all required:
+
+- Application source code.
+- Frontend.
+- Backend.
+- Shared types.
+- Database migrations.
+- Integration adapters.
+- Tests.
+- Public assets.
+- Original approved logo.
+- Creative source assets where appropriate.
+- Configuration examples.
+- Dependency lockfiles.
+- Deployment configuration.
+- Essential documentation.
+- Recovery instructions.
+
+Exclude:
+
+- Secrets.
+- Private credentials.
+- Environment values.
+- Customer information.
+- Database dumps.
+- Unnecessary generated files.
+- Dependency directories.
+- Temporary build artifacts.
+
+Use the existing Center Vision repository for Center Vision
+changes.
+
+Keep commits focused and project-specific.
+
+Preserve existing Git history.
+
+Never force-push or overwrite unrelated changes.
+
+Push completed work to the correct GitHub repositories.
+
+Create or update pull requests when required.
+
+Resolve relevant merge conflicts carefully.
+
+Complete authorized merges into the correct default branches
+after required checks pass.
+
+Respect branch protection and existing review requirements.
+
+Do not leave completed eligible work stranded on temporary
+branches or only inside the execution environment.
+
+Verify remote commit hashes and actual merged repository state.
+
+==================================================
+15. VERCEL AND INFRASTRUCTURE
+==================================================
+
+Locate the correct authorized Vercel account and team.
+
+Identify whether an existing 021 project is already available.
+
+Reuse it when appropriate.
+
+Otherwise create a dedicated 021 deployment project when
+authorized and available.
+
+Connect the correct 021 GitHub repository.
+
+Configure and verify:
+
+- Framework detection.
+- Project root.
+- Build command.
+- Install command.
+- Output configuration.
+- Node runtime compatibility.
+- Environment separation.
+- Production branch.
+- Preview deployments.
+- Production deployments.
+- API routing.
+- Authentication callbacks.
+- Static assets.
+- Server-side rendering where applicable.
+- Security headers.
+- Cache behavior.
+- Error handling.
+- Runtime limits.
+- Database connectivity.
+- Center Vision connectivity.
+- Deployment protection where applicable.
+- Existing authorized custom domain where available.
+- HTTPS.
+- Redirects.
+- Sitemap.
+- Robots configuration.
+- Canonical URLs.
+- Arabic and English localization.
+
+Verify the application's runtime compatibility with Vercel.
+
+Do not assume persistent local filesystem access, long-lived
+in-memory sessions or background processes are available.
+
+Replace incompatible runtime assumptions with appropriate
+durable infrastructure.
+
+Use existing authorized infrastructure and services.
+
+If additional hosting is technically necessary, use the
+existing compatible authorized backend architecture where
+available.
+
+Do not create unnecessary paid services.
+
+Do not modify unrelated Vercel projects, domains or settings.
+
+Do not purchase domains, initiate paid subscriptions or
+create financial commitments.
+
+Configure existing authorized environment variables through
+secure platform mechanisms.
+
+Never expose secret values in reports, commits or logs.
+
+Deploy and verify preview environments first.
+
+Deploy eligible production changes after actual readiness
+checks pass.
+
+If commercial launch dependencies remain unavailable, deploy
+the secure private preview or approved restricted release
+without exposing unfinished commerce functionality publicly.
+
+Do not publicly launch fictional products or demonstration
+commercial information.
+
+==================================================
+16. SECURITY AND PRODUCTION READINESS
+==================================================
+
+Complete targeted defensive verification for:
+
+- Authentication.
+- Session management.
+- Authorization.
+- Staff permissions.
+- MFA integration.
+- Tenant isolation.
+- Customer ownership.
+- Secure cookies.
+- Input validation.
+- CSRF protection where applicable.
+- Output encoding.
+- File upload validation.
+- Private receipt storage.
+- Personal image protection.
+- Camera privacy.
+- Payment callback verification.
+- Rate limiting.
+- Order duplication prevention.
+- Inventory concurrency.
+- Secret management.
+- Audit logging.
+- Sensitive information redaction.
+- Dependency maintenance.
+- Backup and recovery.
+- Error monitoring.
+- Operational alerts.
+
+Review the previously reported ESLint 9 support warning
+and esbuild installation warning.
+
+Resolve confirmed compatibility and maintenance issues
+without unnecessary upgrades or destabilizing the project.
+
+Do not weaken existing protections to obtain passing tests
+or achieve deployment.
+
+==================================================
+17. TARGETED VERIFICATION STRATEGY
+==================================================
+
+Use a change-based verification strategy.
+
+First identify affected modules and execution paths.
+
+Then run the smallest necessary reliable test set for each
+implementation batch.
+
+At final release readiness, run one consolidated verification
+covering all materially affected functionality.
+
+Required verification includes:
+
+- Type checking.
+- Linting.
+- Production build.
+- Relevant unit tests.
+- Relevant integration tests.
+- API contract tests.
+- Database migration verification.
+- Tenant isolation.
+- Authentication and permissions.
+- Arabic and English critical journeys.
+- Mobile and desktop layouts.
+- Product and variant selection.
+- Search and filtering.
+- Cart persistence.
+- Guest checkout.
+- Account checkout.
+- Ready-stock orders.
+- Pre-orders.
+- Mixed carts.
+- Deposits.
+- Payment failures.
+- Payment retries.
+- Bank receipts.
+- COD restrictions.
+- Concurrent stock reservation.
+- Duplicate transaction prevention.
+- Order creation.
+- Inventory synchronization.
+- Center Vision administration.
+- Cancellation.
+- Returns.
+- Exchanges.
+- Refunds.
+- Financial reconciliation.
+- Invoice generation.
+- Operational reporting.
+- Deployment smoke tests.
+
+Investigate the 78 previously skipped Center Vision tests.
+
+Classify their reasons.
+
+Run relevant previously skipped tests when the required
+dependencies are available.
+
+Do not spend time forcing unrelated tests that do not cover
+021 or affected shared behavior.
+
+Do not repeat the previous 84 screenshots, 280 measurements,
+18 accessibility scans or full browser suite automatically.
+
+Reuse valid evidence for unchanged interfaces.
+
+Capture new evidence for changed or previously unverified
+interfaces.
+
+Recheck performance only where execution, deployment,
+dependencies or rendering behavior changed materially.
+
+Correct failures and rerun the affected checks.
+
+==================================================
+18. REAL INTEGRATION ACCEPTANCE TEST
+==================================================
+
+Before calling the integration complete, verify the following
+end-to-end scenario against connected authorized infrastructure
+using isolated non-customer test data:
+
+1. Create or configure an isolated 021 product through
+   Center Vision.
+
+2. Confirm that the storefront receives the correct product,
+   variant, price, media and availability.
+
+3. Update the product from Center Vision.
+
+4. Confirm that the storefront reflects the update.
+
+5. Place a controlled test order.
+
+6. Confirm that Center Vision receives the order exactly once.
+
+7. Verify correct stock reservation and deduction.
+
+8. Verify payment state and accounting behavior.
+
+9. Generate the appropriate invoice.
+
+10. Update fulfillment and tracking.
+
+11. Confirm that the customer-facing order reflects the update.
+
+12. Perform a controlled cancellation or return.
+
+13. Verify inventory restoration where appropriate.
+
+14. Verify financial reversals and reconciliation.
+
+15. Confirm that no unrelated business data was modified.
+
+16. Remove or archive disposable test records safely.
+
+Record evidence for the actual connected workflow.
+
+A local mock passing these steps does not constitute a
+verified real Center Vision integration.
+
+==================================================
+19. DEPLOYMENT AND COMPLETION AUTHORIZATION
+==================================================
+
+The user authorizes routine implementation, configuration,
+repository connection, GitHub pushes, eligible merges,
+Vercel connection and deployment of verified 021 work,
+including necessary compatible Center Vision updates.
+
+Work within available account permissions and existing
+platform protections.
+
+Use existing authorized integrations and credentials.
+
+Do not ask repetitive questions about decisions already
+established in the original project.
+
+Do not stop because one provider or external resource
+is unavailable.
+
+Continue every other independently achievable requirement.
+
+If a required external dependency is missing:
+
+1. Identify the precise dependency.
+2. Complete all independent implementation around it.
+3. Prepare the configuration and activation workflow.
+4. Verify the available sandbox or staging path.
+5. Keep unavailable production functionality safely disabled.
+6. Record the exact remaining activation requirement.
+7. Continue the next task immediately.
+
+Only request user intervention when an actual permission,
+credential, physical resource or irreversible decision
+cannot be resolved independently.
+
+Do not claim access that does not exist.
+
+Do not bypass platform restrictions.
+
+Do not fabricate successful deployments, integrations,
+test results or external approvals.
+
+==================================================
+20. CONTINUOUS EXECUTION REQUIREMENT
+==================================================
+
+Maintain one compact persistent execution checkpoint
+throughout the work.
+
+For each open requirement record:
+
+- Current status.
+- Relevant implementation files.
+- Remaining action.
+- Verification evidence.
+- External dependency, if any.
+- Next executable step.
+
+Do not stop after:
+
+- Reading the project.
+- Completing an audit.
+- Writing a plan.
+- Fixing one feature.
+- Fixing two features.
+- Completing one phase.
+- Passing local tests.
+- Creating a GitHub repository.
+- Creating a pull request.
+- Completing the frontend.
+- Completing a deployment preview.
+- Encountering one unrelated blocker.
+
+Automatically proceed to the next unfinished executable item.
+
+Continue until every technically achievable requirement has
+been completed, corrected, integrated and verified within
+the available execution environment and limits.
+
+If an execution limit interrupts the work, preserve an exact
+resumable checkpoint containing:
+
+- Latest verified commit hashes.
+- Current worktree state.
+- Completed implementation.
+- Existing valid test evidence.
+- Remaining tasks.
+- Exact next operation.
+- Deployment status.
+- Outstanding dependencies.
+
+The next execution must resume directly from that checkpoint
+without restarting discovery or repeating completed work.
+
+==================================================
+21. FINAL ACCEPTANCE CRITERIA
+==================================================
+
+The project may only be described as production-ready when
+the relevant requirements are genuinely satisfied.
+
+Verify:
+
+- All 50 capabilities have an accurate status.
+- All independently achievable software is complete.
+- The approved design is preserved.
+- No unnecessary visual clutter has been introduced.
+- Arabic and English are functional.
+- Center Vision integration is verified at the stated level.
+- Inventory and orders remain consistent.
+- Financial calculations reconcile.
+- Real provider availability is accurately represented.
+- Customer data is protected.
+- Existing businesses remain unaffected.
+- GitHub contains the completed source.
+- Eligible changes are merged into the correct branches.
+- Deployment configuration is correct.
+- Vercel deployment is verified where available.
+- Connected services function at their stated readiness level.
+- No test data or fictional commercial information is
+  accidentally exposed to production customers.
+- No secrets are committed or exposed.
+- No unfinished public controls or broken workflows remain.
+
+Use accurate completion categories:
+
+- Verified production.
+- Verified staging.
+- Verified local.
+- Software complete — external activation required.
+- Physical operation pending.
+- Dependency blocked.
+- Incomplete.
+
+Do not combine these categories into a misleading overall
+completion percentage.
+
+==================================================
+22. FINAL DELIVERY
+==================================================
+
+Provide one concise final report in Libyan Arabic.
+
+Include:
+
+1. What was actually completed during this execution.
+2. What was corrected.
+3. Updated status of all 50 requirements.
+4. Actual Center Vision integration status.
+5. Actual database status.
+6. GitHub repository links.
+7. Final branch and commit hashes.
+8. Pull request and merge status.
+9. Vercel project and deployment links.
+10. Working Arabic and English storefront links.
+11. Administration access location.
+12. Payment and shipping readiness.
+13. Verification results.
+14. Remaining external dependencies.
+15. Any remaining incomplete software.
+16. Confirmation of unrelated project preservation.
+17. Complete updated source archive, if practical.
+18. Exact actions genuinely requiring the owner.
+
+Keep the report compact and evidence-based.
+
+Do not generate unnecessary duplicate documents.
+
+Do not provide another proposal for future implementation
+when the implementation can be performed now.
+
+The original 021 master specification remains fully in force.
+
+This directive extends and completes that specification.
+It does not remove, downgrade or replace any approved
+requirement.
+
+Preserve completed work.
+Close every remaining gap.
+Connect the real infrastructure.
+Verify actual behavior.
+Merge eligible changes.
+Deploy verified releases.
+Protect all existing businesses.
+Minimize redundant execution and weekly usage.
+
+BEGIN IMMEDIATELY FROM THE LAST VERIFIED CHECKPOINT.
+
+EXECUTE CONTINUOUSLY UNTIL ALL INDEPENDENTLY ACHIEVABLE
+WORK IS COMPLETE OR A GENUINE EXTERNAL LIMIT PREVENTS
+FURTHER EXECUTION.

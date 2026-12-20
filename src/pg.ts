@@ -27,9 +27,12 @@ export function pgAdapter(uri: string) {
       connection.release()
     }
   }, false)
-  async function authorized(grant:string,staff:string,sid:string,role:string) {
-    const result=await pool.query('select 1 from cv021.active_grants where grant_id=$1 and staff=$2 and session_id=$3 and role=$4',[grant,staff,sid,role])
-    return result.rowCount===1
+  async function authorized(grant: string, staff: string, sid: string, role: string) {
+    const result = await pool.query(
+      'select 1 from cv021.active_grants where grant_id=$1 and staff=$2 and session_id=$3 and role=$4',
+      [grant, staff, sid, role],
+    )
+    return result.rowCount === 1
   }
   return { tx, authorized, close: () => pool.end() }
 }

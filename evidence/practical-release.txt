@@ -1,0 +1,15 @@
+en two tabs synchronized, artwork preview redrew and position changed
+en F04 local style suggestion and manual palette correction
+en F23 three separate crops on a three-cap composite found the expected first SKU, no POST
+en 200% root text emulation at 640 CSS pixels on five routes, no horizontal document overflow
+ar two tabs synchronized, artwork preview redrew and position changed
+ar F04 local style suggestion and manual palette correction
+ar F23 three separate crops on a three-cap composite found the expected first SKU, no POST
+ar 200% root text emulation at 640 CSS pixels on five routes, no horizontal document overflow
+Scoped catalog, cross-brand denial, bad CSRF and forged callback rejected
+F01 F02 F21 F23 dialect, fit, local crop palette, camera denied fallback PASS
+Private access, bag merge, transfer image, no premature credit PASS
+CV · staff TOTP, bilingual sections and private bank receipt approval PASS
+F50 reorder and cancellation PASS
+Gallery preference, slow link, missing media and offline status PASS
+PASS 54 checks · ar/en 320, 430, 1440 · fit, equipment, spotted, product, charts, register, tags, orders, finance. No document overflow, navigation or script errors.

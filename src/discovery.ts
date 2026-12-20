@@ -22,8 +22,9 @@ export function fit(v: Variant, cm: number, preference = 0) {
 }
 export function measure(d: Data, b: Dict<string>) {
   const known = d.variants[b.known]
-  if (b.known) check(known?.chart && known.cm.length===2 && known.size !== 'OS', 'Unknown chart / جدول غير معروف')
-  const cm = b.known ? (known.cm[0]+known.cm[1])/2 : +b.cm * (b.unit === 'in' ? 2.54 : 1)
+  if (b.known)
+    check(known?.chart && known.cm.length === 2 && known.size !== 'OS', 'Unknown chart / جدول غير معروف')
+  const cm = b.known ? (known.cm[0] + known.cm[1]) / 2 : +b.cm * (b.unit === 'in' ? 2.54 : 1)
   check(cm >= 40 && cm <= 80)
   return Math.round(cm * 100) / 100
 }
@@ -49,7 +50,7 @@ function near(a: string, b: string) {
 export function parseQuery(q: string) {
   const x = normalize(q),
     has = (re: RegExp) => re.test(x)
-  const color = has(/كحل(?!ي)|اسود|سودا|سوده|black|blk|blak/)
+  const color = has(/كحل(?!ي)|اسود|سودا|سوداء|سوده|black|blk|blak/)
     ? 'washed black'
     : has(/كحلي|navy|navvy|navi/)
       ? 'navy'
@@ -83,15 +84,27 @@ export function parseQuery(q: string) {
                 : taxonomy.styles.find((k) => x.includes(k.toLowerCase()))
   const range = x.match(/(?:between|بين|من)\s*(\d+)\s*(?:and|to|و|الي|لـ?|-)\s*(\d+)/)
   const ceiling = x.match(
-    /(?:مش فوق|ما ?يفوتش|ما ?يزيدش (?:عن|علي)|بالكثير|ميزانيتي|في حدود|ما ?يتعداش|no more than|budget(?: of)?|بحد اقصي|تحت|اقل من|under|below|max|up to|within|≤)\s*(\d+)/,
+    /(?:مش فوق|ما ?يفوتش|ما ?[يت]زيدش (?:عن|علي)|بالكثير|ميزانيتي|في حدود|ما ?يتعداش|ما ?يتجاوزش|سقف السعر|مش اكثر من|مش اكتر من|no more than|budget(?: of)?|بحد اقصي|تحت|اقل من|under|below|max|up to|within|≤)\s*(\d+)/,
   )?.[1]
   const min =
     range?.[1] ||
     (!ceiling ? x.match(/(?:فوق|اكثر من|at least|above|over|minimum|≥)\s*(\d+)/)?.[1] : undefined)
   const max = range?.[2] || ceiling || (!min ? x.match(/(\d+)\s*(?:دينار|lyd)/)?.[1] : undefined)
-  const team = taxonomy.teams.find((k) => x.includes(k.toLowerCase()))||Object.entries({'يانكيز':'Yankees','دودجرز':'Dodgers','ليكرز':'Lakers','بولز':'Bulls','سيلتكس':'Celtics','هيت':'Heat','نتس':'Nets'}).find(([key])=>x.includes(key))?.[1]
-  const size = x.match(/(?:size|مقاس|قياس)\s*(\d+|os)/)?.[1]?.toUpperCase()
-  const brand = /نيو ?ايرا/.test(x)? "New Era":taxonomy.brands.find((k) => x.includes(k.toLowerCase()))
+  const team =
+    taxonomy.teams.find((k) => x.includes(k.toLowerCase())) ||
+    Object.entries({
+      يانكيز: 'Yankees',
+      دودجرز: 'Dodgers',
+      ليكرز: 'Lakers',
+      بولز: 'Bulls',
+      سيلتكس: 'Celtics',
+      هيت: 'Heat',
+      نتس: 'Nets',
+    }).find(([key]) => x.includes(key))?.[1]
+  const size = x.match(/(?:size|مقاس|قياس)\s*(\d+\s+\d\/\d|\d+|os)/)?.[1]?.toUpperCase()
+  const brand = /نيو ?ايرا/.test(x)
+    ? 'New Era'
+    : taxonomy.brands.find((k) => x.includes(k.toLowerCase()))
   const model = taxonomy.models.find((k) => x.includes(k.toLowerCase()))
   return {
     color,
@@ -103,7 +116,7 @@ export function parseQuery(q: string) {
     brand,
     model,
     pre: has(/pre[ -]?order|طلب مسبق|حجز مسبق/),
-    ready: has(/توا|توه|حاضر|مخزون|in-stock|available|متوفر|موجود|جاهز|ready|in stock|now/),
+    ready: has(/توا|توه|تو\b|حاضر|مخزون|in-stock|available|متوفر|موجود|جاهز|ready|in stock|now/),
     light: has(/ابيض|white|cream/) && has(/شعار|logo|star/),
     small: has(/صغير|small/),
     front: has(/قدام|front/),
@@ -113,7 +126,33 @@ export function search(d: Data, p: Profile, q: Dict<string>) {
   const raw = q.q || '',
     x = parseQuery(raw),
     terms = normalize(raw).split(/\s+/)
-  const constraints = Object.values(x).some(Boolean)
+  const query = normalize(raw)
+    .replace(/[^\p{L}\p{N}/.-]+/gu, ' ')
+    .trim()
+  const facets = (key: 'brand' | 'team' | 'model' | 'collection') => {
+    const choices = [
+      ...new Set(
+        all(d.variants)
+          .map((v) => v[key])
+          .filter(Boolean),
+      ),
+    ].sort((a, b) => b.length - a.length)
+    const exact = choices.find((k) => (' ' + query + ' ').includes(' ' + normalize(k) + ' '))
+    if (exact) return exact
+    const candidates = choices.filter(
+      (k) =>
+        key !== 'model' && k.length >= 5 && terms.some((t) => t.length >= 5 && near(t, normalize(k))),
+    )
+    return candidates.length === 1 ? candidates[0] : undefined
+  }
+  x.team ??= facets('team')
+  x.brand ??= facets('brand')
+  x.model ??= facets('model')
+  const byCode = all(d.variants).find((v) =>
+    [v.sku, v.id, v.barcode].some((s) => s && terms.includes(normalize(s))),
+  )
+  const collection = facets('collection')
+  const constraints = !!byCode || !!collection || Object.values(x).some(Boolean)
   const filtered = all(d.variants).filter((v) => {
     const tokens = normalize(
       [v.name.join(' '), v.style, v.team, v.material, v.collection, v.id, v.brand, v.crown].join(' '),
@@ -125,6 +164,8 @@ export function search(d: Data, p: Profile, q: Dict<string>) {
       /^(كاب|طاقيه|caps?|قبعه)$/.test(terms[0])
     return (
       hit &&
+      (!collection || v.collection === collection) &&
+      (!byCode || byCode.id === v.id) &&
       (!x.team || v.team === x.team) &&
       (!x.brand || v.brand === x.brand) &&
       (!x.model || v.model === x.model) &&
@@ -133,13 +174,14 @@ export function search(d: Data, p: Profile, q: Dict<string>) {
       (!x.color || x.color === v.crown) &&
       (!x.style || x.style === v.style) &&
       (!x.light || v.thread === 'cream') &&
-      (!x.small || v.smallLogo) && (!x.front || v.frontLogo) &&
+      (!x.small || v.smallLogo) &&
+      (!x.front || v.frontLogo) &&
       (!x.max || v.price.LYD <= +x.max * 1000) &&
       (!(x.ready || q.ready) || (v.mode === 'ready' && stock(v) > 0)) &&
       (!(x.pre || q.pre) || (v.mode === 'pre' && stock(v) > 0)) &&
       (!q.min || v.price.LYD >= +q.min * 1000) &&
       (!q.max || v.price.LYD <= +q.max * 1000) &&
-      (!q.fit || fit(v, p.cm, adjustment(p,v))) &&
+      (!q.fit || fit(v, p.cm, adjustment(p, v))) &&
       ['style', 'crown', 'thread', 'brim', 'collection', 'team', 'size', 'brand'].every(
         (k) => !q[k] || v[k as keyof Variant] === q[k],
       )
@@ -375,6 +417,7 @@ export function access(d: Data, u: string, code: string, kind: string, at = Date
   )
   check(!all(d.rows).some((x) => x.kind === 'redemption' && x.owner === u && x.data.source === r.id))
   check(d.rows[get(d, u).attr]?.kind !== 'drop')
+  if (kind === 'hunt' && +r.data.points > 0) check(get(d, u).member && +r.data.points <= 100)
   row(
     d,
     'redemption',
@@ -383,6 +426,9 @@ export function access(d: Data, u: string, code: string, kind: string, at = Date
     'claimed',
     r.until,
   )
+  if (kind === 'hunt' && +r.data.points > 0) {
+    row(d, 'points', u, { source: r.id, n: r.data.points }, 'earned', at + day * Number(d.cfg.expiry))
+  }
   r.data.limit = String(+r.data.limit - 1)
   get(d, u).attr = r.id
 }

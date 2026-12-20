@@ -1,3 +1,4 @@
+import { balances, wallet, choice } from './credit.ts'
 import { layout } from './content.ts'
 import { all, check, id, own, stock, type Dict, type Order, type Quote } from './model.ts'
 import { prices, fingerprint, tier } from './commerce.ts'
@@ -73,8 +74,9 @@ ${a(d.cfg.link || 'shop', t('Shop Now', 'تسوّق توا') + icon('next'), 'bt
     true,
   )
 }
+import { hostedPayment } from './stripe.ts'
 import { documents } from './documents.ts'
-import { addressPanel,served } from './shipping.ts'
+import { addressPanel, served } from './shipping.ts'
 import { specs } from './catalog.ts'
 export function commerce(c: Ctx) {
   const {
@@ -100,17 +102,24 @@ export function commerce(c: Ctx) {
   const [page, key] = path.split('/'),
     v = d.variants[key],
     display = (title: string, html: string) => shell(c, title, html)
-  const serviceable=all(d.routes).filter(x=>x.active&&(page==='product'?served(x,key):!['bag','checkout'].includes(page)||p.bag.every(i=>served(x,i.sku))))
-  if(['product','bag','checkout'].includes(page)&&!serviceable.length)return display(t('Delivery unavailable','التوصيل غير متاح'),a('support',t('Contact us','تواصل معنا')))
-  const city = q.city || serviceable.find(x=>x.city==='Tripoli')?.city||serviceable[0]?.city,
+  const serviceable = all(d.routes).filter(
+    (x) =>
+      x.active &&
+      (page === 'product'
+        ? served(x, key)
+        : !['bag', 'checkout'].includes(page) || p.bag.every((i) => served(x, i.sku))),
+  )
+  if (['product', 'bag', 'checkout'].includes(page) && !serviceable.length)
+    return display(
+      t('Delivery unavailable', 'التوصيل غير متاح'),
+      a('support', t('Contact us', 'تواصل معنا')),
+    )
+  const city = q.city || serviceable.find((x) => x.city === 'Tripoli')?.city || serviceable[0]?.city,
     route = d.routes[city]
   const routes = select(
     'city',
     t('Destination', 'الوجهة'),
-    Object.fromEntries(
-      serviceable
-        .map((x) => [x.city, ar ? x.ar : x.city]),
-    ),
+    Object.fromEntries(serviceable.map((x) => [x.city, ar ? x.ar : x.city])),
     city,
   )
   const bag = p.bag
@@ -121,7 +130,7 @@ export function commerce(c: Ctx) {
     })
     .join('')
   if (page === 'product') {
-    check(v && served(route,key))
+    check(v && served(route, key))
     const eta = route.days + (v.mode === 'pre' ? +d.cfg.days : 0)
     const gallery = v.media
       .map(
@@ -135,17 +144,17 @@ export function commerce(c: Ctx) {
       `<div class="duo product"><div><button class="picture" data-open="zoom" aria-label="${t('Zoom', 'تكبير')}">${img(v.media[0], name(v), 'primary', true)}${icon('zoom')}</button><div class="row thumbs">${gallery}${v.style === 'Fitted' || v.model === 'C2' ? spin(t) : ''}</div>
 <dialog id="zoom"><button data-close>${icon('close', t('Close', 'إغلاق'))}</button>${img(v.media[0], name(v), 'primary')}<div class="row thumbs">${gallery}</div></dialog></div>
 <div class="stack"><div class="between"><b>${money(v.price[route.currency], route.currency)}</b>${heart(v)}</div>
-<div class="row">${t(e(v.style), styles[v.style]||({travel:'سفر',storage:'تخزين',care:'عناية'} as Dict<string>)[v.style]||e(v.style))} · ${color(v.crown)} ${models
+<div class="row">${t(e(v.style), styles[v.style] || ({ travel: 'سفر', storage: 'تخزين', care: 'عناية' } as Dict<string>)[v.style] || e(v.style))} · ${color(v.crown)} ${models
         .filter((x) => x.name[0] === v.name[0] && x.model !== v.model)
         .map((x) => a('product/' + x.id + '?city=' + city, color(x.crown), 'chip'))
         .join('')}</div>
-${specs(c,v)}<div class="between">${t('Size', 'المقاس')} ${v.equipment?'':a('fit?model=' + v.model, icon('fit') + t('Find my fit', 'شن مقاسي؟'), 'row')}</div>
+${specs(c, v)}<div class="between">${t('Size', 'المقاس')} ${v.equipment ? '' : a('fit?model=' + v.model, icon('fit') + t('Find my fit', 'شن مقاسي؟'), 'row')}</div>
 <div class="row">${variants
         .filter((b) => b.model === v.model)
         .map((b) =>
           a(
             'product/' + b.id + '?city=' + city,
-            e(b.size === 'OS' ? b.fit : b.size + (b.chart.startsWith('Studio sample')?' cm':'')),
+            e(b.size === 'OS' ? b.fit : b.size + (b.chart.startsWith('Studio sample') ? ' cm' : '')),
             b.id === key ? 'chip active' : 'chip',
           ),
         )
@@ -153,7 +162,7 @@ ${specs(c,v)}<div class="between">${t('Size', 'المقاس')} ${v.equipment?'':
 <form class="row">${routes}<button>${t('Update', 'تحديث')}</button></form>
 <p>${state(v)} ${stock(v) ? ' · ' + eta + t(' est. days · ', ' يوم تقريباً · ') + money(route.rate, route.currency) : ''}</p>
 ${stock(v) ? form('add', '', { sku: key }, t('Add to Bag', 'أضف للسلة') + icon('bag')) : form('remind', '', { sku: key }, t('Save restock reminder', 'ذكّرني لما يتوفر'))}
-<div class="row">${form('compare', '', { sku: key }, t('Compare', 'قارن'), 'chip')}${v.equipment?'':a('mirror/' + key, t('Mirror', 'المراية'), 'chip')}${v.equipment?'':a('match', t('Style it', 'نسّقه'), 'chip')+a('equipment?base='+key,t('Compatible accessories','ملحقات مناسبة'),'chip')}</div>
+<div class="row">${form('compare', '', { sku: key }, t('Compare', 'قارن'), 'chip')}${v.equipment ? '' : a('mirror/' + key, t('Mirror', 'المراية'), 'chip')}${v.equipment ? '' : a('match', t('Style it', 'نسّقه'), 'chip') + a('equipment?base=' + key, t('Compatible accessories', 'ملحقات مناسبة'), 'chip')}</div>
 ${fold(t('Details & care', 'التفاصيل والعناية'), '<p>' + [v.material, v.height, v.closure, v.curve, v.fit, v.sku].map(e).join(' · ') + '</p>' + e(v.care[c.L]))}
 ${fold(
   t('Verified reviews', 'تقييمات المشترين'),
@@ -202,6 +211,9 @@ ${p.recent.length ? '<h2>' + t('Recently viewed', 'شفتها مؤخراً') + '
       mixed = pre && bag.some((x) => d.variants[x.sku].mode === 'ready')
     const methods: Dict<string> = {
       card: 'Visa / Mastercard',
+      ...(p.member && wallet(d, u, route.currency) > 0
+        ? { credit: t('Store credit · full amount', 'رصيد المتجر · المبلغ كامل') }
+        : {}),
       ...(route.currency === 'LYD'
         ? {
             local: t('Libyan card', 'بطاقة محلية'),
@@ -213,14 +225,20 @@ ${p.recent.length ? '<h2>' + t('Recently viewed', 'شفتها مؤخراً') + '
     const count = bag.reduce((n, i) => n + i.qty, 0)
     const packs = {
       standard: t('Signature', 'عادي'),
-      ...(count === 1 && !pre && Number(d.cfg.gift) > 0 ? { gift: t('Gift wrap', 'تغليف هدية') } : {}),
+      ...(count === 1 && !pre && !d.variants[bag[0].sku].equipment && Number(d.cfg.gift) > 0
+        ? { gift: t('Gift wrap', 'تغليف هدية') }
+        : {}),
       ...([2, 3].includes(count) &&
-      bag.every((i) => !['Bucket', 'Beanie'].includes(d.variants[i.sku].style))
+      bag.every(
+        (i) => !d.variants[i.sku].equipment && !['Bucket', 'Beanie'].includes(d.variants[i.sku].style),
+      )
         ? { box: t('Box of 2 or 3 · save ', 'علبة قطعتين أو ثلاثة · وفّر ') + d.cfg.percent + '%' }
         : {}),
-      ...(tier(d, u) === 3 && count === 1 && Number(d.cfg.black) > 0 ? { black: '021 Black' } : {}),
+      ...(tier(d, u) === 3 && count === 1 && !d.variants[bag[0].sku].equipment && Number(d.cfg.black) > 0
+        ? { black: '021 Black' }
+        : {}),
     }
-    const options = `<form class="stack" action="/${lang}/checkout">${routes}${select('method', t('Sandbox payment', 'دفع تجريبي'), Object.fromEntries(Object.entries(methods).filter(([k]) => d.cfg.methods.split(',').includes(k))), q.method)}
+    const options = `<form class="stack" action="/${lang}/checkout">${routes}${select('method', t('Sandbox payment', 'دفع تجريبي'), Object.fromEntries(Object.entries(methods).filter(([k]) => k === 'credit' || d.cfg.methods.split(',').includes(k))), q.method)}
 ${select('wrap', t('Packaging', 'العلبة'), packs, q.wrap)}<button type="button" data-preview>${t('Preview box', 'معاينة العلبة')}</button><img hidden id="boxlook" src="/pack/single.png" alt="${t('Packaging prototype', 'نموذج علبة')}" data-size="${
       ['single', 'double', 'triple'][
         Math.min(
@@ -300,7 +318,7 @@ ${
     : ''
 }
 ${totals(x)}<small>${x.currency === 'USD' ? t('Import charges may apply.', 'قد تنطبق رسوم جمركية.') : ''} ${pre ? d.cfg.days + t(' supplier days from ', ' يوم توريد من ') + (x.start === 'payment' ? t('payment', 'الدفع') : t('supplier confirmation', 'تأكيد المورّد')) + ' + ' + route.days + t(' local days. Balance before dispatch. If sourcing fails, full refund.', ' يوم للتوصيل. الباقي قبل الشحن. لو التوريد فشل نرجعوا المبلغ كامل.') : ''}</small>`
-    const saved=addressPanel(c,city)
+    const saved = addressPanel(c, city)
     const details =
       field('address', t('Delivery address', 'عنوان التوصيل'), saved.address) +
       '<button type="button" class="chip" data-pin>' +
@@ -316,7 +334,7 @@ ${totals(x)}<small>${x.currency === 'USD' ? t('Import charges may apply.', 'قد
       )
     return display(
       page === 'bag' ? bagTitle : t('Checkout', 'تأكيد الطلب'),
-      `<div class="duo start"><div>${cart}${pair}${a('gift', t('Let them choose their size', 'خلّيهم يختاروا المقاس'), 'row')}${page === 'checkout' ? fold(t('Change delivery or payment', 'غيّر التوصيل أو الدفع'), options) : options}</div><div>${review}${page === 'checkout' ? saved.list+form('hold', details, { ...q, quote: fingerprint(x), key: id() }, t('Confirm test order', 'تأكيد الطلب التجريبي')) : ''}</div></div>`,
+      `<div class="duo start"><div>${cart}${pair}${a('gift', t('Let them choose their size', 'خلّيهم يختاروا المقاس'), 'row')}${page === 'checkout' ? fold(t('Change delivery or payment', 'غيّر التوصيل أو الدفع'), options) : options}</div><div>${balances(c)}${review}${page === 'checkout' ? saved.list + form('hold', details, { ...q, quote: fingerprint(x), key: id() }, t('Confirm test order', 'تأكيد الطلب التجريبي')) : ''}</div></div>`,
     )
   }
   if (page === 'orders') {
@@ -355,7 +373,12 @@ ${totals(x)}<small>${x.currency === 'USD' ? t('Import charges may apply.', 'قد
       complete: 'مكتمل',
       deposit: 'عربون',
       review: 'قيد المراجعة',
-      delay: 'تأخير',tracking:'تتبّع',failed:'تعذّر التسليم',retry:'إعادة المحاولة',returning:'راجع للمخزن',returned:'استلام المرتجع',
+      delay: 'تأخير',
+      tracking: 'تتبّع',
+      failed: 'تعذّر التسليم',
+      retry: 'إعادة المحاولة',
+      returning: 'راجع للمخزن',
+      returned: 'استلام المرتجع',
     }
     const tr = (s: string) => e(ar ? labels[s] || s : s)
     const timeline = o.parcels
@@ -384,19 +407,19 @@ ${totals(x)}<small>${x.currency === 'USD' ? t('Import charges may apply.', 'قد
       .join('')
     if (page === 'track') return display(o.id, tr(o.status) + timeline)
     const bank = o.method === 'bank',
-      pay = o.status === 'holding' || o.pay === 'deposit'
+      pay = o.status === 'holding' || (o.status === 'confirmed' && ['deposit', 'review'].includes(o.pay))
     const details = { order: o.id }
     return display(
       t('Order receipt', 'إيصال الطلب'),
       `<div class="duo start"><div><bdi>${o.id}</bdi> · ${tr(o.status)} · ${tr(o.pay)}
 ${o.lines.map((l, i) => '<p>' + name(d.variants[l.sku]) + ' · ' + l.sku + ' × ' + l.qty + ' · ' + (l.parcel + 1) + '</p>' + (o.status === 'confirmed' && l.phase === 'allocated' && o.lines.length > 1 ? form('cancel', '', { ...details, index: String(i) }, t('Cancel line', 'ألغِ القطعة'), 'chip') : '')).join('')}
 ${totals({ ...o, due: Math.max(0, o.paid - o.refunded) }, true)}
-${pay ? (bank && o.status === 'holding' ? (o.receipt ? t('Under review', 'قيد المراجعة') : form('proof', field('photo', t('Private receipt · JPEG or PNG', 'إيصال خاص'), '', 'file', 'required accept="image/jpeg,image/png"'), details, t('Submit for review', 'أرسل للمراجعة'))) : `<p>${e(o.method)} · ${t('Sandbox', 'تجريبي')} · ${money(o.status === 'holding' ? o.due : o.total - o.paid, o.currency)}</p>${form('sandbox', '', details, t('Approve test payment', 'وافق على الدفع التجريبي'))} ${o.status === 'holding' ? form('sandbox', '', { ...details, fail: '1' }, t('Test decline', 'جرّب الرفض'), 'chip') : ''}`) : ''}
+${pay ? (hostedPayment(o) ? form('hosted', '', details, t('Open Stripe test checkout', 'الدفع التجريبي عبر Stripe')) : bank ? (o.receipt ? t('Under review', 'قيد المراجعة') : form('proof', field('photo', t('Private receipt · JPEG or PNG', 'إيصال خاص'), '', 'file', 'required accept="image/jpeg,image/png"'), details, t('Submit for review', 'أرسل للمراجعة'))) : `<p>${e(o.method)} · ${t('Sandbox', 'تجريبي')} · ${money(o.status === 'holding' ? o.due : o.total - o.paid, o.currency)}</p>${form('sandbox', '', details, t('Approve test payment', 'وافق على الدفع التجريبي'))} ${o.status === 'holding' ? form('sandbox', '', { ...details, fail: '1' }, t('Test decline', 'جرّب الرفض'), 'chip') : ''}`) : ''}
 ${o.status === 'holding' ? '<p data-time="' + o.expires + '"></p>' : ''}
 ${['holding', 'confirmed'].includes(o.status) && o.parcels.every((x) => x.stage === 'received') ? form('cancel', '', details, t('Cancel order', 'إلغاء الطلب'), 'chip') : ''}
 <details><summary>${t('Private tracking code', 'رمز التتبّع الخاص')}</summary><code>${o.track}</code></details>
 <button data-print>${t('Print receipt', 'اطبع الإيصال')}</button> · ${a('support?order=' + o.id, t('Get help', 'المساعدة'))}
-${documents(c,o)}
+${documents(c, o)}${choice(c, o)}${balances(c)}
 ${form('reorder', '', details, t('Reorder', 'إعادة الطلب'), 'chip')}</div><div>${timeline}${all(d.rows)
         .filter(
           (r) =>

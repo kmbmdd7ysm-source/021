@@ -1,3 +1,4 @@
+import { venues, visiblePhoto } from './field.ts'
 import { equipmentShelf } from './catalog.ts'
 import { copy as content } from './content.ts'
 import { launches } from './campaign-data.ts'
@@ -60,22 +61,28 @@ export function stories(c: Ctx, upload: string) {
   if (page === 'equipment') {
     return show(
       t('Care, travel & storage', 'العناية والسفر والتخزين'),
-      equipmentShelf(c)+'<h2>'+t('Prototype specifications','مواصفات النماذج')+'</h2>'+[
-        ['Soft brush · wool', 'فرشة ناعمة للصوف'],
-        ['Lint roller · cotton', 'رول تنظيف للقطن'],
-        ['Wash cage · washable cotton only', 'حامي غسيل للقطن القابل للغسيل'],
-        ['Patch-tested spray · canvas', 'بخاخ للقماش بعد تجربة'],
-        ['Shaper · structured crowns', 'حافظ شكل للكاب الثابت'],
-        ['Sweat strip · smooth inner bands', 'شريط عرق للبطانة الناعمة'],
-        ['Travel shell · 1 fitted or 3 nested soft caps', 'حافظة سفر لكاب ثابت أو 3 لينة'],
-        ['Clear / navy stack · 260 × 230 × 165 mm', 'وحدة تخزين شفافة أو كحلي 260 × 230 × 165 مم'],
-      ]
-        .map(([en, ar]) => '<p>' + t(en, ar) + '</p>')
-        .join('') +
-        (d.cfg.trained==='sandbox'?'':t(
-          'Prototypes · Restore is closed pending training.',
-          'نماذج تجريبية · الصيانة مسكّرة لين يكمل التدريب.',
-        )) +
+      equipmentShelf(c) +
+        '<h2>' +
+        t('Prototype specifications', 'مواصفات النماذج') +
+        '</h2>' +
+        [
+          ['Soft brush · wool', 'فرشة ناعمة للصوف'],
+          ['Lint roller · cotton', 'رول تنظيف للقطن'],
+          ['Wash cage · washable cotton only', 'حامي غسيل للقطن القابل للغسيل'],
+          ['Patch-tested spray · canvas', 'بخاخ للقماش بعد تجربة'],
+          ['Shaper · structured crowns', 'حافظ شكل للكاب الثابت'],
+          ['Sweat strip · smooth inner bands', 'شريط عرق للبطانة الناعمة'],
+          ['Travel shell · 1 fitted or 3 nested soft caps', 'حافظة سفر لكاب ثابت أو 3 لينة'],
+          ['Clear / navy stack · 260 × 230 × 165 mm', 'وحدة تخزين شفافة أو كحلي 260 × 230 × 165 مم'],
+        ]
+          .map(([en, ar]) => '<p>' + t(en, ar) + '</p>')
+          .join('') +
+        (d.cfg.trained === 'sandbox'
+          ? ''
+          : t(
+              'Prototypes · Restore is closed pending training.',
+              'نماذج تجريبية · الصيانة مسكّرة لين يكمل التدريب.',
+            )) +
         (d.cfg.trained === 'sandbox'
           ? form(
               'case',
@@ -113,13 +120,20 @@ ${form('case', select('request', t('Request', 'نوع الطلب'), { question: 
     return show(
       t('021 on the streets', '021 في الشارع'),
       `<div class="grid">${rows
-        .filter((r) => r.state === 'approved')
+        .filter((r) => visiblePhoto(d, r))
         .map((r) =>
           a(
             'product/' + r.data.sku,
             img('/community/' + r.link, r.data.credit) +
               '<p>' +
-              e(r.data.credit) +
+              e(
+                [
+                  r.data.credit,
+                  r.data.location,
+                  d.variants[r.data.sku].name[c.L],
+                  d.variants[r.data.sku].size,
+                ].join(' · '),
+              ) +
               ' · ' +
               e(r.data.text) +
               '</p>',
@@ -219,6 +233,7 @@ ${form('case', select('request', t('Request', 'نوع الطلب'), { question: 
 ${page === 'city' ? '<p>Tripoli · Benghazi · Misrata · Sabha · Zawiya · Derna</p>' : ''}
 ${date > Date.now() ? '<b data-time="' + date + '"></b>' : ''}
 ${active ? a('shop?src=' + page, t('Shop drop', 'تسوّق الإصدار'), 'btn') : form('waitlist', field('email', t('Email', 'البريد'), '', 'email') + tick('consent', t('Private waitlist · no outbound messages', 'قائمة خاصة بدون إرسال فعلي'), false, true), {}, t('Join waitlist', 'سجّل اهتمامك'))}
+${['hunt', 'partner'].includes(page) ? venues(c, k) : ''}
 ${['hunt', 'drops', 'partner'].includes(page) ? form('access', field('code', t('Invitation or partner code', 'رمز الدعوة أو الشريك'), code), { kind: k }, t('Redeem', 'استخدم الرمز')) : ''}${a('support', t('Accessible entry through support', 'مشاركة عن طريق الدعم'), 'chip')}</div></div>`,
     )
   }

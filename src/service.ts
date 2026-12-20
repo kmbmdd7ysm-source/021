@@ -68,6 +68,8 @@ export function campaignReport(d: Data) {
         'Partner',
         'COGS',
         'Packaging',
+        'Delivery expense',
+        'Return expense',
         'Subsidy',
       ]),
     }

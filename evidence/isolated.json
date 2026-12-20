@@ -1,0 +1,29 @@
+{
+  "project": "isolated-preview",
+  "migrations": [
+    {
+      "version": "20261220030802",
+      "name": "cv_identity_and_021_isolated_preview"
+    },
+    {
+      "version": "20261220031018",
+      "name": "cv021_preview_version"
+    },
+    {
+      "version": "20261220033343",
+      "name": "pin_021_ledger_trigger_path"
+    }
+  ],
+  "checks": {
+    "env": "isolated-preview",
+    "target": "cv021.no_edit()",
+    "staff": 0,
+    "active_grants": 0,
+    "holds": 0,
+    "variants": 13,
+    "anon_access": false,
+    "staff_access": false,
+    "journal_update": false
+  },
+  "securityAdvisorAfterPathFix": []
+}

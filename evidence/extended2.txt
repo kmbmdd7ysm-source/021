@@ -1,0 +1,6 @@
+Scoped catalog, cross-brand denial, bad CSRF and forged callback rejected
+F01 F02 F21 F23 dialect, fit, local crop palette, camera denied fallback PASS
+Private access, bag merge, transfer image, no premature credit PASS
+CV · staff TOTP, bilingual sections and private bank receipt approval PASS
+F50 reorder and cancellation PASS
+Gallery preference, slow link, missing media and offline status PASS

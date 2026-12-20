@@ -1,13 +1,27 @@
-import { documents } from './documents.ts'
-import { deliveryForm,parcelEvent,payLiability } from './shipping.ts'
+import { inspect, returnCost, blackCheck } from './returns.ts'
+import { hostedPayment } from './stripe.ts'
+import {
+  tags,
+  tagForm,
+  venue,
+  venueForm,
+  samples,
+  modelPhoto,
+  releasePhoto,
+  submissionFields,
+} from './field.ts'
+import { documents, purchaseDoc } from './documents.ts'
+import { deliveryForm, parcelEvent, payLiability } from './shipping.ts'
 import { registerPanel, register, attachImage } from './catalog.ts'
 import { publishChart, chartPanel } from './charts.ts'
 import { openStatement, reconcile } from './reconciliation.ts'
 import { draft, slots, mediaFiles, films, destinations } from './content.ts'
-import { all, check, hash, row, type Dict } from './model.ts'
+import { all, id, check, hash, row, type Dict } from './model.ts'
 import { e, field, select, shell, tick, fold, img, type Ctx } from './ui.ts'
 import {
   allow,
+  pos,
+  closeShift,
   audit,
   units,
   receive,
@@ -22,24 +36,35 @@ import {
 import { priceChange } from './discovery.ts'
 import { callback, progress, settle, job, receiveReturn, post, reverse, cancel } from './commerce.ts'
 const groups: Dict<string[]> = {
-  stock: ['warehouse', 'stock', 'damage', 'inspection', 'transfer', 'bulk', 'caseStock'],
+  stock: [
+    'samples',
+    'tags',
+    'warehouse',
+    'stock',
+    'damage',
+    'inspection',
+    'transfer',
+    'bulk',
+    'caseStock',
+  ],
   receive: ['purchase', 'receive'],
   price: ['price'],
-  ship: ['ship','parcel'],
+  ship: ['blackQC', 'ship', 'parcel'],
   capture: ['capture'],
-  settle: ['remit','settle', 'statement', 'agreement'],
+  administerTill: ['pos'],
+  settle: ['closeShift', 'recovery', 'returnCost', 'remit', 'settle', 'statement', 'agreement'],
   verify: ['verify'],
   refund: ['refund', 'replay'],
   return: ['return'],
   quote: ['quote'],
   service: ['service', 'address'],
   review: ['review'],
-  campaign: ['program', 'approve'],
+  campaign: ['venue', 'modelPhoto', 'program', 'approve'],
   content: ['publish', 'withdraw', 'layout', 'schedule'],
   cost: ['cost'],
   period: ['period'],
   reverse: ['reverse'],
-  admin: ['register','catalogImage','config', 'route', 'chart', 'product'],
+  admin: ['register', 'catalogImage', 'config', 'route', 'chart', 'product'],
   reports: ['suggest'],
   supply: ['procure'],
 }
@@ -57,8 +82,61 @@ export function operate(c: Ctx, b: Dict<string>) {
   const n = () => units(b.n)
   let after: unknown
   switch (op) {
-    case 'register':after=register(d,b,staff);break
-    case 'catalogImage':after=attachImage(c,b);break
+    case 'pos': {
+      check(
+        /^[\w-]{24}$/.test(key) && !all(d.rows).some((x) => x.kind === 'shift' && x.data.key === key),
+      )
+      const shift = pos(d, staff, b.barcode, n())
+      shift.data.key = key
+      after = shift
+      break
+    }
+    case 'closeShift':
+      closeShift(d, r, n())
+      break
+    case 'blackQC':
+      after = blackCheck(d, o, b, staff)
+      break
+    case 'returnCost':
+      after = returnCost(d, r, b, staff)
+      break
+    case 'recovery': {
+      const ar = d.posts[key]
+      check(
+        ar?.debit === 'Partner receivable' &&
+          /^[\w-]{5,65}$/.test(b.reference) &&
+          !all(d.rows).some(
+            (x) => x.kind === 'remittance' && (x.data.item === key || x.data.reference === b.reference),
+          ),
+      )
+      const p = post(d, ar.ref, 'Bank', 'Partner receivable', ar.amount, ar.currency, ar.fx)
+      after = row(
+        d,
+        'remittance',
+        staff,
+        { item: key, posting: p!.id, reference: b.reference },
+        'recovered',
+      )
+      break
+    }
+    case 'tags':
+      after = tags(d, b, staff)
+      break
+    case 'venue':
+      after = venue(d, r, b)
+      break
+    case 'samples':
+      after = samples(d, r, b, staff)
+      break
+    case 'modelPhoto':
+      after = modelPhoto(c, b)
+      break
+    case 'register':
+      after = register(d, b, staff)
+      break
+    case 'catalogImage':
+      after = attachImage(c, b)
+      break
     case 'stock':
     case 'damage':
     case 'inspection':
@@ -71,10 +149,7 @@ export function operate(c: Ctx, b: Dict<string>) {
         v.damaged += n()
       }
       if (op === 'inspection') {
-        check(n() <= v.returned)
-        v.returned -= n()
-        v.available += n()
-        post(d, key, 'Inventory', 'Quarantine', v.cost * n())
+        inspect(d, key, n(), !!b.writeOff)
       }
       if (op === 'warehouse') v.threshold = n()
       if (v.available > 0)
@@ -100,7 +175,7 @@ export function operate(c: Ctx, b: Dict<string>) {
       v.incoming = n()
       break
     case 'chart':
-      after=publishChart(d,b,staff)
+      after = publishChart(d, b, staff)
       break
     case 'bulk':
       check(b.digest === hash(JSON.stringify(bulk(d, b.data))))
@@ -148,19 +223,32 @@ export function operate(c: Ctx, b: Dict<string>) {
       )
       progress(d, o, n(), b.stage, reason)
       break
-    case 'verify':
+    case 'verify': {
+      check(o && ['holding', 'confirmed'].includes(o.status))
       check(o?.method === 'bank' && o.pay === 'review' && o.receipt && b.reference === o.receipt)
-      if (b.reject) cancel(d, o)
-      else
+      const receipt = all(d.events).find(
+        (x) => x.kind === 'receipt' && x.data.digest === b.reference && x.data.order === o.id,
+      )
+      check(
+        receipt && Number(receipt.data.amount) === (o.status === 'holding' ? o.due : o.total - o.paid),
+      )
+      if (b.reject) {
+        if (o.status === 'holding') cancel(d, o)
+        else {
+          o.receipt = ''
+          o.pay = 'deposit'
+        }
+      } else
         callback(d, {
           order: key,
           reference: o.receipt,
           event: 'bank-' + o.receipt,
           currency: o.currency,
-          amount: o.due,
+          amount: Number(receipt.data.amount),
           status: 'paid',
         })
       break
+    }
     case 'statement':
       after = reconcile(d, o, b, staff)
       break
@@ -175,8 +263,12 @@ export function operate(c: Ctx, b: Dict<string>) {
       r.data.finance = staff
       r.state = 'approved'
       break
-    case 'remit': after=payLiability(d,b,staff);break
-    case 'parcel': parcelEvent(d,o,b,staff);break
+    case 'remit':
+      after = payLiability(d, b, staff)
+      break
+    case 'parcel':
+      parcelEvent(d, o, b, staff)
+      break
     case 'settle':
       settle(d, o, n())
       break
@@ -184,7 +276,7 @@ export function operate(c: Ctx, b: Dict<string>) {
       receiveReturn(d, o, n(), !!b.exchange)
       break
     case 'refund':
-      check(j?.kind === 'refund')
+      check(j?.kind === 'refund' && !hostedPayment(d.orders[j.data.order]))
       job(d, j.id, !b.failed)
       break
     case 'replay':
@@ -206,6 +298,13 @@ export function operate(c: Ctx, b: Dict<string>) {
         approve: ['campaign', 'hunt', 'partner', 'battle', 'collab', 'drop'],
       }
       check(r && scope[op].includes(r.kind))
+      if (op === 'review' && r.kind === 'submission') {
+        releasePhoto(d, r, b, staff)
+        after = { state: b.next }
+        break
+      }
+      if (op === 'approve' && ['partner', 'hunt'].includes(r.kind) && b.next === 'approved')
+        check(r.data.location && r.data.contract && r.data.partner)
       if (op === 'quote' && b.media) {
         const file = d.rows[b.media]
         check(
@@ -276,7 +375,11 @@ export function operate(c: Ctx, b: Dict<string>) {
         percent: 50,
         standard: 10000,
         gift: 10000,
-        black: 10000,cost_standard:10000000,cost_gift:10000000,cost_black:10000000,blackMargin:10000000,
+        black: 10000,
+        cost_standard: 10000000,
+        cost_gift: 10000000,
+        cost_black: 10000000,
+        blackMargin: 10000000,
       }
       if (Object.hasOwn(limits, key)) {
         const value = units(b.value, limits[key])
@@ -296,11 +399,12 @@ export function operate(c: Ctx, b: Dict<string>) {
     }
     case 'route':
       check(/^[A-Za-z -]{2,48}$/.test(key) && b.ar && b.carrier && ['USD', 'LYD'].includes(b.currency))
-      check(!(key in Object.prototype)&&(!b.country||/^[A-Z]{2}$/.test(b.country)))
-      check(!b.exclude||b.exclude.split(',').every(x=>Object.hasOwn(d.variants,x.trim())))
+      check(!(key in Object.prototype) && (!b.country || /^[A-Z]{2}$/.test(b.country)))
+      check(!b.exclude || b.exclude.split(',').every((x) => Object.hasOwn(d.variants, x.trim())))
       d.routes[key] = {
-        exclude:b.exclude?b.exclude.split(',').map(x=>x.trim()):[],
-        country:b.country||'',expense:b.expense?units(b.expense):undefined,
+        exclude: b.exclude ? b.exclude.split(',').map((x) => x.trim()) : [],
+        country: b.country || '',
+        expense: b.expense ? units(b.expense) : undefined,
         city: key,
         currency: b.currency as 'USD' | 'LYD',
         ar: b.ar,
@@ -319,7 +423,9 @@ export function operate(c: Ctx, b: Dict<string>) {
       after = reverse(d, key)
       break
     case 'cost':
-      check(['Fees', 'Expenses', 'Subsidy', 'Campaign', 'Chargeback'].includes(b.account))
+      check(
+        ['Fees', 'Expenses', 'Subsidy', 'Campaign', 'Chargeback', 'Return expense'].includes(b.account),
+      )
       after = post(d, key, b.account, 'Bank', n())
       break
     case 'procure': {
@@ -401,16 +507,18 @@ export function office(c: Ctx) {
     tabs.orders = t('Orders & parcels', 'الطلبات والشحنات')
   if (can('quote') || can('service') || can('review') || can('receive') || can('campaign'))
     tabs.queue = t('Cases & approvals', 'المعاملات والموافقات')
+  if (can('administerTill') || can('settle')) tabs.till = t('Point of sale', 'نقطة البيع')
   if (can('cost')) tabs.finance = t('Finance', 'المالية')
   if (can('reports')) tabs.analytics = t('Demand', 'الطلب')
   if (can('content')) tabs.content = t('Publishing', 'المحتوى')
   if (can('admin')) {
-    tabs.register=t('New SKU','منتج جديد')
-    tabs.charts=t('Manufacturer charts','جداول المصنّع')
+    tabs.register = t('New SKU', 'منتج جديد')
+    tabs.charts = t('Manufacturer charts', 'جداول المصنّع')
     tabs.config = t('Configuration', 'الإعدادات')
     tabs.history = t('Audit', 'التدقيق')
     tabs.people = t('Customers & loyalty', 'العملاء والنقاط')
   }
+  if (can('stock')) tabs.tags = t('Tags & samples', 'الشرائح والعيّنات')
   if (can('partner')) tabs.partner = t('My links', 'روابطي')
   const tab = q.tab || 'dashboard'
   check(Object.hasOwn(tabs, tab))
@@ -420,14 +528,15 @@ export function office(c: Ctx) {
     actions.push(
       code({
         [t('Orders', 'الطلبات')]: metrics.orders,
+        ...(can('cost') || can('inventory') ? { [t('Alerts', 'التنبيهات')]: metrics.alerts } : {}),
         [t('Complete', 'اكتملت')]: metrics.completed,
         [t('Waiting jobs', 'الطابور')]: metrics.queue,
         [t('Stock drift', 'فروقات المخزون')]: metrics.drift,
         [t('Late deliveries', 'تأخير')]: can('ship') ? metrics.stuck : metrics.stuck.length,
       }),
     )
-  if(tab==='register')actions.push(registerPanel(c))
-  if(tab==='charts')actions.push(chartPanel(c))
+  if (tab === 'register') actions.push(registerPanel(c))
+  if (tab === 'charts') actions.push(chartPanel(c))
   if (tab === 'stock') {
     if (can('stock')) {
       actions.push(
@@ -452,6 +561,18 @@ export function office(c: Ctx) {
         k,
         [k, v.barcode, v.name[c.L], v.location, '×' + v.available].join(' · '),
         code(v) +
+          (can('stock')
+            ? fold(
+                t('Inventory movements', 'حركات المخزون'),
+                code(
+                  all(d.events)
+                    .filter((x) => x.kind === 'inventory' && x.data.sku === k)
+                    .sort((a, b) => b.at - a.at)
+                    .slice(0, 50)
+                    .map((x) => ({ at: x.at, ...x.data })),
+                ),
+              )
+            : '') +
           `<img class="barcode" alt="${v.barcode}" src="/barcode/${v.barcode}"><button data-print>${t('Print', 'طباعة')}</button>` +
           (can('stock')
             ? ['stock', 'damage', 'inspection', 'warehouse']
@@ -459,7 +580,10 @@ export function office(c: Ctx) {
                   action(
                     op,
                     k,
-                    qty,
+                    qty +
+                      (op === 'inspection'
+                        ? tick('writeOff', t('Failed inspection, write off', 'تالف بعد الفحص'))
+                        : ''),
                     [
                       t('Count', 'الجرد'),
                       t('Damage', 'تالف'),
@@ -486,7 +610,21 @@ export function office(c: Ctx) {
               )
             : '') +
           (can('admin')
-            ? action('catalogImage',k,select('slot',t('View','الزاوية'),['front','back','extra'])+field('photo',t('Licensed image','صورة مرخّصة'),'','file','accept="image/jpeg,image/png,image/webp" required')+field('rights',t('License reference','مرجع الترخيص')),t('Replace or append image','تغيير أو إضافة صورة'))+ a('cv?tab=charts',t('Fit chart','جدول المقاس'),'chip') +
+            ? action(
+                'catalogImage',
+                k,
+                select('slot', t('View', 'الزاوية'), ['front', 'back', 'extra']) +
+                  field(
+                    'photo',
+                    t('Licensed image', 'صورة مرخّصة'),
+                    '',
+                    'file',
+                    'accept="image/jpeg,image/png,image/webp" required',
+                  ) +
+                  field('rights', t('License reference', 'مرجع الترخيص')),
+                t('Replace or append image', 'تغيير أو إضافة صورة'),
+              ) +
+              a('cv?tab=charts', t('Fit chart', 'جدول المقاس'), 'chip') +
               action(
                 'product',
                 k,
@@ -504,7 +642,9 @@ export function office(c: Ctx) {
     for (const o of all(d.orders)) {
       const k = o.id,
         recipient = all(d.rows).find((x) => x.kind === 'recipient' && x.data.order === k)
-      const proof = all(d.rows).find((x) => x.kind === 'private' && x.data.order === k)
+      const proof = all(d.rows).find(
+        (x) => x.kind === 'private' && x.data.order === k && x.data.receipt === o.receipt,
+      )
       collect(
         k,
         [k, o.status, o.pay, o.route.city, o.method].join(' · '),
@@ -527,7 +667,8 @@ export function office(c: Ctx) {
               t('Match statement', 'مطابقة كشف الحساب'),
             )
           : '') +
-          (can('settle')||can('ship')?documents(c,o):'')+code({
+          (can('settle') || can('ship') ? documents(c, o) : '') +
+          code({
             lines: o.lines,
             route: o.route,
             total: o.total,
@@ -542,7 +683,42 @@ export function office(c: Ctx) {
               : {}),
           }) +
           (can('ship')
-            ? action('parcel',k,deliveryForm(c),t('Carrier event','حركة الناقل'))+action(
+            ? (o.wrap === 'black'
+                ? o.parcels[0].stage === 'packing' &&
+                  !all(d.rows).some((x) => x.kind === 'black qc' && x.data.order === k)
+                  ? action(
+                      'blackQC',
+                      k,
+                      field('sku', t('Rescan SKU', 'رمز القطعة')) +
+                        field('serial', t('Collector insert number', 'رقم بطاقة الإصدار')) +
+                        tick(
+                          'verified',
+                          t('Serial matches the insert', 'تطابق رقم البطاقة'),
+                          false,
+                          true,
+                        ) +
+                        tick(
+                          'padded',
+                          t('Bag fitted and brim clear', 'الكيس في مكانه والحافة حرة'),
+                          false,
+                          true,
+                        ) +
+                        tick(
+                          'magnets',
+                          t('Magnets enclosed and clear of tag', 'المغناطيس محمي وبعيد عن الشريحة'),
+                          false,
+                          true,
+                        ),
+                      t('Release Black box', 'اعتماد العلبة السوداء'),
+                    )
+                  : code(
+                      all(d.rows)
+                        .filter((x) => x.kind === 'black qc' && x.data.order === k)
+                        .map((x) => x.data),
+                    )
+                : '') +
+              action('parcel', k, deliveryForm(c), t('Carrier event', 'حركة الناقل')) +
+              action(
                 'ship',
                 k,
                 count(t('Parcel index from 0', 'رقم الشحنة من صفر')) +
@@ -600,6 +776,53 @@ export function office(c: Ctx) {
           '</button>',
       )
     }
+  if (tab === 'tags') {
+    for (const r of all(d.rows)) {
+      if (r.kind === 'passport' && r.state === 'owned' && r.until > Date.now())
+        collect(r.id, r.data.order + ' · ' + r.data.sku + ' #' + r.data.card, tagForm(c, r))
+      if (r.kind === 'partner' && r.data.partner)
+        collect(
+          r.id,
+          r.data.en + ' · ' + r.data.partner,
+          code(
+            all(d.rows)
+              .filter((x) => x.kind === 'sample' && x.data.partner === r.id)
+              .map((x) => [x.data.sku, x.state]),
+          ) +
+            action(
+              'samples',
+              r.id,
+              sku +
+                select('task', t('Action', 'الحركة'), {
+                  issue: t('Issue sample', 'تسليم عينة'),
+                  return: t('Return for inspection', 'إرجاع للفحص'),
+                }),
+              t('Sample movement', 'حركة عيّنة'),
+            ),
+        )
+    }
+  }
+  if (tab === 'queue' && can('campaign'))
+    actions.push(
+      action(
+        'modelPhoto',
+        'model',
+        sku +
+          field(
+            'photo',
+            t('Portrait', 'صورة'),
+            '',
+            'file',
+            'accept="image/png,image/jpeg,image/webp" required',
+          ) +
+          field('credit', t('Public credit', 'الاسم للنشر')) +
+          field('release', t('Signed release', 'مرجع الموافقة')) +
+          field('location', t('Place', 'المكان')) +
+          field('text', t('Fit notes', 'المقاس')) +
+          tick('confirmed', t('Consent verified', 'راجعت الموافقة'), false, true),
+        t('Submit model portrait', 'إحالة صورة عارض'),
+      ),
+    )
   if (tab === 'queue')
     for (const r of all(d.rows)) {
       if (r.kind === 'suggestion' && can('supply')) {
@@ -665,8 +888,16 @@ export function office(c: Ctx) {
       collect(
         k,
         r.kind + ' · ' + r.state + ' · ' + named(r.data.text || r.data.sku || ''),
-        code(r.data) +
+        (r.kind === 'PO' ? purchaseDoc(c, r.id) : '') +
+          code(r.data) +
           (op === 'approve' ? '<code>' + r.link + '</code>' : '') +
+          (['partner', 'hunt'].includes(r.kind)
+            ? r.state === 'draft'
+              ? action('venue', r.id, venueForm(c), t('Partner agreement and venue', 'الاتفاق والمكان'))
+              : r.state === 'approved'
+                ? img('/code/' + r.kind + '/' + r.link, 'QR', 'barcode')
+                : ''
+            : '') +
           (r.data.media && d.rows[r.data.media] ? img('/private/' + r.data.media, 'Review') : '') +
           (r.data.proof && d.rows[r.data.proof]
             ? img('/private/' + r.data.proof, t('Proof', 'عيّنة'))
@@ -681,7 +912,12 @@ export function office(c: Ctx) {
                   t('Receive PO', 'استلام شراء'),
                 )
               : ''
-            : action(op, k, fields, t('Review', 'مراجعة'))) +
+            : action(
+                op,
+                k,
+                fields + (r.kind === 'submission' ? submissionFields(c) : ''),
+                t('Review', 'مراجعة'),
+              )) +
           (r.data.request === 'address'
             ? action(
                 'address',
@@ -692,11 +928,92 @@ export function office(c: Ctx) {
             : ''),
       )
     }
+  if (tab === 'till') {
+    if (can('administerTill'))
+      actions.push(
+        action(
+          'pos',
+          id(),
+          field('barcode', t('Scan a ready item', 'امسح رمز قطعة جاهزة')) +
+            count(t('Cash received in LYD dirhams', 'المستلم بالدرهم الليبي')),
+          t('Record cash sale', 'تسجيل بيع نقدي'),
+        ),
+      )
+    for (const r of all(d.rows).filter((x) => x.kind === 'shift'))
+      collect(
+        r.id,
+        r.data.sku + ' · ' + r.state,
+        code(r.data) +
+          '<button data-print>' +
+          t('Print receipt', 'طباعة إيصال') +
+          '</button>' +
+          (can('settle') && r.state === 'open'
+            ? action(
+                'closeShift',
+                r.id,
+                count(t('Counted in dirhams', 'الجرد بالدرهم')),
+                t('Close and compare', 'إقفال ومطابقة'),
+              )
+            : ''),
+      )
+  }
   if (tab === 'finance') {
-    for(const p of all(d.posts)) if(['Supplier payable','Freight payable','Carrier payable','Partner payable'].includes(p.credit)&&!all(d.posts).some(v=>v.reverses===p.id)){
-      const match=all(d.rows).find(r=>r.kind==='remittance'&&r.data.item===p.id)
-      collect(p.id,p.doc+' · '+p.credit+' · '+c.money(p.amount,p.currency),code(p)+(match?code(match.data):action('remit',p.id,field('reference',t('Unique settlement reference','مرجع التسوية'))+count(t('Settlement FX','سعر التسوية'),String(p.fx),'fx'),t('Record settlement','تسجيل التسوية'))))
-    }
+    for (const r of all(d.rows))
+      if (r.kind === 'failed delivery')
+        collect(
+          r.id,
+          r.data.order + ' · ' + r.state,
+          code(r.data) +
+            (r.state === 'awaiting finance'
+              ? action(
+                  'returnCost',
+                  r.id,
+                  field('document', t('Carrier document', 'مستند الناقل')) +
+                    count(t('Return expense in order minor units', 'تكلفة الإرجاع بالوحدة الصغرى')),
+                  t('Reconcile return', 'تسوية الإرجاع'),
+                )
+              : ''),
+        )
+    for (const p of all(d.posts))
+      if (p.debit === 'Partner receivable') {
+        const match = all(d.rows).find((r) => r.kind === 'remittance' && r.data.item === p.id)
+        collect(
+          p.id,
+          p.doc + ' · ' + p.debit + ' · ' + c.money(p.amount, p.currency),
+          match
+            ? code(match.data)
+            : action(
+                'recovery',
+                p.id,
+                field('reference', t('Recovery reference', 'مرجع التحصيل')),
+                t('Confirm recovered commission', 'تأكيد استرداد العمولة'),
+              ),
+        )
+      }
+    for (const p of all(d.posts))
+      if (
+        ['Supplier payable', 'Freight payable', 'Carrier payable', 'Partner payable'].includes(
+          p.credit,
+        ) &&
+        p.debit !== 'Partner receivable' &&
+        !all(d.posts).some((v) => v.reverses === p.id)
+      ) {
+        const match = all(d.rows).find((r) => r.kind === 'remittance' && r.data.item === p.id)
+        collect(
+          p.id,
+          p.doc + ' · ' + p.credit + ' · ' + c.money(p.amount, p.currency),
+          code(p) +
+            (match
+              ? code(match.data)
+              : action(
+                  'remit',
+                  p.id,
+                  field('reference', t('Unique settlement reference', 'مرجع التسوية')) +
+                    count(t('Settlement FX', 'سعر التسوية'), String(p.fx), 'fx'),
+                  t('Record settlement', 'تسجيل التسوية'),
+                )),
+        )
+      }
     actions.push(
       code(balance(d)),
       action(
@@ -710,12 +1027,14 @@ export function office(c: Ctx) {
             'Subsidy',
             'Campaign',
             'Chargeback',
+            'Return expense',
           ]),
         t('Post cost', 'قيد تكلفة'),
       ),
       action('period', 'closed', field('value', 'UTC ms'), t('Close through', 'إقفال الفترة')),
     )
     for (const r of all(d.rows)) {
+      if (r.kind === 'store credit') collect(r.id, r.data.order + ' · ' + r.state, code(r.data))
       if (r.kind === 'statement') collect(r.id, r.data.kind + ' · ' + e(r.data.reference), code(r.data))
       if (r.kind === 'collab' && r.state === 'rights cleared')
         collect(
@@ -738,12 +1057,19 @@ export function office(c: Ctx) {
           (r.state === 'failed'
             ? action('replay', r.id, '', t('Retry', 'إعادة'))
             : r.kind === 'refund' && r.state === 'queued'
-              ? action(
-                  'refund',
-                  r.id,
-                  tick('failed', t('Simulate failure', 'تجربة فشل')),
-                  t('Settle refund', 'رد المبلغ'),
-                )
+              ? hostedPayment(d.orders[r.data.order])
+                ? action(
+                    'stripeRefund',
+                    r.id,
+                    field('reference', t('Verified Stripe payment intent', 'مرجع دفع Stripe المؤكد')),
+                    t('Refund in Stripe test mode', 'استرداد تجريبي عبر Stripe'),
+                  )
+                : action(
+                    'refund',
+                    r.id,
+                    tick('failed', t('Simulate failure', 'تجربة فشل')),
+                    t('Settle refund', 'رد المبلغ'),
+                  )
               : ''),
       )
     for (const p of all(d.posts))
@@ -902,7 +1228,11 @@ export function office(c: Ctx) {
       'fx',
       'standard',
       'gift',
-      'black','cost_black','cost_gift','cost_standard','blackMargin',
+      'black',
+      'cost_black',
+      'cost_gift',
+      'cost_standard',
+      'blackMargin',
       'launch',
       'production',
       'trained',
@@ -918,7 +1248,10 @@ export function office(c: Ctx) {
         '',
         field('key', t('City', 'المدينة')) +
           field('ar', 'العربية') +
-          field('carrier', t('Carrier', 'الناقل')) +field('country',t('ISO country','رمز الدولة'),'LY','text','pattern="[A-Z]{2}"')+opt('exclude',t('Excluded SKUs, comma separated','القطع الممنوعة بفاصلة إنجليزية'))+opt('expense',t('Cost per shipment, minor units','تكلفة الشحنة بالوحدة الصغرى'))+
+          field('carrier', t('Carrier', 'الناقل')) +
+          field('country', t('ISO country', 'رمز الدولة'), 'LY', 'text', 'pattern="[A-Z]{2}"') +
+          opt('exclude', t('Excluded SKUs, comma separated', 'القطع الممنوعة بفاصلة إنجليزية')) +
+          opt('expense', t('Cost per shipment, minor units', 'تكلفة الشحنة بالوحدة الصغرى')) +
           currency +
           amount +
           count(t('Days', 'أيام'), '2', 'days') +
@@ -950,7 +1283,22 @@ export function office(c: Ctx) {
         )
   if (tab === 'partner')
     for (const r of all(d.rows).filter((x) => x.owner === staff && x.kind === 'partner'))
-      collect(r.id, r.state, e(r.link))
+      collect(
+        r.id,
+        r.state,
+        e(r.link) +
+          (r.state === 'approved' ? img('/code/partner/' + r.link, 'QR', 'barcode') : '') +
+          code(
+            all(d.rows)
+              .filter((x) => x.kind === 'attribution' && x.data.source === r.id)
+              .map((x) => ({
+                amount: x.data.amount,
+                currency: x.data.currency,
+                state: x.state,
+                settled: all(d.rows).some((y) => y.kind === 'remittance' && y.data.item === x.data.post),
+              })),
+          ),
+      )
   items = items.filter((r) => r.title.toLowerCase().includes((q.filter || '').toLowerCase()))
   const at = Math.max(0, +q.at || 0)
   const params = (at: number) =>

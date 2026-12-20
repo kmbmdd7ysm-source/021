@@ -1,0 +1,1 @@
+PASS local isolated staging bootstrap, scoped role, archive and recovery

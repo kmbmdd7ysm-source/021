@@ -51,7 +51,14 @@ export type Variant = {
   cm: number[]
   smallLogo?: boolean
   frontLogo?: boolean
-  equipment?: {type:'care'|'travel'|'storage',capacity:number,dimensions:string,materials:string[],styles:string[],reference:string}
+  equipment?: {
+    type: 'care' | 'travel' | 'storage'
+    capacity: number
+    dimensions: string
+    materials: string[]
+    styles: string[]
+    reference: string
+  }
   chart: string
   care: Label
   price: Record<Currency, number>
@@ -74,15 +81,18 @@ export type Line = Item & {
   parcel: number
   pre: boolean
   issuedCost?: number
+  issuedLYD?: number
+  undelivered?: boolean
+  creditTax?: number
   phase: 'held' | 'allocated' | 'cancelled' | 'delivered' | 'returned'
   refund: number
 }
 export type Route = {
   city: string
   ar: string
-  country?:string
-  exclude?:string[]
-  expense?:number
+  country?: string
+  exclude?: string[]
+  expense?: number
   carrier: string
   currency: Currency
   days: number
@@ -133,8 +143,8 @@ export function profile(now = Date.now()): Profile {
 }
 export type Parcel = {
   stage: string
-  tracking?:string
-  exception?:string
+  tracking?: string
+  exception?: string
   eta: number
   history: { at: number; stage: string; note: string }[]
 }
@@ -144,9 +154,9 @@ export type Quote = {
   shipping: number
   discount: number
   tax: number
-  taxRate?:number
+  taxRate?: number
   pack: number
-  packCost?:number
+  packCost?: number
   total: number
   due: number
   currency: Currency
@@ -250,7 +260,10 @@ export function seed(): Data {
       returns: '14',
       wrap: '6000',
       black: '3',
-      cost_black:'15000',cost_gift:'6000',cost_standard:'3000',blackMargin:'50000',
+      cost_black: '15000',
+      cost_gift: '6000',
+      cost_standard: '3000',
+      blackMargin: '50000',
       gift: '30',
       standard: '120',
       threshold: '25',
@@ -314,8 +327,8 @@ export function seed(): Data {
         care: ['Spot clean. Air dry away from heat.', 'نظّف البقعة بلطف وجفّف بعيد عن الحرارة.'],
         price: { LYD: value * 1000, USD: value * 20 },
         cost: value * 410,
-        smallLogo: [0,1,2,3,8].includes(i),
-        frontLogo: [0,1,2,3,8].includes(i),
+        smallLogo: [0, 1, 2, 3, 8].includes(i),
+        frontLogo: [0, 1, 2, 3, 8].includes(i),
         limited: false,
         mode: i === 2 ? 'pre' : i === 7 ? 'soon' : i === 5 ? 'restock' : 'ready',
         available: [2, 5, 7].includes(i) || (i === 8 && j === 2) ? 0 : 5,

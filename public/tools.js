@@ -126,12 +126,44 @@ if (local) {
       .join(' · ')
     if ($('[name=shade]')) $('[name=shade]').value = field.value
   }
+  const clearFile = () => {
+    epoch++
+    original = null
+    start = null
+    cn.hidden = true
+    cn.width = 500
+    $('#likely').replaceChildren()
+    $('#palette').textContent = ''
+  }
+  const forget = document.createElement('button')
+  forget.type = 'button'
+  forget.className = 'chip'
+  forget.textContent = ar ? 'مسح الصورة من الذاكرة' : 'Clear local image'
+  forget.onclick = () => {
+    local.value = ''
+    clearFile()
+    forget.hidden = true
+  }
+  forget.hidden = true
+  cn.after(forget)
+  window.addEventListener('pagehide', () => forget.click())
   local.onchange = async () => {
+    clearFile()
+    forget.hidden = true
     const f = local.files[0]
     try {
       if (!f || f.size > 6000000 || !['image/jpeg', 'image/png', 'image/webp'].includes(f.type))
         throw Error()
       const photo = await createImageBitmap(f)
+      if (local.files[0] !== f) {
+        photo.close()
+        return
+      }
+      if (photo.width * photo.height > 24000000) {
+        photo.close()
+        throw Error()
+      }
+      forget.hidden = false
       cn.hidden = false
       cn.height = Math.min(800, (cn.width * photo.height) / photo.width)
       ctx.drawImage(photo, 0, 0, cn.width, cn.height)
@@ -231,11 +263,11 @@ if ($('#design')) {
 // Compare coarse color blocks and edge gradients locally. Never upload the crop.
 let epoch = 0
 const previews = new Map()
-function vector(src, x, y, w, h) {
+function vector(src, x, y, w, h, background = '#faeddd') {
   const c = document.createElement('canvas')
   c.width = c.height = 16
   const brush = c.getContext('2d', { willReadFrequently: true })
-  brush.fillStyle = '#faeddd'
+  brush.fillStyle = background
   brush.fillRect(0, 0, 16, 16)
   brush.imageSmoothingQuality = 'high'
   brush.drawImage(src, x, y, w, h, 0, 0, 16, 16)
@@ -253,17 +285,51 @@ async function nearest(crop) {
   if (!output) return
   const token = ++epoch,
     candidates = JSON.parse(output.dataset.catalog)
+  const background =
+    'rgb(' +
+    [0, 1, 2]
+      .map((i) => [0, 15, 240, 255].map((c) => crop[c * 5 + i]).sort((a, b) => a - b)[1])
+      .join(',') +
+    ')'
   const scores = await Promise.all(
     candidates.map(async (item) => {
       try {
-        if (!previews.has(item.src)) {
-          const i = new Image()
-          i.src = item.src
-          await i.decode()
-          previews.set(item.src, vector(i, 0, 0, i.naturalWidth, i.naturalHeight))
-        }
-        const fv = previews.get(item.src)
-        return { ...item, d: Math.sqrt(crop.reduce((s, v, i) => s + (v - fv[i]) ** 2, 0) / crop.length) }
+        const scores = await Promise.all(
+          (item.views || [item.src]).map(async (src) => {
+            try {
+              if (!previews.has(src)) {
+                const i = new Image()
+                const url = new URL(src, location.origin)
+                if (url.origin !== location.origin) return Infinity
+                i.src = url.href
+                await i.decode()
+                previews.set(src, i)
+              }
+              const photo = previews.get(src)
+              const fv = vector(photo, 0, 0, photo.naturalWidth, photo.naturalHeight, background)
+              const luminance = (vec) => vec.reduce((s, v, i) => (i % 5 < 3 ? s + v : s), 0)
+              const gain = Math.max(0.74, Math.min(1.32, luminance(crop) / Math.max(1, luminance(fv))))
+              const distance = (mirror) => {
+                let diff = 0
+                for (let p = 0; p < 256; p++) {
+                  const cell = mirror ? p + 15 - 2 * (p % 16) : p
+                  for (let ch = 0; ch < 5; ch++) {
+                    const expected =
+                      ch === 4 && mirror
+                        ? fv[(cell + Number(cell % 16 !== 15)) * 5 + ch]
+                        : fv[cell * 5 + ch]
+                    diff += (crop[p * 5 + ch] - Math.min(255, gain * expected)) ** 2
+                  }
+                }
+                return Math.sqrt(diff / crop.length)
+              }
+              return Math.min(distance(false), distance(true))
+            } catch {
+              return Infinity
+            }
+          }),
+        )
+        return { ...item, d: Math.min(...scores) }
       } catch {
         return { ...item, d: Infinity }
       }
@@ -272,7 +338,8 @@ async function nearest(crop) {
   if (epoch !== token) return
   output.replaceChildren()
   const list = scores.filter((x) => Number.isFinite(x.d)).sort((a, b) => a.d - b.d)
-  const strong = list[0]?.d < 25 && list[1]?.d > list[0].d + 6
+  const contrast = crop.some((v, i) => i % 5 >= 3 && v > 32)
+  const strong = contrast && list[0]?.d < 25 && list[1]?.d > list[0].d + 6
   if (!list.length) return
   const title = document.createElement('p')
   title.textContent = strong

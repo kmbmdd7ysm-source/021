@@ -1,0 +1,10 @@
+{
+  "$schema":"https://openapi.vercel.sh/vercel.json",
+  "framework":null,
+  "installCommand":"npm ci --ignore-scripts --include=dev",
+  "buildCommand":"node tools/preview.mjs && npm run build",
+  "outputDirectory":"public",
+  "functions":{"api/index.mjs":{"maxDuration":30,"includeFiles":"{dist/src/**,public/p/**,brand/pack/*.png}","excludeFiles":"node_modules/@electric-sql/**"}},
+  "headers":[{"source":"/(.*)","headers":[{"key":"X-Robots-Tag","value":"noindex, nofollow"},{"key":"X-Content-Type-Options","value":"nosniff"},{"key":"Referrer-Policy","value":"no-referrer"}]}],
+  "rewrites":[{"source":"/(.*)","destination":"/api"}]
+}

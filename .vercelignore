@@ -1,0 +1,15 @@
+runtime
+node_modules
+dist
+.env*
+evidence
+test
+.git
+MATRIX.*
+brand/social
+brand/*.pdf
+brand/*.html
+brand/source
+supabase
+docs
+.deployment

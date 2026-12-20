@@ -1,0 +1,211 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { all, day, get, id, row, seed } from '../src/model.ts'
+import {
+  add,
+  hold,
+  fingerprint,
+  prices,
+  callback,
+  drift,
+  progress,
+  job,
+  receiveReturn,
+  proof,
+} from '../src/commerce.ts'
+import { balance, receive, issue } from '../src/operations.ts'
+import { parcelEvent } from '../src/shipping.ts'
+import { context } from '../src/ui.ts'
+import { operate } from '../src/office.ts'
+import { search } from '../src/discovery.ts'
+const u = 'test-user',
+  k = 'C1-56'
+function make(options: Record<string, string> = {}, sku = k, d = seed()) {
+  const p = get(d, u)
+  add(d, u, sku, 1)
+  const q = prices(d, options, p.bag, u)
+  const o = hold(d, u, {
+    ...options,
+    key: id(),
+    quote: fingerprint(q),
+    phone: '0911234567',
+    address: 'test street',
+  })
+  const cmd = (op: string, key: string, b: Record<string, string> = {}, role = 'owner') =>
+    operate(context(d, u, 'en', 'cv', {}, '', role, 'trial'), { op, key, reason: 'testing', ...b })
+  const paid = () =>
+    callback(d, {
+      order: o.id,
+      status: 'paid',
+      amount: o.due,
+      currency: o.currency,
+      reference: id(),
+      event: id(),
+    })
+  return { d, o, cmd, paid }
+}
+test('F31 | reserve one Black kit, rescan, insert, checks, restricted release and single expense', () => {
+  const data = seed()
+  row(data, 'points', u, { n: '1050' }, 'earned', Date.now() + day)
+  const available = +data.cfg.black
+  const { d, o, paid, cmd } = make({ wrap: 'black' }, k, data)
+  assert.equal(+d.cfg.black, available - 1)
+  paid()
+  progress(d, o, 0, 'packing')
+  assert.throws(() => progress(d, o, 0, 'courier'))
+  const qc = { verified: 'yes', padded: 'yes', magnets: 'yes', sku: k, serial: 'TEST-0003' }
+  assert.throws(() => cmd('blackQC', o.id, qc, 'marketing'))
+  assert.throws(() => cmd('blackQC', o.id, { ...qc, sku: 'other' }))
+  cmd('blackQC', o.id, qc, 'fulfillment')
+  assert.throws(() => cmd('blackQC', o.id, qc))
+  progress(d, o, 0, 'courier')
+  progress(d, o, 0, 'delivered')
+  assert.equal(balance(d).accounts.Packaging, o.packCost)
+})
+test('F48 | return to sender, failed handoff, prepaid vs COD, return expense and write-off', () => {
+  for (const method of ['card', 'cod']) {
+    const { d, o, paid, cmd } = make({ method })
+    if (method === 'card') paid()
+    const total = o.total
+    for (const s of ['packing', 'courier']) progress(d, o, 0, s)
+    for (const event of ['failed', 'returning', 'returned'])
+      parcelEvent(d, o, { n: '0', event, reference: 'TRK001' }, 'staff')
+    assert.equal(o.status, 'cancelled')
+    assert.equal(o.total, 0)
+    assert.equal(o.refunded, method === 'cod' ? 0 : total)
+    assert.equal(d.variants[k].returned, 1)
+    assert.deepEqual(drift(d), [])
+    const incident = all(d.rows).find((r) => r.kind === 'failed delivery')!
+    const values = { document: 'RMA-001', n: '7000' }
+    assert.throws(() => cmd('returnCost', incident.id, values, 'marketing'))
+    cmd('returnCost', incident.id, values, 'finance')
+    assert.throws(() => cmd('returnCost', incident.id, values))
+    cmd('inspection', k, { n: '1', writeOff: 'yes' }, 'warehouse')
+    for (const x of all(d.jobs).filter((r) => r.kind === 'refund')) job(d, x.id, true)
+    const b = balance(d)
+    assert.equal(b.accounts.Quarantine, 0)
+    assert.equal(b.accounts['Return expense'], 7000 + d.variants[k].cost)
+    assert.equal(b.accounts.Packaging, o.packCost)
+    assert(!b.accounts.Revenue && !b.accounts.Advances && !b.accounts['Refund payable'])
+    assert.equal(b.check, 0)
+  }
+})
+test('F48 | split undelivered first shipment, second delivered, no duplicate wrap or revenue', () => {
+  const data = seed()
+  add(data, u, 'C3-OS', 1)
+  const { d, o, paid } = make({ plan: 'split' }, k, data)
+  paid()
+  for (const s of ['packing', 'courier']) progress(d, o, 0, s)
+  for (const event of ['failed', 'returning', 'returned'])
+    parcelEvent(d, o, { n: '0', event, reference: 'RETURN2' }, 'staff')
+  for (const s of ['supplier', 'warehouse', 'inbound', 'arrived', 'packing', 'courier', 'delivered'])
+    progress(d, o, 1, s)
+  assert.equal(o.status, 'complete')
+  assert.equal(o.total, o.paid - o.refunded)
+  assert.equal(balance(d).accounts.Advances, 0)
+  assert.equal(balance(d).accounts.Packaging, 2 * o.packCost!)
+  assert.equal(balance(d).accounts.Revenue, -215000)
+})
+test('Warehouse | actual issue value, two purchase lots, return tax, inspection and next resale', () => {
+  const data = seed(),
+    v = data.variants[k]
+  data.cfg.tax = '500'
+  data.cfg.valuation = 'FIFO'
+  v.available = 0
+  receive(data, k, 1, 120001, 100, 200, 300, 'trial-1')
+  receive(data, k, 1, 90002, 0, 0, 0, 'trial-2')
+  const { d, o, paid, cmd } = make({}, k, data)
+  paid()
+  for (const st of ['packing', 'courier', 'delivered']) progress(d, o, 0, st)
+  assert.equal(balance(d).accounts.COGS, 120601)
+  receiveReturn(d, o, 0)
+  assert.equal(o.refunded, o.lines[0].refund + o.tax)
+  cmd('inspection', k, { n: '1' })
+  assert.throws(() => cmd('inspection', k, { n: '1' }))
+  for (const key of ['Quarantine', 'COGS', 'Tax payable']) assert.equal(balance(d).accounts[key], 0)
+  assert.equal(o.returnState, 'inspected')
+  assert.equal(issue(d, k, 1), 90002)
+  assert.equal(issue(d, k, 1), 120601)
+})
+test('LYD bank | each instalment requires individual matched proof and finance review', () => {
+  const data = seed()
+  data.cfg.deposit = '40'
+  const { o, d, cmd } = make({ method: 'bank', deposit: 'yes' }, 'C3-OS', data)
+  proof(d, u, o.id, 'proof-1')
+  cmd('verify', o.id, { reference: 'proof-1' }, 'finance')
+  assert.equal(o.pay, 'deposit')
+  assert.equal(o.paid, o.due)
+  assert.throws(() => proof(d, u, o.id, 'proof-1'))
+  proof(d, u, o.id, 'proof-2')
+  assert.throws(() => cmd('verify', o.id, { reference: 'proof-1' }))
+  cmd('verify', o.id, { reference: 'proof-2', reject: 'yes' })
+  assert.equal(o.pay, 'deposit')
+  proof(d, u, o.id, 'proof-3')
+  assert.equal(o.paid, o.due)
+  cmd('verify', o.id, { reference: 'proof-3' })
+  assert.equal(o.paid, o.total)
+  assert.equal(balance(d).accounts.Advances, -o.total)
+  assert(!balance(d).accounts.Revenue)
+})
+test('F21 | held-out colloquial limits, translated teams, transpositions and runtime labels', () => {
+  const d = seed(),
+    p = get(d, u)
+  const cases = [
+    ['عندك كاب سماوي؟ blue مش اكتر من ٢٩٥', 'C9'],
+    ['خمري pre order في حدود ٢٢٠', 'C3'],
+    ['dad cap أسود ما يتجاوزش ٢٣٠', ''],
+    ['لو فيه black سقف السعر ٢٥٠', 'C4'],
+    ['نبي شبك chocolate توا', 'C5'],
+    ['قياس ٥٨ navy مش فوق ٢٨٤', ''],
+    ['C1-58 متوفر', 'C1'],
+    ['نبي نبيتي فوق ٢١٠ دينار', 'C3'],
+    ['كم عندك من البكت بين ١٨٠ و١٩٨', 'C7'],
+    ['نبي يانكيز blue', ''],
+    ['طاقية اسود ما تزيدش عن ٢٥٠', 'C4'],
+    ['كاب فيتد مش فوق ٢٩٠', 'C1'],
+  ]
+  for (const [q, expected] of cases) assert.equal(search(d, p, { q })[0]?.model || '', expected, q)
+  Object.assign(d.variants[k], { team: 'Mariners', brand: 'Testbrand', size: '6 7/8' })
+  for (const q of ['navy Marniers', 'Testbrnad مقاس 6 7/8', 'Mariners C1-56'])
+    assert.deepEqual(
+      search(d, p, { q }).map((x) => x.id),
+      [k],
+    )
+  assert.equal(search(d, p, { q: 'Mariners black' }).length, 0)
+})
+test('Store credit | explicit member election, full tender, redemption limit and reversal', async () => {
+  const { wallet, elect } = await import('../src/credit.ts')
+  const { cancel } = await import('../src/commerce.ts')
+  const { d, o, cmd } = make({ method: 'bank' })
+  get(d, u).member = true
+  proof(d, u, o.id, 'bank-021')
+  cmd('verify', o.id, { reference: 'bank-021' })
+  cancel(d, o)
+  const task = all(d.jobs).find((j) => j.kind === 'refund')!
+  assert.throws(() => elect(d, 'someone-else', task.id))
+  elect(d, u, task.id)
+  assert.throws(() => elect(d, u, task.id))
+  assert.equal(wallet(d, u, 'LYD'), o.paid)
+  assert.equal(wallet(d, u, 'USD'), 0)
+  const second = make({ method: 'credit' }, k, d).o
+  assert.equal(second.paid, o.paid)
+  assert.equal(second.status, 'confirmed')
+  assert.equal(wallet(d, u, 'LYD'), 0)
+  assert.throws(() => prices(d, { method: 'credit' }, [{ sku: k, qty: 1 }], u))
+  cancel(d, second)
+  assert.equal(wallet(d, u, 'LYD'), o.paid)
+  assert.equal(balance(d).accounts['Store credit'], -o.paid)
+  assert.equal(balance(d).check, 0)
+})
+test('CV | scanned sale idempotence, permission boundaries and finance count', () => {
+  const { d, cmd } = make()
+  const key = id(),
+    values = { barcode: d.variants[k].barcode, n: '285000' }
+  assert.throws(() => cmd('pos', key, values, 'partner'))
+  cmd('pos', key, values)
+  const shift = all(d.rows).find((x) => x.kind === 'shift')!
+  assert.throws(() => cmd('pos', key, values))
+  cmd('closeShift', shift.id, values, 'finance')
+  assert.equal(shift.state, 'balanced')
+  assert.throws(() => cmd('closeShift', shift.id, values, 'finance'))
+})

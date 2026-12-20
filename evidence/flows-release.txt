@@ -1,0 +1,4 @@
+PASS 60 checks · ar/en 320, 430, 1440 · fit, equipment, spotted, product, charts, register, tags, orders, finance, till. No document overflow, navigation or script errors.
+chromium en browse, variant, guest bag, quote, reserve, authenticated receipt, tracking, access denial and cancel PASS
+chromium ar browse, variant, guest bag, quote, reserve, authenticated receipt, tracking, access denial and cancel PASS
+PASS · isolated gzip dump restored, stock count 17 and immutable posting checked

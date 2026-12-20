@@ -1,5 +1,7 @@
+import { wallet, storeCredit } from './credit.ts'
 import { book, served } from './shipping.ts'
 import { authorized, eligible, releaseInvites, restricted } from './releases.ts'
+import { isolate } from './returns.ts'
 import { issue } from './lots.ts'
 import {
   all,
@@ -51,7 +53,10 @@ export function reverse(d: Data, key: string) {
 export function prices(d: Data, v: Dict<string>, bag: Item[], owner: string): Quote {
   const route = d.routes[v.city || 'Tripoli']
   check(route?.active && bag.length, 'Check route and bag / راجع العنوان والسلة')
-  check(bag.every(x=>served(route,x.sku)),'Restricted destination / الوجهة غير مدعومة للقطعة')
+  check(
+    bag.every((x) => served(route, x.sku)),
+    'Restricted destination / الوجهة غير مدعومة للقطعة',
+  )
   const { currency: c } = route,
     fx = +d.cfg.fx
   const pre = bag.some((a) => d.variants[a.sku]?.mode === 'pre'),
@@ -59,11 +64,12 @@ export function prices(d: Data, v: Dict<string>, bag: Item[], owner: string): Qu
   const split = pre && ready && v.plan === 'split'
   const method = v.method || 'card'
   check(
-    d.cfg.methods.split(',').includes(method) &&
-      (c === 'LYD'
-        ? ['card', 'local', 'bank', ...(route.cod && !pre ? ['cod'] : [])]
-        : ['card', 'apple', 'google']
-      ).includes(method),
+    (method === 'credit' && get(d, owner).member && !v.deposit) ||
+      (d.cfg.methods.split(',').includes(method) &&
+        (c === 'LYD'
+          ? ['card', 'local', 'bank', ...(route.cod && !pre ? ['cod'] : [])]
+          : ['card', 'apple', 'google']
+        ).includes(method)),
     'Payment unavailable / وسيلة الدفع غير متاحة',
   )
   const n = bag.reduce((s, i) => s + i.qty, 0),
@@ -74,11 +80,13 @@ export function prices(d: Data, v: Dict<string>, bag: Item[], owner: string): Qu
   if (wrap === 'box')
     check(
       [2, 3].includes(n) &&
-        bag.every((i) => !d.variants[i.sku].equipment&&!['Bucket', 'Beanie'].includes(d.variants[i.sku].style)) &&
+        bag.every(
+          (i) => !d.variants[i.sku].equipment && !['Bucket', 'Beanie'].includes(d.variants[i.sku].style),
+        ) &&
         !split,
       'Box fits 2–3 baseball caps / العلبة لكابين أو ثلاثة',
     )
-  if (wrap === 'gift' || wrap === 'black') check(n === 1 && !split&&!d.variants[bag[0].sku].equipment)
+  if (wrap === 'gift' || wrap === 'black') check(n === 1 && !split && !d.variants[bag[0].sku].equipment)
   if (wrap === 'gift')
     check(
       n === 1 && !pre && method !== 'cod',
@@ -115,11 +123,12 @@ export function prices(d: Data, v: Dict<string>, bag: Item[], owner: string): Qu
     +d.cfg[wrap === 'box' ? 'standard' : wrap] >= (split ? 2 : 1),
     'Packaging unavailable / التغليف غير متاح',
   )
-  const packCost=base(Number(d.cfg['cost_'+(wrap==='box'?'standard':wrap)]||3000),c,fx)
+  const packCost = base(Number(d.cfg['cost_' + (wrap === 'box' ? 'standard' : wrap)] || 3000), c, fx)
   if (wrap === 'black')
     check(
       tier(d, owner) === 3 &&
-        lines.reduce((s, l) => s + l.refund - l.cost * l.qty, 0) -packCost >= base(Number(d.cfg.blackMargin||50000), c, fx),
+        lines.reduce((s, l) => s + l.refund - l.cost * l.qty, 0) - packCost >=
+          base(Number(d.cfg.blackMargin || 50000), c, fx),
     )
   const free =
     tier(d, owner) >= Number(d.cfg.freeShipTier ?? 4) &&
@@ -129,6 +138,11 @@ export function prices(d: Data, v: Dict<string>, bag: Item[], owner: string): Qu
     pack = wrap === 'gift' ? base(+d.cfg.wrap, c, fx) : 0
   const tax = Math.round(((subtotal - discount + pack) * +d.cfg.tax) / 10000)
   const total = subtotal - discount + shipping + pack + tax
+  if (method === 'credit')
+    check(
+      wallet(d, owner, c) >= total,
+      'Store credit must cover the full order / رصيد المتجر لازم يغطي كامل الطلب',
+    )
   const deposit = pre && v.deposit === 'yes'
   if (deposit) check(+d.cfg.deposit > 0 && +d.cfg.deposit < 100)
   const due =
@@ -148,11 +162,13 @@ export function prices(d: Data, v: Dict<string>, bag: Item[], owner: string): Qu
     currency: c,
     fx,
     shipping,
-    pack,packCost,
+    pack,
+    packCost,
     discount,
     total,
     due,
-    tax,taxRate:Number(d.cfg.tax),
+    tax,
+    taxRate: Number(d.cfg.tax),
     method,
     coupon,
     wrap,
@@ -168,11 +184,14 @@ export const fingerprint = (q: Quote) =>
     JSON.stringify([
       q.lines,
       q.route.city,
-      q.route.carrier,q.route.country,q.packCost,
+      q.route.carrier,
+      q.route.country,
+      q.packCost,
       q.fx,
       q.currency,
       q.discount,
-      q.tax,q.taxRate,
+      q.tax,
+      q.taxRate,
       q.wrap,
       q.coupon,
       q.method,
@@ -281,9 +300,14 @@ export function hold(d: Data, u: string, v: Dict<string>, now = Date.now()) {
   d.cfg[pack] = String(+d.cfg[pack] - o.parcels.length)
   note(d, o, 'received', now)
   if (v.remember) {
-    book(d,u,o.route.city,v.address,phone)
+    book(d, u, o.route.city, v.address, phone)
     p.address = v.address
     p.phone = phone
+  }
+  if (o.method === 'credit') {
+    storeCredit(d, o, -o.total)
+    o.paid = o.total
+    confirm(d, o, now)
   }
   if (o.method === 'cod') confirm(d, o, now)
   return o
@@ -338,7 +362,10 @@ export function refund(d: Data, o: Order, n: number, from = 'Advances') {
   o.refunded += n
   o.pay = 'refund pending'
   post(d, o.id, from, 'Refund payable', n, o.currency, o.fx)
-  row(d, 'refund', o.owner, { order: o.id, amount: String(n), attempt: '0' }, 'queued', 0, 'jobs')
+  if (o.method === 'credit') {
+    storeCredit(d, o, n)
+    o.pay = o.status === 'confirmed' ? 'paid' : 'refunded'
+  } else row(d, 'refund', o.owner, { order: o.id, amount: String(n), attempt: '0' }, 'queued', 0, 'jobs')
 }
 export function cancel(d: Data, o: Order, index = -1, expired = false) {
   check(o.status === 'holding' || o.status === 'confirmed')
@@ -357,10 +384,20 @@ export function cancel(d: Data, o: Order, index = -1, expired = false) {
     l.phase = 'cancelled'
     amount += l.refund
   }
-  const total = o.lines.every((l) => l.phase === 'cancelled')
+  const total = o.lines.every((l) => l.phase === 'cancelled' || l.undelivered)
   if (!total) {
-    const tax=Math.round((o.lines.filter(l=>l.phase!=='cancelled').reduce((s,l)=>s+l.refund,0)+o.pack)*Number(o.taxRate||0)/10000)
-    if(o.taxRate!==undefined){amount+=o.tax-tax;o.tax=tax}
+    const tax = Math.round(
+      ((o.lines
+        .filter((l) => l.phase !== 'cancelled' && !l.undelivered)
+        .reduce((s, l) => s + l.refund, 0) +
+        o.pack) *
+        Number(o.taxRate || 0)) /
+        10000,
+    )
+    if (o.taxRate !== undefined) {
+      amount += o.tax - tax
+      o.tax = tax
+    }
     const parcel = chosen[0].parcel
     if (o.parcels.length > 1 && !o.lines.some((l) => l.parcel === parcel && l.phase !== 'cancelled')) {
       const charges = Math.min(o.route.rate, o.shipping)
@@ -382,11 +419,15 @@ export function cancel(d: Data, o: Order, index = -1, expired = false) {
     o.status = expired ? 'expired' : 'cancelled'
     amount = o.total
     const k = o.wrap === 'box' ? 'standard' : o.wrap
-    d.cfg[k] = String(+d.cfg[k] + o.parcels.filter((p) => p.stage !== 'cancelled').length)
+    d.cfg[k] = String(
+      +d.cfg[k] + o.parcels.filter((p) => !['returned', 'cancelled'].includes(p.stage)).length,
+    )
   }
   o.total -= amount
   o.due = Math.min(o.due, o.total)
   refund(d, o, Math.max(0, o.paid - o.refunded - o.total))
+  if (!total && o.pay === 'deposit' && o.total === o.paid - o.refunded) o.pay = 'paid'
+  if (!total) finish(d, o, Date.now())
   note(d, o, total ? o.status : 'partial cancellation')
 }
 export type Callback = {
@@ -410,7 +451,7 @@ export function signed(raw: string, sig: string, secret: string) {
 export function callback(d: Data, e: Callback, now = Date.now()) {
   expire(d, now)
   const o = d.orders[e.order]
-  check(o && o.currency === e.currency && o.method !== 'cod')
+  check(o && o.currency === e.currency && !['cod', 'credit'].includes(o.method))
   if (
     all(d.events).some(
       (r) => r.data.event === e.event || (r.state === 'paid' && r.data.reference === e.reference),
@@ -437,6 +478,7 @@ export function callback(d: Data, e: Callback, now = Date.now()) {
     (o.status === 'confirmed' && e.amount === o.total - o.paid)
   ) {
     o.paid += e.amount
+    if (o.method === 'bank') o.receipt = ''
     post(d, o.id, o.method === 'bank' ? 'Bank' : 'Processor', 'Advances', e.amount, o.currency, o.fx)
     if (o.status === 'holding') confirm(d, o, now)
     else {
@@ -459,12 +501,20 @@ export function callback(d: Data, e: Callback, now = Date.now()) {
 export function proof(d: Data, u: string, order: string, digest: string) {
   const o = own(d.orders[order], u)
   check(
-    o.status === 'holding' &&
+    (o.status === 'holding' || (o.status === 'confirmed' && o.pay === 'deposit' && o.paid < o.total)) &&
       o.method === 'bank' &&
       !o.receipt &&
       !all(d.events).some((r) => r.data.digest === digest),
   )
-  row(d, 'receipt', u, { order, digest }, 'review', 0, 'events')
+  row(
+    d,
+    'receipt',
+    u,
+    { order, digest, amount: String(o.status === 'holding' ? o.due : o.total - o.paid) },
+    'review',
+    0,
+    'events',
+  )
   o.receipt = digest
   o.pay = 'review'
 }
@@ -481,7 +531,7 @@ export const journey = [
 export function progress(d: Data, o: Order, i: number, stage: string, msg = '', at = Date.now()) {
   const p = o.parcels[i],
     lines = o.lines.filter((l) => l.parcel === i && l.phase === 'allocated')
-  check(p && lines.length && o.status === 'confirmed'&&!p.exception)
+  check(p && lines.length && o.status === 'confirmed' && !p.exception)
   if (o.wrap === 'gift')
     check(
       all(d.rows).some(
@@ -497,6 +547,11 @@ export function progress(d: Data, o: Order, i: number, stage: string, msg = '', 
     return
   }
   check(route[route.indexOf(p.stage) + 1] === stage)
+  if (stage === 'courier' && o.wrap === 'black')
+    check(
+      all(d.rows).some((r) => r.kind === 'black qc' && r.state === 'passed' && r.data.order === o.id),
+      'Black QC required / تأكد من فحص العلبة',
+    )
   if (stage === 'courier')
     check(o.method === 'cod' || o.paid - o.refunded >= o.total || !lines.some((l) => l.pre))
   if (stage === 'supplier' && o.start === 'supplier') p.eta = at + (+d.cfg.days + o.route.days) * day
@@ -509,8 +564,9 @@ export function progress(d: Data, o: Order, i: number, stage: string, msg = '', 
     a.allocated -= l.qty
     l.phase = 'delivered'
     const lots = all(d.rows).some((r) => r.kind === 'lot' && r.data.sku === l.sku)
-    l.issuedCost = lots ? base(issue(d, l.sku, l.qty), o.currency, o.fx) : l.cost * l.qty
-    post(d, o.id, 'COGS', 'Inventory', l.issuedCost, o.currency, o.fx)
+    l.issuedLYD = lots ? issue(d, l.sku, l.qty) : a.cost * l.qty
+    l.issuedCost = base(l.issuedLYD, o.currency, o.fx)
+    post(d, o.id, 'COGS', 'Inventory', l.issuedLYD)
     post(
       d,
       o.id,
@@ -575,7 +631,10 @@ export function progress(d: Data, o: Order, i: number, stage: string, msg = '', 
         )
     }
   }
-  if (o.lines.every((l) => l.phase !== 'allocated')) {
+  finish(d, o, at)
+}
+export function finish(d: Data, o: Order, at: number) {
+  if (o.status === 'confirmed' && o.lines.every((l) => l.phase !== 'allocated')) {
     o.status = 'complete'
     for (const [key, n] of [
       ['Shipping', o.shipping],
@@ -583,9 +642,26 @@ export function progress(d: Data, o: Order, i: number, stage: string, msg = '', 
       ['Wrapping', o.pack],
     ] as const)
       post(d, o.id, o.method === 'cod' ? 'COD receivable' : 'Advances', key, n, o.currency, o.fx)
-    const sent = o.parcels.filter((p) => p.stage !== 'cancelled').length
-    if (o.route.expense!==undefined || !o.shipping) post(d,o.id,o.shipping?'Delivery expense':'Subsidy','Carrier payable',(o.route.expense??o.route.rate)*sent,o.currency,o.fx)
-    post(d, o.id, 'Packaging', 'Supplies', (o.packCost??base(3000, o.currency, o.fx)) * sent, o.currency, o.fx)
+    const sent = o.parcels.filter((p) => p.stage === 'delivered').length
+    if (o.route.expense !== undefined || !o.shipping)
+      post(
+        d,
+        o.id,
+        o.shipping ? 'Delivery expense' : 'Subsidy',
+        'Carrier payable',
+        (o.route.expense ?? o.route.rate) * sent,
+        o.currency,
+        o.fx,
+      )
+    post(
+      d,
+      o.id,
+      'Packaging',
+      'Supplies',
+      (o.packCost ?? base(3000, o.currency, o.fx)) * sent,
+      o.currency,
+      o.fx,
+    )
     if (o.attr)
       row(
         d,
@@ -606,14 +682,25 @@ export function settle(d: Data, o: Order, fee = 0) {
   note(d, o, 'settled')
 }
 export function receiveReturn(d: Data, o: Order, i: number, exchange = false) {
-  const l = o.lines[i],
-    a = d.variants[l.sku]
+  const l = o.lines[i]
   check(
     l.phase === 'delivered' &&
       o.paid >= l.refund &&
       Date.now() <= o.parcels[l.parcel].history.at(-1)!.at + day * +d.cfg.returns,
   )
-  a.returned += l.qty
+  const taxBase =
+    o.lines
+      .filter((x) => x.phase !== 'cancelled' && x.phase !== 'returned')
+      .reduce((s, x) => s + x.refund, 0) + o.pack
+  const tax = (base: number) => Math.round((base * (o.taxRate || 0)) / 10000)
+  l.creditTax = tax(taxBase) - tax(taxBase - l.refund)
+  isolate(
+    d,
+    o.id,
+    l.sku,
+    l.qty,
+    l.issuedLYD ?? (o.currency === 'LYD' ? l.cost * l.qty : Math.round((l.cost * l.qty * o.fx) / 100)),
+  )
   l.phase = 'returned'
   o.returnState = 'inspection'
   for (const r of all(d.rows).filter((r) => r.data.order === o.id)) {
@@ -640,8 +727,8 @@ export function receiveReturn(d: Data, o: Order, i: number, exchange = false) {
       awarded.until,
     )
   }
-  post(d, o.id, 'Quarantine', 'COGS', l.issuedCost ?? l.cost * l.qty, o.currency, o.fx)
-  refund(d, o, l.refund, 'Returns')
+  post(d, o.id, 'Tax payable', 'Returns', l.creditTax, o.currency, o.fx)
+  refund(d, o, l.refund + l.creditTax, 'Returns')
   if (exchange) row(d, 'exchange', o.owner, { order: o.id, sku: l.sku }, 'replacement required')
 }
 export function points(d: Data, u: string, at = Date.now()) {
@@ -673,7 +760,19 @@ export function job(d: Data, key: string, success: boolean, now = Date.now()) {
       o.currency,
       o.fx,
     )
-    if (!r.data.exception) o.pay = 'refunded'
+    if (
+      !r.data.exception &&
+      !all(d.jobs).some(
+        (x) =>
+          x.id !== key &&
+          x.kind === 'refund' &&
+          x.data.order === o.id &&
+          x.state !== 'done' &&
+          !x.data.exception,
+      )
+    )
+      o.pay =
+        o.status === 'confirmed' ? (o.paid - o.refunded < o.total ? 'deposit' : 'paid') : 'refunded'
   }
   r.state = 'done'
 }

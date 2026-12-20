@@ -1,3 +1,4 @@
+import { balances, elect } from './credit.ts'
 import { adjustment, chartNotes } from './charts.ts'
 import { due } from './service.ts'
 import { all, check, day, own, row, shades, stock, taxonomy, type Dict, type Variant } from './model.ts'
@@ -146,11 +147,11 @@ ${sel('collection', t('Collection', 'التشكيلة'), { Coast: t('Coast', 'ا
   }
   if (page === 'fit') {
     const matches = variants.filter(
-      (v) => fit(v, p.cm, adjustment(p,v)) && (!q.model || q.model === v.model),
+      (v) => fit(v, p.cm, adjustment(p, v)) && (!q.model || q.model === v.model),
     )
     return show(
       t('021 Fit', 'مقاسك مع 021'),
-      `<div class="duo start"><div><p>${t('Measure level around the head just above both ears. Between sizes? Try both. Trial ranges are estimates.', 'قيس محيط راسك فوق الأذنين بشوية. بين مقاسين؟ جرّب الاثنين. الجداول التجريبية تقديرية.')}</p>${form('fit', field('cm', t('Circumference', 'المحيط'), String(p.cm || ''), 'number', 'step=".01" min="1"') + select('unit', t('Unit', 'الوحدة'), ['cm', 'in']) + select('known', t('Or a size you own', 'أو مقاس عندك'), { '': '—', ...options(variants.filter((v) => !!v.chart && v.size !== 'OS')) }) + select('choice', t('Fit preference','طريقة اللبس'), {'auto':t('Use fit memory','حسب تجربتي السابقة'),'0':t('Exact measurement','القياس نفسه'),'-1':t('Closer','أضيق'),'1':t('Roomier','أوسع')},String(p.fitChoice??'auto')), {}, t('Recommend', 'اعرف مقاسي'))}</div><div>${chartNotes(c,matches)}${p.cm ? '<b>' + p.cm + ' cm</b>' + grid(matches) + a('shop?fit=yes', t('Shop my size', 'تسوّق مقاسي'), 'btn') : ''}</div></div>`,
+      `<div class="duo start"><div><p>${t('Measure level around the head just above both ears. Between sizes? Try both. Trial ranges are estimates.', 'قيس محيط راسك فوق الأذنين بشوية. بين مقاسين؟ جرّب الاثنين. الجداول التجريبية تقديرية.')}</p>${form('fit', field('cm', t('Circumference', 'المحيط'), String(p.cm || ''), 'number', 'step=".01" min="1"') + select('unit', t('Unit', 'الوحدة'), ['cm', 'in']) + select('known', t('Or a size you own', 'أو مقاس عندك'), { '': '—', ...options(variants.filter((v) => !!v.chart && v.size !== 'OS')) }) + select('choice', t('Fit preference', 'طريقة اللبس'), { auto: t('Use fit memory', 'حسب تجربتي السابقة'), '0': t('Exact measurement', 'القياس نفسه'), '-1': t('Closer', 'أضيق'), '1': t('Roomier', 'أوسع') }, String(p.fitChoice ?? 'auto')), {}, t('Recommend', 'اعرف مقاسي'))}</div><div>${chartNotes(c, matches)}${p.cm ? '<b>' + p.cm + ' cm</b>' + grid(matches) + a('shop?fit=yes', t('Shop my size', 'تسوّق مقاسي'), 'btn') : ''}</div></div>`,
     )
   }
   if (page === 'compare') {
@@ -259,15 +260,16 @@ ${sel('collection', t('Collection', 'التشكيلة'), { Coast: t('Coast', 'ا
     )
     return show(
       t('Private Room', 'مساحتك'),
-      links([
-        ['orders', 'Orders', 'طلباتي'],
-        ['favorites', 'Favorites', 'المفضلة'],
-        ['fit', 'Fit', 'مقاسي'],
-        ['wardrobe', 'Wardrobe', 'خزانتي'],
-        ['club', 'Club', 'النادي'],
-        ['support', 'Support', 'الدعم'],
-        ['drops', 'Drops', 'إصدارات'],
-      ]) +
+      balances(c) +
+        links([
+          ['orders', 'Orders', 'طلباتي'],
+          ['favorites', 'Favorites', 'المفضلة'],
+          ['fit', 'Fit', 'مقاسي'],
+          ['wardrobe', 'Wardrobe', 'خزانتي'],
+          ['club', 'Club', 'النادي'],
+          ['support', 'Support', 'الدعم'],
+          ['drops', 'Drops', 'إصدارات'],
+        ]) +
         (p.member
           ? form('logout', '', {}, t('Sign out', 'خروج'), 'chip')
           : fold(
@@ -386,6 +388,24 @@ ${sel('collection', t('Collection', 'التشكيلة'), { Coast: t('Coast', 'ا
               e(r.data.text || '') +
                 ' ' +
                 e(r.data.response || '') +
+                (r.kind === 'restore' && r.data.custody
+                  ? '<ol>' +
+                    JSON.parse(r.data.custody)
+                      .map(
+                        (x: { at: number; stage: string; reference: string }) =>
+                          '<li>' +
+                          e(
+                            new Date(x.at).toLocaleDateString(lang) +
+                              ' · ' +
+                              x.stage +
+                              ' · ' +
+                              x.reference,
+                          ) +
+                          '</li>',
+                      )
+                      .join('') +
+                    '</ol>'
+                  : '') +
                 (r.state === 'quoted'
                   ? a('quote/' + r.link, t('Review quote', 'راجع العرض'), 'btn')
                   : '') +
@@ -653,7 +673,7 @@ ${sel('collection', t('Collection', 'التشكيلة'), { Coast: t('Coast', 'ا
     const v = d.variants[code] || models[0]
     return show(
       t('Mirror', 'المراية'),
-      `<div data-mirror class="duo"><div><video hidden playsinline muted></video><canvas width="640" height="480" hidden></canvas>${img(v.media[2] || models[0].media[2], t('Studio example', 'مثال تجريبي'), 'portrait example')}</div><div class="stack"><p>${t('Style preview only. Two prepared silhouettes. Camera stays on your device. Use the slider to align the temples. No size measurement.', 'جرّب الشكل بس. الكاميرا على جهازك. عدّل العرض لين تضبطه على الصدغين. التجربة ما تقيسش المقاس.')}</p>${select('cap', choose, { '0': 'Meridian', '1': 'Field Club', '2': 'Meridian Blue' })}${field('width', t('Calibrate width', 'ضبط العرض'), '112', 'range', 'min="80" max="145"')}${field('height',t('Hair and glasses clearance','مسافة للشعر والنظارات'),'0','range','min="-15" max="30"')}<button class="btn" data-start>${t('Allow camera', 'شغّل الكاميرا')}</button><p role="status" id="cameraState"></p><div hidden id="capture"><button data-stop>${t('Stop', 'وقّف')}</button><button data-snap>${t('Capture', 'صوّر')}</button><button data-share>${t('Share latest', 'شارك الأخيرة')}</button></div><button data-clear hidden>${t('Delete captures','امسح الصور')}</button><div class="comparison" id="shots"></div>${a('compare', t('Compare stills', 'قارن الصور'), 'chip')}</div></div>`,
+      `<div data-mirror class="duo"><div><video hidden playsinline muted></video><canvas width="640" height="480" hidden></canvas>${img(v.media[2] || models[0].media[2], t('Studio example', 'مثال تجريبي'), 'portrait example')}</div><div class="stack"><p>${t('Style preview only. Two prepared silhouettes. Camera stays on your device. Use the slider to align the temples. No size measurement.', 'جرّب الشكل بس. الكاميرا على جهازك. عدّل العرض لين تضبطه على الصدغين. التجربة ما تقيسش المقاس.')}</p>${select('cap', choose, { '0': 'Meridian', '1': 'Field Club', '2': 'Meridian Blue' })}${field('width', t('Calibrate width', 'ضبط العرض'), '112', 'range', 'min="80" max="145"')}${field('height', t('Hair and glasses clearance', 'مسافة للشعر والنظارات'), '0', 'range', 'min="-15" max="30"')}<button class="btn" data-start>${t('Allow camera', 'شغّل الكاميرا')}</button><p role="status" id="cameraState"></p><div hidden id="capture"><button data-stop>${t('Stop', 'وقّف')}</button><button data-snap>${t('Capture', 'صوّر')}</button><button data-share>${t('Share latest', 'شارك الأخيرة')}</button></div><button data-clear hidden>${t('Delete captures', 'امسح الصور')}</button><div class="comparison" id="shots"></div>${a('compare', t('Compare stills', 'قارن الصور'), 'chip')}</div></div>`,
     )
   }
   if (['match', 'visual', 'wardrobe', 'stylist', 'advisor', 'finder'].includes(page)) {
@@ -670,7 +690,7 @@ ${sel('collection', t('Collection', 'التشكيلة'), { Coast: t('Coast', 'ا
         ? search(d, p, { ...q, crown: q.color }).filter(stock)
         : rank(d, p, q, page === 'stylist')
     const image = ['match', 'visual', 'wardrobe', 'finder'].includes(page)
-      ? `<div data-tools class="stack"><p>${t('Choose a photo to process locally. Drag over one item to sample its palette, then correct the color below.', 'اختار صورة للتحليل على جهازك. حدّد القطعة بالسحب وعدّل اللون تحت.')}</p>${field('local', t('Local image', 'صورة على جهازك'), '', 'file', 'accept="image/png,image/jpeg,image/webp"')}<canvas width="500" height="300" hidden></canvas><output id="palette"></output><div id="likely" aria-live="polite" data-catalog="${e(JSON.stringify(models.filter(stock).map((v) => ({ src: v.media[0], name: v.name[c.L], href: c.url('product/' + v.id) }))))}"></div></div>`
+      ? `<div data-tools class="stack"><p>${t('Choose a photo to process locally. Drag over one item to sample its palette, then correct the color below.', 'اختار صورة للتحليل على جهازك. حدّد القطعة بالسحب وعدّل اللون تحت.')}</p>${field('local', t('Local image', 'صورة على جهازك'), '', 'file', 'accept="image/png,image/jpeg,image/webp"')}<canvas width="500" height="300" hidden></canvas><output id="palette"></output><div id="likely" aria-live="polite" data-catalog="${e(JSON.stringify(models.filter(stock).map((v) => ({ src: v.media[0], views: v.media.slice(0, 2), name: v.name[c.L], href: c.url('product/' + v.id) }))))}"></div></div>`
       : ''
     const fields =
       colors +
@@ -879,17 +899,26 @@ export function action(c: Ctx, act: string, b: Dict<string>, back: string): stri
   const record = () => own(d.rows[b.key], u)
   if (b.media) check(b.rights && own(d.rows[b.media], u).kind === 'private')
   switch (act) {
+    case 'credit': {
+      check(b.consent === 'yes')
+      elect(d, u, b.key)
+      return 'order/' + d.jobs[b.key].data.order
+    }
     case 'fit':
-      check(['-1','0','1','auto'].includes(b.choice||'auto'))
+      check(['-1', '0', '1', 'auto'].includes(b.choice || 'auto'))
       p.cm = measure(d, b)
-      p.fitChoice = !b.choice||b.choice==='auto'?undefined:+b.choice
+      p.fitChoice = !b.choice || b.choice === 'auto' ? undefined : +b.choice
       return back
 
-    case 'forget-address':{
-      const r=record();check(r.kind==='delivery address')
-      if(p.address===r.data.address){p.address='';p.phone=''}
+    case 'forget-address': {
+      const r = record()
+      check(r.kind === 'delivery address')
+      if (p.address === r.data.address) {
+        p.address = ''
+        p.phone = ''
+      }
       delete d.rows[r.id]
-      return 'bag?city='+encodeURIComponent(r.data.city)
+      return 'bag?city=' + encodeURIComponent(r.data.city)
     }
     case 'taste': {
       const last = mine.filter((x) => x.kind === 'taste').sort((a, b) => b.at - a.at)[0]
@@ -929,7 +958,11 @@ export function action(c: Ctx, act: string, b: Dict<string>, back: string): stri
         phone: '',
       })
       for (const r of mine)
-        if (['delivery address','taste', 'wardrobe', 'watch', 'reminder', 'search', 'waitlist'].includes(r.kind))
+        if (
+          ['delivery address', 'taste', 'wardrobe', 'watch', 'reminder', 'search', 'waitlist'].includes(
+            r.kind,
+          )
+        )
           delete d.rows[r.id]
       return 'account'
     case 'remind':
@@ -1061,6 +1094,11 @@ export function action(c: Ctx, act: string, b: Dict<string>, back: string): stri
         'confirmed',
       ])
         if (b[f]) data[f] = b[f]
+      if (kind === 'submission') {
+        data.source = 'customer'
+        data.size = d.variants[k].size
+        data.model = d.variants[k].model
+      }
       if (kind === 'custom' || kind === 'team') {
         const amount = customize(d, b)
         let qty = 1

@@ -1,0 +1,3 @@
+PASS remote staging · incorrect bearer, foreign tenant and missing staff grant denied
+PASS remote staging · two concurrent requests for all five units, one durable reservation, no stock drift across independent clients
+PASS remote staging · disposable reservation cancelled, archived and redacted, available units restored
