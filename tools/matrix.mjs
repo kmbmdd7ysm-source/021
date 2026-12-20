@@ -604,9 +604,9 @@ patch('06', {
 patch('07', { evidence: 'pack.txt, print.txt, print-layout.txt, engineering.txt' })
 patch('08', {
   evidence:
-    'verify-git.txt, flows-release.txt, git-preview.txt, audit-release.json, requests-roles.json, edge-v3.txt',
+    'verify-assets.txt, flows-release.txt, git-preview.txt, audit-release.json, requests-roles.json, edge-v3.txt, edge-v4.txt',
   controls:
-    'Git-linked protected deployment, database request budgets, restricted health and catalog projections, hosted reads, local recovery and active-grant validation.',
+    'Git-linked protected deployment, database request budgets, separate private images, restricted health and catalog projections, hosted reads, local recovery and active-grant validation.',
 })
 const updates = {
   F01: [

@@ -1,0 +1,5 @@
+PASS · registered preview asset, metadata excludes bytes, recovery view reconstructs original bytes
+PASS · compiled loopback app and isolated Supabase, cross-owner refusal, matching owner image, no-store, expiry denial
+PASS · test asset and temporary metadata removed
+PASS · isolated Supabase commerce snapshot, gzip, restore to second in-memory PostgreSQL engine and canonical equality. No remote write, secret export or durable dump. Identity and provider recovery are outside this rehearsal.
+{"scope":"021-preview","mode":"inspect","elapsedMs":689,"alert":false,"signals":{"failedJobs":0,"overdueRefunds":0,"pendingCarrier":0,"pendingInspection":0,"lowStock":3,"overdueHolds":0,"lateParcels":0,"drift":0,"unbalanced":false,"unmatchedAfterSevenDays":0,"failedPayments24h":0,"readyJobs":0,"oldestJobMinutes":0}}

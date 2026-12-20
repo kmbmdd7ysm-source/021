@@ -319,7 +319,7 @@ export function operate(c: Ctx, b: Dict<string>) {
         file.data.quote = 'yes'
         file.data.case = r.id
         r.data.proof = file.id
-        r.data.proofHash = hash(file.data.body)
+        r.data.proofHash = file.data.assetHash || hash(file.data.body)
       }
       if (op === 'address') {
         const order = d.orders[r.data.order]

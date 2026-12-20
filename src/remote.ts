@@ -1,8 +1,8 @@
 import type { AccessClass } from './requests.ts'
 import { catalogFromCells } from './projection.ts'
-import { check, type Data } from './model.ts'
+import { check, hash, type Data, type Row } from './model.ts'
 import { evolve, type Cell } from './store.ts'
-export function edgeAdapter(origin: string, token: string) {
+export function edgeAdapter(origin: string, token: string, metadataOnly = false) {
   check(/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(origin) && /^[a-f0-9]{72}$/.test(token))
   async function rpc(payload: unknown) {
     const r = await fetch(origin + '/functions/v1/cv021-store', {
@@ -19,7 +19,13 @@ export function edgeAdapter(origin: string, token: string) {
         'Preview storage HTTP ' + r.status + ' ' + (/^[A-Z0-9]{5}$/.test(error.code) ? error.code : ''),
       )
     }
-    return (await r.json()) as { ok?: boolean; cells: Cell[]; version: string; retry?: number }
+    return (await r.json()) as {
+      ok?: boolean
+      cells: Cell[]
+      version: string
+      retry?: number
+      asset?: string
+    }
   }
   return {
     async admit(bucket: { category: AccessClass; digest: string }) {
@@ -36,10 +42,27 @@ export function edgeAdapter(origin: string, token: string) {
       check(r && Array.isArray(r.cells))
       return catalogFromCells(r.cells, subject)
     },
+    async media(authorize: (d: Data) => Row) {
+      for (let i = 0; i < 3; i++) {
+        const snap = await rpc({ action: 'read', metadataOnly: true })
+        check(
+          snap &&
+            snap.cells.some((c) => c.kind === 'cfg' && c.id === 'preview' && c.body === 'isolated'),
+        )
+        const { result: ref } = evolve(snap.cells, authorize, false)
+        const digest = ref.data.assetHash
+        check(/^[a-f0-9]{64}$/.test(digest))
+        const reply = await rpc({ action: 'asset', id: ref.id, digest, version: snap.version })
+        if (!reply) continue
+        check(reply.asset && hash(reply.asset) === digest)
+        return reply.asset
+      }
+      throw new Error('File changed during access')
+    },
     async tx<T>(fn: (d: Data) => T, tenant = '021'): Promise<T> {
       check(tenant === '021')
       for (let i = 0; i < 6; i++) {
-        const snap = await rpc({ action: 'read' })
+        const snap = await rpc({ action: 'read', metadataOnly })
         check(snap && snap.cells.some((x) => x.kind === 'cfg'))
         const { updates, deletes, result } = evolve(snap.cells, fn, false)
         if (!updates.length && !deletes.length) return result

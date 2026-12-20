@@ -80,6 +80,12 @@ The isolated Edge service uses [a separate migration](../sql/preview-requests.sq
 
 The health read only checks the environment flag. A catalog read selects public SKU properties, active release rules and the current buyer's minimum eligibility fields. It runs the same visibility checks as the transactional path. Test with `node test/edge-read.mjs` against the dedicated isolated preview only. It exercises disposable counters, avoiding all stock and identity changes. To revert, first restore the earlier protected app and gateway, then [detach the quota and projection functions](../sql/detach-requests.sql). Counter data is isolated from the commerce ledger.
 
+## Media isolation
+
+The 021 preview stores normalized WebP bytes in a private PostgreSQL table in the same project. The [media migration](../sql/preview-assets.sql) refuses another environment or existing inline media. The trigger separates incoming images as part of the same commit. Application snapshots carry only a content fingerprint. The service checks owner, active staff permissions, publication state and retention before it requests a single file. The database checks version, fingerprint and deadline. A version conflict triggers fresh authorization. Withdrawal removes the image and row deletion cascades. No anonymous read or permanent file URL is granted.
+
+The explicit recovery path reconstructs full rows for an authorized backup. Treat any such backup as private. To revert, pause writers, restore the previous application in compatibility mode, [rehydrate the image fields](../sql/detach-assets.sql) while holding the records lock, restore the previous Edge function and verify the images before resuming. The legacy bytes remain inaccessible in the detached table until reviewed for retention. See the [remote access and cleanup test](../evidence/edge-v4.txt).
+
 ## Aggregate monitoring and maintenance
 
 Run `node tools/monitor.mjs inspect` in a restricted worker with only the approved Supabase preview URL and store key. The target is pinned. It reports elapsed time, inventory drift, journal imbalance, unsent backlog, oldest wait, failed payments, stale holds, inspection and carrier queues, delayed parcels, refunds, and unmatched amounts over seven days. Exit 0 indicates no urgent condition, 2 requires operational review, and 1 means the check itself failed. Review low stock separately. No order, customer or staff keys appear in this output. [Observed counters](../evidence/monitor.txt) are a test snapshot.

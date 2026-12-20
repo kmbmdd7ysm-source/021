@@ -16,7 +16,7 @@ import sharp from 'sharp'
 import { z } from 'zod'
 import { Secret, TOTP } from 'otpauth'
 import { store } from './store.ts'
-import { all, check, day, hash, id, own, Problem, row } from './model.ts'
+import { all, check, day, hash, id, own, Problem, row, type Data, type Row } from './model.ts'
 import { add, callback, cancel, expire, hold, proof, sign, signed } from './commerce.ts'
 import { home, commerce } from './shop.ts'
 import { context, e, shell, field } from './ui.ts'
@@ -55,11 +55,14 @@ const otp = stage
       label: 'Owner',
       secret: secret('otp', new Secret().base32),
     })
-const gateway = edge ? edgeAdapter(edge, process.env.CV021_STORE_KEY || '') : undefined
+const gateway = edge ? edgeAdapter(edge, process.env.CV021_STORE_KEY || '', true) : undefined
 const database =
   gateway ??
   (process.env.CV021_STAGE_URL ? pgAdapter(process.env.CV021_STAGE_URL) : await store(root + '/data'))
 const { tx } = database
+function authorizedImage(select: (d: Data) => Row) {
+  return gateway ? gateway.media(select) : tx((d) => select(d).data.body)
+}
 const app = express()
 export default app
 if (hosted) app.set('trust proxy', 1)
@@ -233,12 +236,12 @@ app.get('/barcode/:value', (req, res) => {
 })
 app.get('/catalog/:code', async (req, res) => {
   const { u } = session(req, res)
-  const pic = await tx((d) => {
+  const pic = await authorizedImage((d) => {
     const r = all(d.rows).find(
       (x) => x.kind === 'catalog image' && x.state === 'approved' && x.link === req.params.code,
     )
     check(r && visible(d, u, 'shop').variants[r.data.sku]?.media.includes('/catalog/' + r.link))
-    return r.data.body
+    return r
   })
   res.type('image/webp').send(Buffer.from(pic, 'base64'))
 })
@@ -274,7 +277,7 @@ app.get('/code/:kind/:token', async (req, res) => {
 })
 app.get('/community/:code', async (req, res) => {
   const { u } = session(req, res)
-  const pic = await tx((d) => {
+  const pic = await authorizedImage((d) => {
     const r = all(d.rows).find(
       (r) =>
         r.link === req.params.code &&
@@ -285,13 +288,13 @@ app.get('/community/:code', async (req, res) => {
     check(r && r.data.rights && r.data.confirmed && visiblePhoto(visible(d, u, 'community'), r))
     const f = d.rows[r.data.media]
     check(f?.kind === 'private' && f.owner === r.owner && f.until > Date.now())
-    return f.data.body
+    return f
   })
   res.set('Cache-Control', 'no-store').type('image/webp').send(Buffer.from(pic, 'base64'))
 })
 app.get('/private/:id', async (req, res) => {
   const { u, role } = session(req, res)
-  const img = await tx((d) => {
+  const img = await authorizedImage((d) => {
     const r = d.rows[req.params.id]
     check(
       r &&
@@ -304,7 +307,7 @@ app.get('/private/:id', async (req, res) => {
               role === r.data.role ||
               (role === 'purchasing' && r.data.quote === 'yes'))),
     )
-    return r.data.body
+    return r
   })
   res.type('image/webp').send(Buffer.from(img, 'base64'))
 })

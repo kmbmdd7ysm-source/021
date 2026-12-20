@@ -27,6 +27,10 @@ The first publication to the dedicated public repository used a separate history
 
 [Git preview](../evidence/git-preview.txt) served the selected branch with private access and the expected bilingual routes. [Build and 64 tests](../evidence/verify-git.txt) include migration refusal, isolation, rollback, expiry and release visibility parity. [Database permissions](../evidence/requests-roles.json) were checked after installation. [Two independent HTTP clients](../evidence/edge-v3.txt) exercised the shared allowance on the isolated preview and compared the catalog with its source. The synthetic checkout is a compiled local request against remote storage. No external payment or hosted customer POST is claimed.
 
+### Private media
+
+[65 local tests](../evidence/verify-assets.txt) cover binary separation, metadata-only reads, integrity checks, revoked and expired attachments, deletion, stale generation refusal and recovery. [Remote verification](../evidence/edge-v4.txt) used an isolated stock photograph fixture with temporary ownership and the compiled app on loopback. The private table was empty after cleanup. The Supabase security advisor reported no lints after deployment. Large-scale storage, external backup custody and retention approval are open.
+
 ### Local integration acceptance
 
 Use a clean build of CV including PR 97. Set `CV021_TEST_REPO` to the checkout, `CV021_TEST_PG_PORT` to a dedicated nonstandard loopback PostgreSQL port, and `CV021_TEST_PG_PASSWORD_FILE` to the private password file for the disposable local role `trial`. Keep shared URLs unset. `CV021_TEST_BROWSER=1 node test/connected.mjs` makes a separate database and disables new connections at completion. It requires Chromium and the Playwright runtime. Do not provide a production database.

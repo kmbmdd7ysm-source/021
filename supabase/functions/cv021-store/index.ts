@@ -70,10 +70,24 @@ Deno.serve(async (req) => {
           await sql`select 1 from cv021.active_grants where grant_id=${b.grant} and staff=${b.staff} and session_id=${b.sid} and role=${b.role}`
         return reply({ ok: rows.length === 1 })
       }
+      if (b.action === 'asset') {
+        if (
+          !/^[a-zA-Z0-9_-]{24}$/.test(b.id) ||
+          !/^[a-f0-9]{64}$/.test(b.digest) ||
+          !/^\d+$/.test(b.version)
+        )
+          return reply({}, 400)
+        const [v] =
+          await sql`select cv021.fetch_asset(${b.id},${b.digest},${b.version}::bigint) as asset`
+        if (!v?.asset) return reply({}, 409)
+        return reply({ asset: v.asset })
+      }
       if (b.action === 'read') {
         const [r] = await sql`select version from cv021.revision where tenant='021' for share`
         const cells =
-          await sql`select kind,id,body from cv021.records where tenant='021' union all select 'posts',id,body from cv021.postings where tenant='021'`
+          b.metadataOnly === true
+            ? await sql`select kind,id,body from cv021.records where tenant='021' union all select 'posts',id,body from cv021.postings where tenant='021'`
+            : await sql`select kind,id,body from cv021.recovery_cells()`
         return reply({ cells, version: String(r.version) })
       }
       if (

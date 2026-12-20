@@ -57,7 +57,7 @@ if (import.meta.main) {
     check(previewTarget(url) === 'a659617ac2b2625bad9633b2c214f2b49a558518173d3de174e212fbb4002067' && !process.env.CV021_STAGE_URL)
     const mode = process.argv[2] || 'inspect'
     check(['inspect', 'maintain'].includes(mode))
-    const db = edgeAdapter(url, token)
+    const db = edgeAdapter(url, token,true)
     const result = await db.tx((d) => {
       check(d.cfg.preview === 'isolated')
       return (mode === 'maintain' ? maintain : observe)(d, Date.now())
