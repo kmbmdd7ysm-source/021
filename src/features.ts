@@ -406,7 +406,15 @@ ${sel('collection', t('Collection', 'التشكيلة'), { Coast: t('Coast', 'ا
                     '</button>'
                   : '') +
                 (r.state === 'proof'
-                  ? form('approve', '', { key: r.id }, t('Approve proof', 'موافقة'))
+                  ? d.rows[r.data.proof]
+                    ? img('/private/' + r.data.proof, t('Supplier proof', 'عيّنة المورّد'), 'focus') +
+                      form(
+                        'approve',
+                        tick('confirmed', t('Approve this proof', 'نعتمد العيّنة هذي'), false, true),
+                        { key: r.id, version: r.data.version },
+                        t('Approve proof', 'موافقة'),
+                      )
+                    : t('Proof expired. Contact service.', 'انتهت العيّنة، تواصل معانا.')
                   : ''),
             ),
           )
@@ -832,6 +840,9 @@ ${sel('collection', t('Collection', 'التشكيلة'), { Coast: t('Coast', 'ا
         ' ' +
         new Date(r.until).toLocaleString(lang) +
         '</p>' +
+        (r.data.proof && d.rows[r.data.proof]
+          ? img('/private/' + r.data.proof, t('Supplier proof', 'عيّنة المورّد'), 'focus')
+          : '') +
         (r.data.media && d.rows[r.data.media]
           ? img('/private/' + r.data.media, t('Your reference', 'صورتك المرجعية'), 'focus')
           : '') +
@@ -1072,7 +1083,24 @@ export function action(c: Ctx, act: string, b: Dict<string>, back: string): stri
     case 'accept': {
       const r = record()
       if (act === 'approve') {
-        check(r.kind === 'custom' && r.state === 'proof')
+        check(
+          r.kind === 'custom' &&
+            r.state === 'proof' &&
+            r.data.version === b.version &&
+            r.until > now &&
+            b.confirmed &&
+            d.rows[r.data.proof]?.until > now,
+        )
+        r.data.approvedVersion = b.version
+        row(
+          d,
+          'proof approval',
+          u,
+          { case: r.id, version: b.version, digest: r.data.proofHash },
+          'accepted',
+          0,
+          'events',
+        )
         r.state = r.data.amount ? 'approved' : 'proof accepted'
       } else {
         check(b.confirmed && r.state === 'quoted' && r.until > now && r.data.version === b.version)
@@ -1081,6 +1109,21 @@ export function action(c: Ctx, act: string, b: Dict<string>, back: string): stri
           add(d, u, r.data.sku, 1)
           r.state = 'accepted'
           return 'bag'
+        }
+        if (r.data.proof) {
+          check(d.rows[r.data.proof]?.until > now)
+          if (r.kind === 'team') {
+            r.data.approvedVersion = b.version
+            row(
+              d,
+              'proof approval',
+              u,
+              { case: r.id, version: b.version, digest: r.data.proofHash },
+              'accepted',
+              0,
+              'events',
+            )
+          }
         }
         r.state = r.kind === 'custom' ? 'proof' : 'approved'
       }

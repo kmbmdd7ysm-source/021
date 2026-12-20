@@ -512,14 +512,27 @@ for (const [i, [status, entry, path, owner, controls, evidence, blocker]] of sec
 }
 for (const [i, [status, entry, module, controls, scope, blocker]] of features.entries()) {
   const k = 'F' + String(i + 1).padStart(2, '0')
-  const file = ({F03:'src/discovery.ts, src/features.ts, src/operations.ts',F05:'src/features.ts, public/tools.js, src/operations.ts',F07:'src/discovery.ts, src/service.ts, src/office.ts',F09:'src/features.ts, src/server.ts',F10:'src/commerce.ts, src/releases.ts',F26:'src/stories.ts, src/office.ts',F27:'src/operations.ts, src/service.ts',F41:'src/operations.ts, src/office.ts, src/reconciliation.ts',F47:'src/service.ts, src/operations.ts, src/features.ts'})[k] || sources[module] || 'src/' + module + '.ts'
+  const file =
+    {
+      F03: 'src/discovery.ts, src/features.ts, src/operations.ts',
+      F05: 'src/features.ts, public/tools.js, src/operations.ts',
+      F07: 'src/discovery.ts, src/service.ts, src/office.ts',
+      F09: 'src/features.ts, src/server.ts',
+      F10: 'src/commerce.ts, src/releases.ts',
+      F26: 'src/stories.ts, src/office.ts',
+      F27: 'src/operations.ts, src/service.ts',
+      F41: 'src/operations.ts, src/office.ts, src/reconciliation.ts',
+      F47: 'src/service.ts, src/operations.ts, src/features.ts',
+    }[k] ||
+    sources[module] ||
+    'src/' + module + '.ts'
   const evidence =
     {
       F02: 'mirror.txt, mirror.jpg, extended.txt',
       F18: 'flow.txt, verify.txt',
-      F04:'practical.txt, verify.txt',
-      F05:'practical.txt, verify.txt',
-      F21:'search.json, verify.txt',
+      F04: 'practical.txt, verify.txt',
+      F05: 'practical.txt, verify.txt',
+      F21: 'search.json, verify.txt',
       F23: 'practical.txt, extended.txt, verify.txt',
       F49: 'redaction.txt, verify.txt',
       F50: 'extended.txt, verify.txt',
@@ -537,8 +550,9 @@ for (const [i, [status, entry, module, controls, scope, blocker]] of features.en
           : status === 'D'
             ? 'Owner-supplied inputs'
             : 'Further implementation or verification',
-    test:
-      ['F04','F05','F23'].includes(k)?'test/practical.mjs, npm test':k === 'F49'
+    test: ['F04', 'F05', 'F23'].includes(k)
+      ? 'test/practical.mjs, npm test'
+      : k === 'F49'
         ? 'test/redact.mjs, npm test'
         : k === 'F02'
           ? 'test/mirror.mjs, extended.mjs'
@@ -570,5 +584,5 @@ const md = fs.readFileSync('MATRIX.md', 'utf8').replace(
     '\n\nPaths are relative to this 021 project. Evidence filenames live in evidence/. Statuses apply',
 )
 fs.writeFileSync('MATRIX.md', md)
-execFileSync('node',['tools/report.mjs'])
+execFileSync('node', ['tools/report.mjs'])
 console.log(counts)

@@ -476,3 +476,28 @@ test('F04 F22 | three-neighbor recommendation ignores opted-out history and cann
   d.variants['C1-58'].available = 0
   assert.ok(rank(d, p, { style: 'Fitted' }).every((item) => item.id !== 'C1-58' && item.size === '58'))
 })
+
+test('F27 | evidence to human-approved PO with permission, stale quantity and replay checks', async () => {
+  const { operate } = await import('../src/office.ts')
+  const d = seed()
+  const role = (name: string) => context(d, 'reviewer', 'ar', 'cv', {}, '', name, 'staff')
+  operate(role('marketing'), { op: 'suggest', key: s, n: '3', reason: 'test' })
+  const suggestion = all(d.rows)[0]
+  assert.equal(suggestion.kind, 'suggestion')
+  assert.ok(suggestion.data.evidence.includes('confidence'))
+  const order = {
+    op: 'procure',
+    key: suggestion.id,
+    n: '2',
+    supplier: 'fixture',
+    reason: 'test purchase',
+  }
+  assert.throws(() => operate(role('marketing'), order))
+  d.variants[s].available++
+  assert.throws(() => operate(role('purchasing'), order))
+  d.variants[s].available--
+  operate(role('purchasing'), order)
+  assert.equal(d.rows[suggestion.data.purchase].data.qty, '2')
+  assert.throws(() => operate(role('purchasing'), order))
+  assert.equal(all(d.rows).filter((r) => r.kind === 'PO').length, 1)
+})

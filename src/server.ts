@@ -158,7 +158,11 @@ app.get('/private/:id', async (req, res) => {
         r.until > Date.now() &&
         (r.kind === 'packing'
           ? r.owner === u && r.state === 'published'
-          : r.kind === 'private' && (r.owner === u || role === 'owner' || role === r.data.role)),
+          : r.kind === 'private' &&
+            (r.owner === u ||
+              role === 'owner' ||
+              role === r.data.role ||
+              (role === 'purchasing' && r.data.quote === 'yes'))),
     )
     return r.data.body
   })
@@ -384,7 +388,7 @@ app.post('/:lang/do/:action', rateLimit({ limit: 70, windowMs: 60000 }), async (
     const c = context(d, u, lang, back, {}, csrf, role, staff),
       p = c.p
     if (body) {
-      check(act === 'case' || act === 'proof' || (act === 'cv' && b.op === 'capture'))
+      check(act === 'case' || act === 'proof' || (act === 'cv' && ['capture', 'quote'].includes(b.op)))
       const file = row(
         d,
         'private',
@@ -395,6 +399,8 @@ app.post('/:lang/do/:action', rateLimit({ limit: 70, windowMs: 60000 }), async (
       )
       b.media = file.id
       if (b.kind === 'submission') file.data.role = 'marketing'
+      if (['finder', 'custom', 'team', 'restore'].includes(b.kind) && act === 'case')
+        file.data.quote = 'yes'
     }
     if (act === 'gift-difference') {
       check(b.confirmed)

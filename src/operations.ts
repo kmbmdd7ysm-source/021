@@ -362,12 +362,20 @@ export function ticket(d: Data, r: Row, b: Dict<string>) {
         d.variants[b.sku] &&
         units(b.amount) > 0,
     )
+    if (r.kind === 'custom' || (r.kind === 'team' && r.data.media))
+      check(r.data.proof && d.rows[r.data.proof]?.until > Date.now())
     if (r.kind === 'finder') check(+b.amount * 1000 === d.variants[b.sku].price.LYD)
     row(
       d,
       'quote revision',
       r.owner,
-      { case: r.id, amount: b.amount, response: b.response, sku: b.sku },
+      {
+        case: r.id,
+        amount: b.amount,
+        response: b.response,
+        sku: b.sku,
+        proofHash: r.data.proofHash || '',
+      },
       'issued',
       0,
       'events',
@@ -407,9 +415,20 @@ export function ticket(d: Data, r: Row, b: Dict<string>) {
       )
     }
     if (next === 'production')
-      check(['team', 'custom'].includes(r.kind) && d.cfg.production === 'sandbox')
+      check(
+        ['team', 'custom'].includes(r.kind) &&
+          d.cfg.production === 'sandbox' &&
+          (!r.data.proof ||
+            (r.data.approvedVersion === r.data.version && d.rows[r.data.proof]?.until > Date.now())),
+      )
     if (next === 'intake') check(r.kind === 'restore' && d.cfg.trained === 'sandbox')
-    if (next === 'proof') check(r.kind === 'custom' && b.response)
+    if (next === 'proof') {
+      check(
+        r.kind === 'custom' && b.response && r.data.proof && d.rows[r.data.proof]?.until > Date.now(),
+      )
+      r.data.version = id()
+      r.until = Math.min(d.rows[r.data.proof].until, Date.now() + 7 * day)
+    }
     if (next === 'condition') check(r.kind === 'restore')
     check(r.kind !== 'recipient')
   }

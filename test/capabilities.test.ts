@@ -154,8 +154,20 @@ test('F05 F47 | embroidery limits, team sizes and proof approvals', () => {
   assert.equal(all(d.rows)[0].data.estimate, '1530000')
   action(view(d), 'case', { ...b, kind: 'custom' }, '')
   const r = all(d.rows)[1]
-  ticket(d, r, { next: 'proof', response: 'Cream · 12' })
-  action(view(d), 'approve', { key: r.id }, '')
+  assert.throws(() => ticket(d, r, { next: 'proof', response: 'Cream · 12' }))
+  const file = row(d, 'private', 'agent', { body: 'fixture' }, 'private', Date.now() + day)
+  operate(context(d, 'agent', 'en', 'cv', {}, '', 'purchasing', 'staff'), {
+    op: 'quote',
+    key: r.id,
+    next: 'proof',
+    response: 'Cream · 12',
+    media: file.id,
+    rights: 'yes',
+    reason: 'review',
+  })
+  assert.equal(file.owner, u)
+  assert.throws(() => action(view(d), 'approve', { key: r.id, version: 'stale', confirmed: 'yes' }, ''))
+  action(view(d), 'approve', { key: r.id, version: r.data.version, confirmed: 'yes' }, '')
   assert.equal(r.state, 'proof accepted')
   assert.throws(() => ticket(d, r, { next: 'production' }))
 })

@@ -37,6 +37,7 @@ const groups: Dict<string[]> = {
   reverse: ['reverse'],
   admin: ['config', 'route', 'chart', 'product'],
   reports: ['suggest'],
+  supply: ['procure'],
 }
 export function operate(c: Ctx, b: Dict<string>) {
   const { d, role, staff } = c,
@@ -199,6 +200,22 @@ export function operate(c: Ctx, b: Dict<string>) {
         approve: ['campaign', 'hunt', 'partner', 'battle', 'collab', 'drop'],
       }
       check(r && scope[op].includes(r.kind))
+      if (op === 'quote' && b.media) {
+        const file = d.rows[b.media]
+        check(
+          ['team', 'custom'].includes(r.kind) &&
+            ['proof', 'quoted'].includes(b.next) &&
+            b.rights &&
+            file?.kind === 'private' &&
+            file.owner === c.u &&
+            file.until > Date.now(),
+        )
+        file.owner = r.owner
+        file.data.quote = 'yes'
+        file.data.case = r.id
+        r.data.proof = file.id
+        r.data.proofHash = hash(file.data.body)
+      }
       if (op === 'address') {
         const order = d.orders[r.data.order]
         check(
@@ -295,9 +312,46 @@ export function operate(c: Ctx, b: Dict<string>) {
       check(['Fees', 'Expenses', 'Subsidy', 'Campaign', 'Chargeback'].includes(b.account))
       after = post(d, key, b.account, 'Bank', n())
       break
+    case 'procure': {
+      check(r?.kind === 'suggestion' && r.state === 'for purchasing review')
+      if (b.reject) {
+        r.state = 'rejected'
+        break
+      }
+      check(b.supplier?.trim() && n() > 0)
+      const sku = r.data.sku
+      const item = d.variants[sku]
+      check(
+        r.data.available === String(item.available) && r.data.incoming === String(item.incoming),
+        'Recheck stock / راجع الرصيد',
+      )
+      const po = row(
+        d,
+        'PO',
+        staff,
+        { sku, supplier: b.supplier, qty: b.n, left: b.n, suggestion: r.id },
+        'ordered',
+      )
+      r.state = 'converted'
+      r.data.purchase = po.id
+      after = { suggestion: r, purchase: po }
+      break
+    }
     case 'suggest':
-      check(v)
-      after = row(d, 'suggestion', staff, { sku: key, qty: b.n }, 'for purchasing review')
+      check(v && n() > 0)
+      after = row(
+        d,
+        'suggestion',
+        staff,
+        {
+          sku: key,
+          qty: b.n,
+          available: String(v.available),
+          incoming: String(v.incoming),
+          evidence: JSON.stringify(insight(d).replenishment.find((x) => x.sku === key)),
+        },
+        'for purchasing review',
+      )
       break
     default:
       check(false)
@@ -541,6 +595,24 @@ export function office(c: Ctx) {
     }
   if (tab === 'queue')
     for (const r of all(d.rows)) {
+      if (r.kind === 'suggestion' && can('supply')) {
+        collect(
+          r.id,
+          e(r.data.sku) + ' · ' + e(r.state),
+          code(r.data) +
+            (r.state === 'for purchasing review'
+              ? action(
+                  'procure',
+                  r.id,
+                  count(t('Order quantity', 'كمية الشراء'), r.data.qty) +
+                    opt('supplier', t('Supplier ID', 'معرّف المورد')) +
+                    tick('reject', t('Reject suggestion', 'رفض الاقتراح')),
+                  t('Review proposed PO', 'مراجعة طلب الشراء'),
+                )
+              : ''),
+        )
+        continue
+      }
       const k = r.id,
         op = ['PO', 'lot'].includes(r.kind)
           ? 'receive'
@@ -573,13 +645,25 @@ export function office(c: Ctx) {
         ]) +
         opt('response', t('Reply, sizes & ETA', 'الرد والمقاس والموعد')) +
         sku +
-        count('LYD', '0', 'amount')
+        count('LYD', '0', 'amount') +
+        (['team', 'custom'].includes(r.kind)
+          ? field(
+              'photo',
+              t('Private proof artwork', 'صورة العيّنة الخاصة'),
+              '',
+              'file',
+              'accept="image/png,image/jpeg,image/webp"',
+            ) + tick('rights', t('Proof authorized for buyer review', 'العينة معتمدة لمراجعة الزبون'))
+          : '')
       collect(
         k,
         r.kind + ' · ' + r.state + ' · ' + named(r.data.text || r.data.sku || ''),
         code(r.data) +
           (op === 'approve' ? '<code>' + r.link + '</code>' : '') +
-          (r.data.media ? img('/private/' + r.data.media, 'Review') : '') +
+          (r.data.media && d.rows[r.data.media] ? img('/private/' + r.data.media, 'Review') : '') +
+          (r.data.proof && d.rows[r.data.proof]
+            ? img('/private/' + r.data.proof, t('Proof', 'عيّنة'))
+            : '') +
           (op === 'receive'
             ? r.kind === 'PO'
               ? action(
