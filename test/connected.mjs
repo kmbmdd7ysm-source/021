@@ -5,6 +5,7 @@ import { createRequire } from 'node:module'
 import { execFileSync, spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { randomBytes } from 'node:crypto'
+import { TOTP } from 'otpauth'
 import { Client } from 'pg'
 import { adapter } from '../src/store.ts'
 import { all, id } from '../src/model.ts'
@@ -102,6 +103,20 @@ try {
     }
   }, true)
   await tx((d) => assert.equal(all(d.variants).length, gateway ? 0 : 13))
+  const { AuthService } = cv('./apps/api/dist/modules/auth/auth.service.js')
+  const { MfaService } = cv('./apps/api/dist/modules/auth/mfa.service.js')
+  const { ConfigService } = cv('@nestjs/config')
+  const { JwtService } = cv('@nestjs/jwt')
+  const jwt = new JwtService()
+  const config = new ConfigService({
+    JWT_ACCESS_SECRET: keygen(),
+    JWT_REFRESH_SECRET: keygen(),
+    JWT_ACCESS_TTL_SECONDS: 900,
+    JWT_REFRESH_TTL_SECONDS: 1200,
+    DATA_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+  })
+  const auth = new AuthService(prisma, jwt, config, new MfaService(config))
+  const password = keygen()
   const user = await prisma.user.create({
     data: {
       publicId: 'staff-021',
@@ -109,20 +124,33 @@ try {
       status: 'ACTIVE',
       firstName: 'A',
       lastName: 'B',
-      mfaEnabled: true,
+      passwordHash: await cv('bcryptjs').hash(password, 10),
     },
   })
-  const session = await prisma.session.create({
-    data: { userId: user.id, refreshTokenHash: id(), expiresAt: new Date(Date.now() + 600000) },
-  })
+  const initial = await auth.login(user.email, password, {})
+  assert.equal(initial.mfaRequired, false)
+  const enrollment = await auth.beginMfaEnrollment(user.id)
+  const otp = new TOTP({ secret: enrollment.secret })
+  assert.equal((await auth.confirmMfaEnrollment(user.id, otp.generate())).sessionsRevoked, true)
+  const verify = (token) => jwt.verifyAsync(token, { secret: config.getOrThrow('JWT_ACCESS_SECRET') })
+  const strategy = new JwtStrategy(config, prisma)
+  await assert.rejects(strategy.validate(await verify(initial.accessToken)))
+  const login = await auth.login(user.email, password, {})
+  assert.equal(login.mfaRequired, true)
+  const verified = await auth.verifyMfaLogin(login.challengeToken, otp.generate(), {})
+  const actor = await strategy.validate(await verify(verified.accessToken))
+  assert.equal((await auth.me(actor.userId)).mfaEnabled, true)
+  const session = await prisma.session.findUniqueOrThrow({ where: { id: actor.sessionId } })
   await prisma.userRole.create({
     data: { brandId: 'cv021-brand', roleId: 'cv021-owner', userId: user.id, scopeKey: 'isolated' },
   })
-  const actor = await new JwtStrategy({ getOrThrow: () => id() + id() }, prisma).validate({
-    typ: 'access',
-    sub: user.id,
-    sid: session.id,
-  })
+  const scope = (await auth.scopes(user.id)).find((x) => x.brandCode === '021')
+  assert.equal(scope.brandPublicId, 'BR-021')
+  assert.equal(scope.businessUnitPublicId, 'BU-021')
+  assert.equal(scope.legalEntityPublicId, 'trial')
+  console.log(
+    'PASS local Center Vision authentication, MFA enrollment, old session revocation, fresh TOTP, signed JWT and exact operating scope.',
+  )
   const controller = new Cv021Controller(prisma)
   const guard = new PermissionsGuard(new Reflector(), prisma)
   const allowed = (brand) =>
@@ -190,7 +218,12 @@ try {
   if (process.env.CV021_TEST_BROWSER === '1')
     await (
       await import('./handoff.mjs')
-    ).handoff({ root, base, issuer: (challenge) => controller.ticket(actor, 'BR-021', challenge) })
+    ).handoff({
+      root,
+      base,
+      scope,
+      issuer: (challenge) => controller.ticket(actor, 'BR-021', challenge),
+    })
   const key = 'TRIAL-58'
   const catalog = async () =>
     JSON.parse(await buyer('/api/v1/catalog')).variants.find((v) => v.id === key)
