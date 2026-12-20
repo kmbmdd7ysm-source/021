@@ -569,6 +569,192 @@ for (const [i, [status, entry, module, controls, scope, blocker]] of features.en
     blocker,
   })
 }
+// Release verification changes the evidence and scopes. Keep the same 50 stable identifiers.
+for (const [id, r] of Object.entries(m))
+  if (id.startsWith('F')) r.evidence = r.evidence.replace('verify.txt', 'verify-release.txt')
+const patch = (id, changes) => Object.assign(m[id], changes)
+patch('01', {
+  state: states.S,
+  controls:
+    'Dedicated preview on Vercel, isolated Supabase with 021-only runtime and a disposable local CV clone',
+  path: 'vercel.json, api/index.mjs, src/remote.ts, sql/',
+  evidence: 'isolated.json, deployment.txt, remote.txt, edge-flow.txt',
+  blocker: 'Testing only. Production activation and repository binding remain off.',
+})
+patch('04', {
+  controls:
+    'Mixed and split checkout, stock reservations, two bank reviews for deposits, COD, returns, store credit, supplier and carrier settlements. USD Stripe test adapter.',
+  path: 'src/commerce.ts, src/stripe.ts, src/shipping.ts, src/credit.ts, src/returns.ts, src/documents.ts',
+  evidence: 'verify-release.txt, flows-release.txt, edge-flow.txt, connected.txt',
+  blocker:
+    'No verified merchant account, live Libyan card adapter or connected carrier. Stripe contract verified with injected responses. No real transactions.',
+})
+patch('05', {
+  evidence: 'verify-release.txt, flows-release.txt, vision.txt',
+  blocker: 'Each row records its own scope and outstanding work. No live verification.',
+})
+patch('06', {
+  controls:
+    'Five files merged via PR 97. Conditional navigation, challenge handoff, current grants, catalog, stock, analytics, POS, invoices and fulfillment. Tested using a local CV identity fixture.',
+  path: 'docs/INTEGRATION.md, sql/guard.sql, src/office.ts, src/pg.ts, src/remote.ts',
+  evidence: 'ci.txt, connected.txt, isolated.json, db-migration.txt',
+  blocker:
+    'External CV activation is disabled. Human MFA and staff assignments, operational approvals, production media, POS hardware and multi-site validation remain.',
+})
+patch('07', { evidence: 'pack.txt, print.txt, print-layout.txt, engineering.txt' })
+patch('08', {
+  evidence:
+    'verify-release.txt, flows-release.txt, deployment.txt, audit-release.json, isolated.json, ci.txt',
+  controls:
+    'Build, automated checks, manual screen review, isolated recovery, hosted read checks and active-grant validation.',
+})
+const updates = {
+  F01: [
+    'src/charts.ts, src/features.ts, src/office.ts',
+    'fit → cv?tab=charts',
+    'Versioned, source-attested CSV per brand and model, cm or inch import, fractional label, incomplete-chart fallback, saved preference and size filter.',
+    'Trial sizes only. Obtain the manufacturer revisions and reconcile each sellable SKU.',
+    'verify-release.txt, flows-release.txt, ar-charts.jpg, ar-fit.jpg',
+  ],
+  F02: [
+    'public/mirror.js, public/model.js',
+    'mirror/C1-56',
+    'Browser-local landmarks and occluder, perspective, width, height, smoothing, permission errors, camera mute or stop, lost and restored tracking, capture, deletion and share.',
+    'Two prepared silhouettes. Validate physical iOS and Android alignment, hair and glasses occlusion, light, frame time and heat with approved assets.',
+    'mirror2.txt, mirror.jpg, practical-release.txt',
+  ],
+  F14: [
+    'src/field.ts, src/office.ts, src/stories.ts',
+    'community → cv?tab=queue',
+    'Customer and staff submissions, photo rights, SKU, fit notes, size, review, publication and withdrawal.',
+    'Requires approved wearer photos, consent references and independent moderation.',
+    'verify-release.txt, flows-release.txt',
+  ],
+  F18: [
+    'src/commerce.ts, src/store.ts, src/remote.ts, sql/integrity.sql',
+    'checkout → order',
+    'Supabase concurrent last-stock race and duplicate submissions, one hold, persistent read, cancellation and restoration. Expiry and late payments covered locally.',
+    'Remote tests used isolated fixtures. Sustained production load, live PSP and hosted POST have not been exercised.',
+    'remote.txt, edge-flow.txt, verify-release.txt',
+  ],
+  F21: [
+    'src/discovery.ts, src/features.ts',
+    'shop → search',
+    'Arabic numerals, local terms, transpositions, regional price limits, mixed language, live brand, team, SKU, model and collection filters.',
+    'Finite grammar. Authored test set and additional dialect and catalog cases are not a field evaluation.',
+    'search.json, verify-release.txt, practical-release.txt',
+  ],
+  F23: [
+    'public/tools.js, src/features.ts',
+    'visual → local selection',
+    'Crop sampling, multi-view and mirrored catalog retrieval with illumination and backdrop normalization. Clear control discards canvas data.',
+    '14 transformed sample views and three composite crops tested. Accuracy on independent user photographs is unknown.',
+    'vision.txt, practical-release.txt',
+  ],
+  F27: [
+    'src/operations.ts, src/office.ts, src/service.ts',
+    'cv → analytics, dashboard and finance',
+    'Replenishment, demand, lead time, aging alerts, service exceptions, sourcing proposals, purchasing approval, campaign margins and exposure.',
+    'Recommendations use heuristics. Merchant calibration, actual seasonal demand and an external alert destination remain.',
+    'verify-release.txt, practical-release.txt',
+  ],
+  F28: [
+    'tools/pack.mjs, tools/engineering.mjs, brand/pack/ASSEMBLY.md, brand/pack/engineering.csv, brand/pack/divider.svg',
+    'brand/pack',
+    '17 dimensioned tray, lid and stand sheets, divider, provisional measurements, assembly, closure, stack tests and supplier release criteria.',
+    'No board, real measurements or samples accepted. Require measured fit, conversion, drop, stack and load results.',
+    'engineering.txt, pack.txt',
+  ],
+  F31: [
+    'src/commerce.ts, src/returns.ts, src/office.ts, brand/pack/ASSEMBLY.md',
+    'bag → orders → Black QC',
+    'Tier and margin rules, one-item kit reservation, unit cost, SKU rescan, unique insert serial, magnet and padding confirmation before dispatch.',
+    'Deboss, actual unit cost, dust bag, capacity, safety and magnet retention require samples.',
+    'verify-release.txt, engineering.txt',
+  ],
+  F32: [
+    'src/field.ts, src/server.ts, src/office.ts',
+    'cv?tab=tags → tap → passport',
+    'Prepare an opaque link, check readback, activate, replace, revoke and use a matching QR. Returned passports deny access.',
+    'No NFC hardware written. Approve the HTTPS origin, write or lock chips, test physical QR reads and tag placement.',
+    'verify-release.txt, flows-release.txt, pack.txt',
+  ],
+  F33: [
+    'src/field.ts, src/stories.ts, src/office.ts',
+    'spotted → moderation',
+    'Location and rights references, product and declared credit, campaign window, shop link, withdrawal and expiry.',
+    'No license-cleared photographs, models or venues.',
+    'verify-release.txt, flows-release.txt',
+  ],
+  F37: [
+    'src/field.ts, src/discovery.ts, src/office.ts',
+    'hunt → cv?tab=queue',
+    'Merchant agreement, location, optional coordinates, timed codes, redemption limits, member points, attribution and repeat denial.',
+    'Verify venues, placement, physical scans and real-world abuse controls.',
+    'verify-release.txt, flows-release.txt',
+  ],
+  F38: [
+    'src/field.ts, src/operations.ts, src/shipping.ts, src/office.ts',
+    'cv?tab=tags → partner → finance',
+    'Agreement, samples with inspection, private partner QR reporting, accrual, reversal, remittance and recovery of paid commission.',
+    'Salon, stock, placement, staff training, accepted commission rate and actual settlement pending.',
+    'verify-release.txt, flows-release.txt',
+  ],
+  F43: [
+    'src/catalog.ts, src/stories.ts, src/office.ts',
+    'equipment → cv?tab=register',
+    'Care SKUs with material and style compatibility, source reference, merchandising, purchasing and tracked stock.',
+    'Vendor suitability and saleable accessory data remain unverified.',
+    'verify-release.txt, flows-release.txt, en-register.jpg',
+  ],
+  F44: [
+    'src/operations.ts, src/features.ts, src/office.ts, src/service.ts',
+    'equipment → case → cv?tab=queue',
+    'Closed by default. Condition media, priced revision, consent, sandbox payment, timestamped custody, cleaning, reshape, return and recognition.',
+    'Requires qualified service staff, facility, signed custody process and real collection.',
+    'verify-release.txt',
+  ],
+  F45: [
+    'src/catalog.ts, src/stories.ts, src/commerce.ts',
+    'equipment → cv?tab=register',
+    'Travel dimensions and capacity, recommendation against cap material and style, purchase, stock and destination gates.',
+    'Verify actual capacity, fit, hinge, abrasion and compression.',
+    'verify-release.txt, flows-release.txt',
+  ],
+  F46: [
+    'src/catalog.ts, src/stories.ts, src/office.ts',
+    'equipment → cv?tab=register',
+    'Storage specifications, materials, dimensions, capacity, compatibility, display and purchasing with stock controls.',
+    'Check physical stack safety, clearance and load ratings.',
+    'verify-release.txt, flows-release.txt',
+  ],
+  F48: [
+    'src/shipping.ts, src/commerce.ts, src/returns.ts, src/documents.ts',
+    'orders → cv?tab=orders → finance',
+    'Multiple addresses, restricted routes, split parcels, manual scans, tracking, failed deliveries and retry, return receipt, inspection, carrier matching and accounting.',
+    'No contracted carrier API. Manual trial events and no actual dispatch.',
+    'verify-release.txt, connected.txt, practical-release.txt',
+  ],
+}
+for (const [id, [path, entry, controls, blocker, evidence]] of Object.entries(updates))
+  patch(id, {
+    path,
+    entry,
+    controls,
+    blocker,
+    evidence,
+    test:
+      {
+        F02: 'test/mirror.mjs, test/extended.mjs',
+        F18: 'test/remote.mjs, test/edge-flow.mjs, npm test',
+        F23: 'test/vision.mjs, test/practical.mjs',
+        F28: 'node tools/engineering.mjs',
+        F44: 'test/final.test.ts',
+        F48: 'test/finance-flow.test.ts, test/connected.mjs',
+      }[id] || 'npm test · ' + id + ' and related transaction checks',
+  })
+patch('F18', { state: states.S, dependency: 'Isolated remote reservations only' })
+
 const counts = Object.fromEntries(
   Object.values(states).map((v) => [
     v,

@@ -1,6 +1,6 @@
 # Operating and recovery notes
 
-This package is restricted to an isolated evaluation. It contains no secret, production connection, card processor, carrier integration account or production release switch. Keep its uploads and generated files private. Only use invented people, reference images you control and test orders.
+This package is restricted to an isolated evaluation. It contains no secret, production connection, live merchant credential, carrier integration account or production release switch. Keep its uploads and generated files private. Only use invented people, reference images you control and test orders.
 
 ## Start, stop and recover
 Use Node 24, the lockfile and the source tree together. Run `npm ci` then `npm run verify`. The default server listens on port 3000. Set `HOST=127.0.0.1` when testing locally. Start the browser-test instance separately with `npm run lab` on 127.0.0.1 port 3102. Stop a local foreground instance with Ctrl+C. SIGINT and SIGTERM close the listener and database. Wait for shutdown before maintenance. Never remove a live database lock.
@@ -23,6 +23,16 @@ The backup excludes the session, test-provider and authenticator keys. Keep any 
 5. In **Publishing**, choose a slot, provide both languages, an internal destination, ordered SKUs where relevant and UTC start/end. Preview the draft from an authorized account and test both languages. Schedule, verify the visible result, then use rollback to withdraw the revision and expose the previous eligible one. Hero headline scheduling is separate. Only add licensed local media under `public/p`. Restart to refresh the allowlist. Film controls appear only when a local MP4 or WebM and a rights reference are present. A silent clip is user-controlled and uses its poster before playback.
 6. Use **Demand** for the 30-day cohort, search misses, units, voting and suggested buys. The forecast divides delivered units over 30 days and uses the configured lead time, safety stock, sellable and incoming units. The confidence label is a volume heuristic. A suggestion goes to purchasing review. A suggestion never places a supplier order.
 7. In **Finance**, compare processor, bank and COD balances against independent evidence, then review exceptions. All postings use integer minor units. Close only a reconciled period. Preserve correction references. The test console can mark local outcomes only. Tax classification, valuation and commercial rules require an accountant.
+
+## 021 operating controls
+
+- **New SKU and Manufacturer charts** allow the owner to register a barcode, prices, care, front and rear media and accessory constraints. Attach rights-cleared WebP views. Import a complete chart per brand and model with source, version and unit, one size and both bounds per line. Omitted rows disable recommendations. Validate SKU stock before publication.
+- **Cases** holds wearer photos for documented rights review and withdrawal. Set a venue agreement and merchant, choose dates and caps, then review before issuing any link. **Tags & samples** records sample issue, inspection and NFC readback. Never publish personal data on a tag. The partner role sees its own codes and aggregate settlements.
+- **Orders** accepts a unique tracking reference, a failed attempt, retry with a revised ETA, return in transit and receipt. An undelivered return enters quarantine, reverses the affected amount, preserves unaffected lines and creates a carrier review. Use **Finance** for the separate return cost, including zero if documented. Inspect before restock or write off. Verify the Black serial and protection checklist before dispatch.
+- **Finance** reviews each bank installment on its own upload. Each reference can be accepted once. A member may explicitly exchange an eligible pending bank or COD refund for same-currency store credit. Store credit must cover an entire order and cannot be redeemed for cash. Match remittances by unique external reference. A paid partner reversal becomes a receivable until separately collected. Compare the journal and stock movements with original documents.
+- **Point of sale** restricts the scanned cash sale to the owner and uses an idempotent sale key. Finance compares actual cash to the shift record. This is a single-location cash test. Document shortages and investigate disputed counts before opening a real register.
+- **Health** returns readiness at `/api/v1/health`. Check drift, outstanding refunds, failed jobs, inspections and late-delivery indicators in the control panel. External alerts remain unconfigured. Local process rate limits are insufficient for a distributed production deployment.
+- **Hosted test checkout** requires an isolated Stripe test account, its webhook signing secret and the authorized HTTPS origin. Only test keys, non-live Checkout sessions, USD amounts and verified payment intents are accepted. Listen at `/api/v1/stripe`. Test retries, refunds and delayed events with the actual merchant sandbox before changing the release guard. With no test account configured, the site labels payments as simulations. No private key, bank receipt, QR token or test identity belongs in screenshots or issue reports.
 
 ## Incident response
 
@@ -61,3 +71,9 @@ Under Orders, a finance operator can match a statement line to an order by type,
 
 For a local collaboration, choose the contributor category and ID, approved SKU, rights reference and provisional split. Record the rights review in Cases. A separate finance identity must approve the agreement on Finance. Local unit tests use distinct simulated identities. The single local owner cannot bypass the two-person check. Real assignments and agreements are required for a staged approval.
 
+
+## Aggregate monitoring and maintenance
+
+Run `node tools/monitor.mjs inspect` in a restricted worker with only the approved Supabase preview URL and store key. The target is pinned. It reports elapsed time, inventory drift, journal imbalance, unsent backlog, oldest wait, failed payments, stale holds, inspection and carrier queues, delayed parcels, refunds, and unmatched amounts over seven days. Exit 0 indicates no urgent condition, 2 requires operational review, and 1 means the check itself failed. Review low stock separately. No order, customer or staff keys appear in this output. [Observed counters](../evidence/monitor.txt) are a test snapshot.
+
+For an approved isolated worker, `node tools/monitor.mjs maintain` also processes expiration, consent-aware notification drafts, due reward accruals and content windows atomically. It never dispatches messages or initiates payouts. Run one worker per environment with a timeout below its schedule interval. Route exceptions to the designated operator. This release contains the command and its [local idempotency test](../test/monitor.mjs). No outside scheduler or alert recipient is configured. The protected web app also checks expirations during requests.

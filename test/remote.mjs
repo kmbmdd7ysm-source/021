@@ -59,6 +59,13 @@ try {
       o.address = ''
       o.phone = ''
     }
+    for (const job of all(d.jobs))
+      if (
+        users.includes(job.owner) &&
+        job.kind === 'notice' &&
+        d.orders[job.data.order]?.channel === 'archived-test'
+      )
+        job.state = 'archived'
     for (const user of users) delete d.profiles[user]
   })
   assert.equal(await tx((d) => d.variants[sku].available), baseline)

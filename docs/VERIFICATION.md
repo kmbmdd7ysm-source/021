@@ -1,8 +1,44 @@
 # Verification record
 
-**Scope** — private 021 evaluation using fictional records. There are no staging or live passes. [The feature matrix](../MATRIX.html) links each covered capability to its evidence. “Verified local” means the described fixture workflow passed the specified tests. It does not imply every device, supplier, payment provider or release condition was exercised.
+**Scope** — private 021 evaluation using fictional records. The private Vercel and Supabase checks are recorded separately. No live commerce has been verified. [The feature matrix](../MATRIX.html) links each covered capability to its evidence. “Verified local” means the described fixture workflow passed the specified tests. It does not imply every device, supplier, payment provider or release condition was exercised.
 
-## Executed commands and results
+## Continuation results
+
+| Scope | Execution and evidence |
+|---|---|
+| 021 | [61 passed, no skips](../evidence/verify-release.txt) including pricing, split refunds, late payment, settlement, deposits, permission checks, Black QC, NFC, service returns, store credit and POS. Lint, types and production compilation passed. |
+| Clean package | [Fresh offline install and build](../evidence/install-release.txt) from the standalone application tree. ESLint 10 and an explicit esbuild 0.28.2 script approval removed both earlier warnings. [Audit](../evidence/audit-release.json) reported zero known advisories for this lockfile. |
+| Layout and access | [60 measurements and two checkouts](../evidence/flows-release.txt) at 320, 430 and 1440 CSS px. [Twelve new axe scans](../evidence/changed-access.json) at 390 px. No tagged violations observed. Recorded DOM times are local measurements only. [Tab, proof, palette and network exercises](../evidence/practical-release.txt). |
+| Camera and visual search | [Mirror](../evidence/mirror2.txt) starts, switches, handles lost tracking, rotation, revocation, recovery, dual capture and deletion using a fixture. [Retrieval](../evidence/vision.txt) returned the expected first model for 14 transformed sample views. Early tests matched 3 of 14. Normalizing exposure, handling the observed backdrop and comparing mirrored alternate views corrected that failure. No independent natural-image benchmark. |
+| Search | Retained the [original 24 queries](../evidence/search.json) and added twelve different phrases plus runtime brand, fractional label, team and typo checks in [finance-flow.test.ts](../test/finance-flow.test.ts). These are authored examples. No field accuracy claim. |
+| CV code | [Four focused API checks](../evidence/bridge-focus.txt), web build and [PR verification](../evidence/ci.txt). The Next build repeated an existing unrelated LHA CSS alignment warning. No changes to that stylesheet. |
+| Local acceptance | [Full transaction](../evidence/connected.txt) passes. Real CV controller, Prisma client and guard on a new loopback database. [Browser harness](../test/handoff.mjs) bundles the merged React page and API client, supplies fixture context and intercepts the test domains in process. No human SSO, external merchant or hosted staff claim. |
+| Supabase | [Migration drill](../evidence/db-migration.txt) preceded bootstrap. [Grants and security advisor](../evidence/isolated.json) after pinning the function search path. [Last-unit race](../evidence/remote.txt), [compiled entry with two simultaneous submissions](../evidence/edge-flow.txt), [read-only snapshot recovery](../evidence/recovery-preview.txt). No identity backup, durable offsite archive or point-in-time restoration has been verified. |
+| Vercel | [Twelve authenticated URLs](../evidence/deployment.txt). The two languages returned HTTP 200, an unknown route returned 404 and unauthenticated access redirected to Vercel SSO. Cookies were Secure, HttpOnly and SameSite=Lax. A first build classified by the platform as production was blocked before release. The successful target was explicitly staging. |
+| Packaging | [17 dimension checks](../evidence/engineering.txt), provisional separator and stand geometry. Physical samples are untested. |
+
+### Local integration acceptance
+
+Use a clean build of CV including PR 97. Set `CV021_TEST_REPO` to the checkout, `CV021_TEST_PG_PORT` to a dedicated nonstandard loopback PostgreSQL port, and `CV021_TEST_PG_PASSWORD_FILE` to the private password file for the disposable local role `trial`. Keep shared URLs unset. `CV021_TEST_BROWSER=1 node test/connected.mjs` makes a separate database and disables new connections at completion. It requires Chromium and the Playwright runtime. Do not provide a production database.
+
+1. Steps 1–4 create a scoped SKU using the staff endpoint, check front and back media, price and stock in the storefront projection and verify the staff price change.
+2. Steps 5–9 submit a synthetic order concurrently, verify one reservation, confirm allocation and customer advance before revenue, inspect the Arabic invoice and deny another customer access.
+3. Steps 10–14 progress the parcel, read tracking in the buyer session, accept a return, post the reversal, release quarantine after inspection, settle the refund and verify inventory and ledger balances.
+4. Steps 15–16 revoke the staff session, verify the next write is refused, compare the unrelated sentinel, detach and recover the isolated schema and archive the disposable database.
+
+### Earlier CV skips
+
+Other application test details are kept in the private integration record.
+
+### Release limits and corrections
+
+The remote write path initially rejected JSON array bindings. Explicit text-to-JSONB conversion fixed it. The repeated race created one durable hold and the cancellation restored availability. Returns retain issue value in LYD and restore inventory only after inspection. Failed delivery costs and deposited bank balances have separate review paths. Partner overpayment becomes a recoverable balance. Do not use these records as audited financial statements.
+
+The authenticated Vercel connector verified GETs. An automatic approval review denied creation or reuse of a transferable access URL. No such link is distributed. The compiled serverless entry used a loopback HTTP origin for POST tests against the isolated Supabase project. Staging does not have a human CV session.
+
+## Retained baseline evidence
+
+The checks below are from the earlier verified build. They document unchanged behavior, including 84 screenshots, 280 measurements and 18 accessibility scans. The first table supersedes earlier dependency, CV, deployment and test counts.
 
 | Check | Result | Evidence |
 |---|---|---|
@@ -53,7 +89,11 @@ Amounts below are LYD. [The journal](../evidence/finance.json) retains integer t
 ## Release limits
 Physical proofs, staff training, cross-channel pickup and returns, warehouse and factory hardware, real media rights, manufacturing tolerances, identity grants, production controls, certified provider adapters, unattended monitoring and policy review remain outstanding. The receipt and document proofs are test-only. See [the runbook](RUNBOOK.md) and [CV contract](INTEGRATION.md).
 
-## Package validation
-The committed application tree was extracted to a separate directory with no shared dependency directory. A clean install, full verification and creative rebuild passed. npm warned about the support status of ESLint 9 and esbuild script approval. The build used the lockfile versions and the dependency audit returned zero known advisories. Review tooling support before the next release. The matrix browser harness embeds its own bundled fonts and mark in memory for testing because the managed browser disables local file navigation.
+## Historical package validation
+The committed application tree was extracted to a separate directory with no shared dependency directory. A clean install, full verification and creative rebuild passed. npm warned about the support status of ESLint 9 and esbuild script approval. The build used the lockfile versions and the dependency audit returned zero known advisories. This warning was addressed in the continuation build. The matrix browser harness embeds its own bundled fonts and mark in memory for testing because the managed browser disables local file navigation.
 
 [Clean install and rebuild](../evidence/clean-install.txt) · [Delivery checks](../evidence/delivery.txt) · [Private HTTP checks](../evidence/preview.txt)
+
+### Operational checks
+
+The [monitor drill](../evidence/monitor.txt) exercised the identity-free counters and timed worker in a local fixture. The live read of the dedicated preview reported zero drift, unbalanced journals, overdue holds, failed payments or ready notifications. Three fixture SKUs were below the replenishment threshold. Four leftover notices belonged only to cancelled, already redacted test orders. They were archived without a send and the test cleanup was extended.

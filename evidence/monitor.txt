@@ -1,0 +1,2 @@
+PASS · scheduled maintenance guard, expiration, idempotent rerun, late refund, failed payment, no customer or order keys in counters.
+{"scope":"021-preview","mode":"inspect","elapsedMs":618,"alert":false,"signals":{"failedJobs":0,"overdueRefunds":0,"pendingCarrier":0,"pendingInspection":0,"lowStock":3,"overdueHolds":0,"lateParcels":0,"drift":0,"unbalanced":false,"unmatchedAfterSevenDays":0,"failedPayments24h":0,"readyJobs":0,"oldestJobMinutes":0}}

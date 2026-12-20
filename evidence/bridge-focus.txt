@@ -1,0 +1,16 @@
+
+> @center-vision/api@1.0.1 typecheck
+> tsc --noEmit -p tsconfig.json
+
+
+> @center-vision/api@1.0.1 test
+> jest --runInBand cv021
+
+Test Suites: 1 passed, 1 total
+Tests:       4 passed, 4 total
+Snapshots:   0 total
+Time:        10.224 s
+Ran all test suites matching cv021.
+
+> @center-vision/api@1.0.1 lint
+> eslint "server-src/**/*.ts"

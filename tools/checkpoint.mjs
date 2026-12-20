@@ -24,7 +24,7 @@ if (process.argv[2])
 fs.writeFileSync('docs/matrix.json', JSON.stringify(m, null, 2) + '\n')
 fs.writeFileSync(
   'MATRIX.md',
-  '# 021 • Execution record / سجل التنفيذ\n\nStatuses apply only to the evidenced scope. All data and product renders are private fixtures. No staging or live verification.\n\n' +
+  '# 021 • Execution record / سجل التنفيذ\n\nStatuses apply only to the evidenced scope. All data and product renders are private fixtures. Private staging checks cover only the listed routes and reservations. No live trading.\n\n' +
     [
       Object.keys(m['01']),
       Object.keys(m['01']).map(() => '---'),

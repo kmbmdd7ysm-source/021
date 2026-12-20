@@ -1,0 +1,74 @@
+[
+  {
+    "route": "fit",
+    "lang": "ar",
+    "violations": [],
+    "localDomReadyMs": 40
+  },
+  {
+    "route": "fit",
+    "lang": "en",
+    "violations": [],
+    "localDomReadyMs": 35
+  },
+  {
+    "route": "visual",
+    "lang": "ar",
+    "violations": [],
+    "localDomReadyMs": 39
+  },
+  {
+    "route": "visual",
+    "lang": "en",
+    "violations": [],
+    "localDomReadyMs": 37
+  },
+  {
+    "route": "equipment",
+    "lang": "ar",
+    "violations": [],
+    "localDomReadyMs": 34
+  },
+  {
+    "route": "equipment",
+    "lang": "en",
+    "violations": [],
+    "localDomReadyMs": 34
+  },
+  {
+    "route": "cv?tab=charts",
+    "lang": "ar",
+    "violations": [],
+    "localDomReadyMs": 36
+  },
+  {
+    "route": "cv?tab=charts",
+    "lang": "en",
+    "violations": [],
+    "localDomReadyMs": 42
+  },
+  {
+    "route": "cv?tab=register",
+    "lang": "ar",
+    "violations": [],
+    "localDomReadyMs": 38
+  },
+  {
+    "route": "cv?tab=register",
+    "lang": "en",
+    "violations": [],
+    "localDomReadyMs": 47
+  },
+  {
+    "route": "cv?tab=till",
+    "lang": "ar",
+    "violations": [],
+    "localDomReadyMs": 40
+  },
+  {
+    "route": "cv?tab=till",
+    "lang": "en",
+    "violations": [],
+    "localDomReadyMs": 40
+  }
+]

@@ -5,6 +5,14 @@ This is an isolated, working evaluation build. The only approved brand artwork s
 
 [Filterable execution record](MATRIX.html) · [Execution matrix](MATRIX.md) · [Machine-readable status](docs/matrix.json) · [Last checkpoint](RESUME.md) · [Verification](docs/VERIFICATION.md) · [Integration](docs/INTEGRATION.md) · [Runbook](docs/RUNBOOK.md) · [Creative index](brand/INDEX.md)
 
+## Protected release
+
+[العربية](https://cv-021-q3pktwama-kmbmdd7ysm-sources-projects.vercel.app/ar/) · [English](https://cv-021-q3pktwama-kmbmdd7ysm-sources-projects.vercel.app/en/) · [Deployment checks](evidence/deployment.txt)
+
+هذه معاينة خاصة بحساب Vercel. بياناتها تجريبية ومفصولة عن الأعمال القائمة. دخول الموظفين عبر Center Vision مقفول في المعاينة إلى حين اعتماد هوية الاختبار. أمر رمز الدخول أدناه يخص النسخة المحلية فقط.
+
+Vercel serves the compiled 021 entry and the private Supabase project stores its isolated fixture state. The Cloud preview and a fresh local checkout each have a separate local lab database. The Vercel project is file-deployed. Git provider binding remains pending. No production payment, shipment, public indexing or staff identity is enabled. See [the checkpoint](RESUME.md) for the exact open work and [the continuation brief](brand/source/Continuation.txt) for scope.
+
 ## Start on an isolated computer
 Use Node 24 with npm. From the extracted `021` directory run the following.
 
@@ -30,7 +38,7 @@ On the personal Cloud preview, replace the local origin with the private preview
 ## Source map
 - `src/server.ts` serves localized server-rendered routes, form actions, media and v1 JSON projections. `src/ui.ts`, `shop.ts`, `features.ts`, `stories.ts` and `public/` contain the experience.
 - `src/commerce.ts`, `lots.ts`, `releases.ts` and `service.ts` own the local transaction rules. `operations.ts`, `content.ts` and `office.ts` implement scoped staff workflows. `src/model.ts` provides typed records and the labeled fixtures.
-- `src/store.ts` and `src/pg.ts` are mutually exclusive adapters for the same 021 schema. The CV bridge is supplied as [a four-file patch](docs/INTEGRATION.md). The complete upstream repository and unrelated business source are excluded from this package.
+- `src/store.ts`, `src/pg.ts` and `src/remote.ts` share the record contract. Use one backend per environment. The CV bridge is supplied as [the documented integration contract](docs/INTEGRATION.md) in this source release. The merged five-file patch stays in the private integration repository. The complete upstream repository and unrelated business source are excluded from this package.
 - `brand/` contains the approved master, bilingual guides, working files, manufacturing concepts and launch materials. `tools/` contains reproducible generators. `test/` and `evidence/` retain the checks and captures. No local database, credentials or customer uploads belong in the delivery.
 - `npm run build` emits TypeScript and minified top-level browser modules under `dist/`. Use `npm start` for this evaluation. Its source entry and local media files must travel together.
 

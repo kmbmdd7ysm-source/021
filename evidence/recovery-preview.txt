@@ -1,0 +1,1 @@
+PASS · isolated Supabase commerce snapshot, gzip, restore to second in-memory PostgreSQL engine and canonical equality. No remote write, secret export or durable dump. Identity and provider recovery are outside this rehearsal.

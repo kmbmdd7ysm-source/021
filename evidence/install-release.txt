@@ -1,0 +1,7 @@
+
+added 311 packages in 6s
+
+> build
+> tsc && node tools/build.mjs
+
+PASS · 17 dimensioned layered tray, lid and stand drawings. Divider flat sheet 318 × 195 mm. Nominal stand tongue 53 mm, slot 55 × 2.5 mm. Physical release held.

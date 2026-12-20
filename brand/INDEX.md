@@ -38,3 +38,8 @@ Use the URL slug in the calendar as the landing route after the locale. Add `?sr
 
 These are hypotheses. Use a predeclared sample and attribution window. No paid traffic, public test or customer activity has occurred.
 
+
+## Updated engineering handoff  /  مراجعة التصنيع
+[Dimensional checks](pack/engineering.csv) · [Adjustable separator](pack/divider.svg) · [Assembly and sample gates](pack/ASSEMBLY.md) · [Continuation](source/Continuation.txt)
+
+أبعاد تجريبية للتسعير والعينة. افحص الخامة وأبعاد الكاب والثبات وسلامة الإغلاق، وسجّل النتيجة قبل اعتماد الطباعة والإنتاج.

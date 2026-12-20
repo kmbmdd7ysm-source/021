@@ -1,13 +1,29 @@
-# 021  /  Resumable checkpoint
+# 021 · Current execution checkpoint
 
-Read [the execution record](MATRIX.html), [verification record](docs/VERIFICATION.md), [integration contract](docs/INTEGRATION.md) and [recovery notes](docs/RUNBOOK.md). The complete original brief is in [brand/source](brand/source/021-Codex.txt). Use the branch `feature/021-isolated`. Source checkpoint `6f9439c` includes the versioned proof and reviewed purchase path. Later commits carry evidence and documentation.
+**Private preview. No production release.** [Feature ledger](MATRIX.html) · [JSON](docs/matrix.json) · [Verification](docs/VERIFICATION.md) · [Operations](docs/RUNBOOK.md) · [Integration](docs/INTEGRATION.md) · [Continuation brief](brand/source/Continuation.txt)
 
-## Verified
-The local branch has 45 passing application tests, 836 passing and 78 skipped CV API tests, three browser engines for checkout, 84 layout captures, a restored isolated database, a CV schema attach and detach drill and the digital creative kit. The original image is unchanged. Variants, prices, media, shipping, taxes and all customer, campaign and operational records are test fixtures. Nothing was pushed, deployed publicly, charged, dispatched or sent.
+## Resume without rebuilding the baseline
 
-## Resume exactly
-1. From `ventures/021`, run `npm ci`, `npm run verify`, `node tools/matrix.mjs` and `node test/delivery.mjs`. Start `npm run lab` in another process for browser checks. Use `npm start` for the normal private preview. The Cloud preview is configured for port 3000. Do not replace the existing runtime if the preview already responds.
-2. The next verification task is F02. Use a consenting tester on real iOS Safari and Android Chrome, with private HTTPS, the prepared models and a local device. Confirm allow, deny and revoke, loss and reacquisition of landmarks, calibration, front and profile views, glasses, hair, varied lighting, left and right rotations, two captures and explicit sharing. Confirm all tracks stop on exit. Do not upload or retain faces for training. Record only approved anonymized observations in [the device checklist](docs/device-checks.csv). Keep F02 incomplete until real-device issues are reviewed.
-3. Obtain the versioned manufacturer chart for F01 and written model and location releases for F14 and F33. Use the nine physical-operation rows for sample acceptance and operator gates. Keep all unavailable services closed. Obtain the approved staging clone, legal entity, test identity, fixture-only configuration and scoped secrets from CV engineering. Exercise the exact contract and rollback sequence before changing staging status.
-4. For changes to evidence or scope, edit the corresponding row in `tools/matrix.mjs`, regenerate the report, run the linked tests, update this checkpoint and commit only the relevant 021 paths. Keep new findings and negative results visible. Avoid replacing an evidence file with the output of a failing or truncated command.
+- The published 021 history omits private integration code, private lab addresses, and operator emails. Use `git rev-parse HEAD` to identify a checkout.
 
+- Private CV integration merged `integration/021` at `cac568a301f8b6a01d91dddcbfcc7834aed82763` into `main` at `07db57505925931e25a9a67c7efd0f5be21e73d4`. Four green checks, five scoped files. Switches off. No production migration or assignment. Keep the merged implementation.
+- [Vercel project](https://vercel.com/kmbmdd7ysm-sources-projects/cv-021) · [Arabic](https://cv-021-q3pktwama-kmbmdd7ysm-sources-projects.vercel.app/ar/) · [English](https://cv-021-q3pktwama-kmbmdd7ysm-sources-projects.vercel.app/en/) · [Health](https://cv-021-q3pktwama-kmbmdd7ysm-sources-projects.vercel.app/api/v1/health). Protected staging deployment `dpl_9WkfgBdzy87CCvHo6avyv4pjb8jz`. [Authenticated HTTP evidence](evidence/deployment.txt). File deployment, no Git binding. Protected sign-in applies. The SSO grant is separate from a CV role.
+- Isolated Supabase project. Zero-cost quote, dedicated preview only. [Role and schema evidence](evidence/isolated.json), [two-client stock race](evidence/remote.txt), [compiled loopback order](evidence/edge-flow.txt), [read-only recovery drill](evidence/recovery-preview.txt). There are no human identities or grants on this project.
+- For the local-only laboratory use the instructions in README.md.
+
+## Remaining work by dependency
+
+| Scope | Status and evidence | Next executable action |
+|---|---|---|
+| Standalone GitHub | Source prepared for `kmbmdd7ysm-source/021`. | Check the current branch and Vercel Git link before deployment. |
+| External staff access | [Browser and transaction drill](evidence/connected.txt) passed on a local CV clone with an MFA-enabled fixture. [Grant view](sql/guard.sql) remains mandatory. | Obtain an approved staging CV identity, entity, origin and audited grant. Use the isolated [integration steps](docs/INTEGRATION.md), then repeat the full 16 steps through a human MFA sign-in. |
+| Hosting and payment | Protected reads verified. Browser POST on the hosted origin and external merchant traffic unverified. | Use an authorized team session for a synthetic checkout. No public link is required. Connect only contracted sandbox accounts. Test split captures, delayed callbacks, reversal, fees and wallet eligibility. Domestic card and carrier API adapters require provider contracts and API specifications. |
+| Operations | [Build and 61 tests](evidence/verify-release.txt) passed. The lab has transactional controls, alerts and manual fulfillment. | Replace snapshot-wide reads at scale, add unattended queues, distributed rate limits, private object storage and alert delivery. Run capacity, privacy, accessibility and backup acceptance with the intended environment. Obtain accounting review before real trading. |
+| F01, F14 and F33 | Local import, licensing and withdrawal checks passed. | Supply verified manufacturer charts, approved catalog and signed model, location and media rights. Replace all fixtures before publishing. |
+| F02 | [Synthetic camera](evidence/mirror2.txt) verified. Only two silhouettes. | Add approved product meshes. Check occlusion, head position, light and frame rate with real iOS Safari and Android Chrome. |
+| F28, F31, F32, F37, F38, F43–F46 | Software and [engineering studies](brand/pack/ASSEMBLY.md) exercised to documented scope. | Measure samples, validate physical NFC and QR, qualify accessories, train staff and certify custody, cost, venues and agreements. |
+| Remaining 37 | 36 local scopes and one remote reservation scope. See individual acceptance limits in [the matrix](MATRIX.md). | Recheck only changed or newly enabled behavior. Real photos, demand data, supplier quotes, merchant configuration, audience consent and field evidence remain outstanding. |
+
+## Before any public launch
+
+The application rejects a production target. Keep sample records private. Require a dedicated approved live tenant, credentials, named approvers, tested recovery, reviewed live adapters, final catalog, domain, legal and tax decisions, operational staffing and explicit launch authorization. No evidence in this handoff asserts physical, provider or production acceptance.

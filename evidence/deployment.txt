@@ -1,0 +1,17 @@
+Private Vercel deployment dpl_9WkfgBdzy87CCvHo6avyv4pjb8jz
+https://cv-021-q3pktwama-kmbmdd7ysm-sources-projects.vercel.app
+Target staging · READY
+Unauthenticated GET /ar/ → 302 to https://vercel.com/sso-api
+Account-authorized requests below. No cookies or share URLs recorded.
+200 /ar/ text/html; charset=utf-8 · lang="ar" dir="rtl" · private, no-store · noindex, nofollow · Secure HttpOnly SameSite=Lax · CSP true · canonical true
+200 /en/ text/html; charset=utf-8 · lang="en" dir="ltr" · private, no-store · noindex, nofollow · Secure HttpOnly SameSite=Lax · CSP true · canonical true
+200 /api/v1/catalog application/json; charset=utf-8 · 021 · 13 trial variants
+200 /ar/product/C1-56 text/html; charset=utf-8
+200 /en/cv text/html; charset=utf-8 · sign-in unavailable on the isolated identity clone true
+200 /style.css text/css; charset=utf-8
+200 /robots.txt text/plain; charset=utf-8 · User-agent: * Disallow: /
+200 /sitemap.xml application/xml; charset=utf-8
+200 /api/v1/health application/json; charset=utf-8 · {"ready":true}
+200 /ar/fit text/html; charset=utf-8
+404 /en/missing-021 text/html; charset=utf-8
+200 /vendor/vision.mjs application/javascript; charset=utf-8

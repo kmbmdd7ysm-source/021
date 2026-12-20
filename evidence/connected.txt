@@ -1,5 +1,7 @@
 PASS local PostgreSQL · latest CV Prisma schema, attach, JWT strategy session lookup, scope guard, foreign denial.
 PASS browser challenge binding, handoff, ticket replay denial, Arabic staff access.
+PASS ar Chromium · merged CV React page and authorizedFetch, browser challenge, Nest issuer, automatic fragment clearance, form submission, secure staff cookies and office. In-process routing with fixture session.
+PASS en Chromium · merged CV React page and authorizedFetch, browser challenge, Nest issuer, automatic fragment clearance, form submission, secure staff cookies and office. In-process routing with fixture session.
 PASS CV catalog creation, image, price update, storefront order twice → one hold, payment, advances, invoice, owner isolation.
 PASS parcel, tracking, delivery, financial recognition, refund, quarantine, release after inspection, zero journal and stock drift.
 PASS immediate session revocation, unchanged unrelated sentinel, detach, archive and recover. Local isolated clone only. No external CV sign-in, provider or deploy.
