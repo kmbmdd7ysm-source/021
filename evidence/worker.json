@@ -1,0 +1,51 @@
+{
+  "scope": "021-isolated-preview",
+  "worker": "cv021-maintain",
+  "version": 2,
+  "store": "cv021-store",
+  "storeVersion": 4,
+  "afterTrial": {
+    "tenant": "021",
+    "active": true,
+    "failures": 0,
+    "dispatched": true,
+    "completed": true,
+    "no_pending": true,
+    "alert": "false",
+    "schedules": 1,
+    "holds": 0,
+    "files": 0,
+    "status": 204
+  },
+  "migrations": [
+    {
+      "version": "20261220030802",
+      "name": "cv_identity_and_021_isolated_preview"
+    },
+    {
+      "version": "20261220031018",
+      "name": "cv021_preview_version"
+    },
+    {
+      "version": "20261220033343",
+      "name": "pin_021_ledger_trigger_path"
+    },
+    {
+      "version": "20261220042052",
+      "name": "cv021_preview_admission_and_catalog"
+    },
+    {
+      "version": "20261220042541",
+      "name": "cv021_isolated_private_assets"
+    },
+    {
+      "version": "20261220043455",
+      "name": "cv021_time_bound_preview_worker"
+    },
+    {
+      "version": "20261220043721",
+      "name": "enable_021_preview_expiry"
+    }
+  ],
+  "securityAdvisor": []
+}

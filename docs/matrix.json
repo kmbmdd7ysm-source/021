@@ -78,8 +78,8 @@
     "owner": "CV 021 · Prepared models",
     "controls": "Seven studio silhouettes across nine samples. Visible product colors and matching stills, device-local tracking, occlusion, calibration, interruption, recovery, capture, deletion and optional sharing.",
     "dependency": "Further implementation or verification",
-    "test": "test/mirror.mjs, test/silhouettes.mjs, test/extended.mjs",
-    "evidence": "mirror-expanded.txt, mirror-expanded.jpg, silhouettes.jpg, practical-release.txt",
+    "test": "test/mirror.mjs, test/mirror-conditions.mjs, test/silhouettes.mjs, test/extended.mjs",
+    "evidence": "mirror-expanded.txt, mirror-conditions.txt, mirror-expanded.jpg, silhouettes.jpg, practical-release.txt",
     "state": "incomplete",
     "blocker": "Procedural studio shapes only. Validate approved meshes, iOS and Android alignment, hair and glasses occlusion, light, frame time and heat on real devices."
   },
@@ -265,13 +265,13 @@
   },
   "F18": {
     "requirement": "F18  Reserve",
-    "path": "src/commerce.ts, src/store.ts, src/remote.ts, sql/integrity.sql",
+    "path": "src/commerce.ts, src/store.ts, src/remote.ts, sql/integrity.sql, sql/preview-worker.sql, supabase/functions/cv021-maintain",
     "entry": "checkout → order",
     "owner": "CV 021 · Reservations",
-    "controls": "Supabase concurrent last-stock race and duplicate submissions, one hold, persistent read, cancellation and restoration. Expiry and late payments covered locally.",
+    "controls": "Supabase concurrent last-stock race and duplicate submissions, one hold, cancellation, restoration, automatic server-side expiry and timed cleanup. Late payments covered locally.",
     "dependency": "Isolated remote reservations only",
-    "test": "test/remote.mjs, test/edge-flow.mjs, npm test",
-    "evidence": "remote.txt, edge-flow.txt, verify-release.txt",
+    "test": "test/remote.mjs, test/edge-flow.mjs, test/edge-worker.mjs trial, npm run worker:test, npm test",
+    "evidence": "remote.txt, edge-flow.txt, worker.txt, worker.json, verify-assets.txt",
     "state": "verified staging",
     "blocker": "Remote tests used isolated fixtures. Sustained production load, live PSP and hosted POST have not been exercised."
   },
@@ -691,7 +691,7 @@
     "controls": "Git-linked protected deployment, database request budgets, separate private images, restricted health and catalog projections, hosted reads, local recovery and active-grant validation.",
     "dependency": "Master section 08",
     "test": "See docs/VERIFICATION.md",
-    "evidence": "verify-assets.txt, flows-release.txt, git-preview.txt, audit-release.json, requests-roles.json, edge-v3.txt, edge-v4.txt",
+    "evidence": "verify-assets.txt, flows-release.txt, git-preview.txt, audit-release.json, requests-roles.json, edge-v3.txt, edge-v4.txt, worker.json",
     "state": "incomplete",
     "blocker": "Manual screen-reader and real-phone checks, field vitals, production monitoring, load tests and independent security review remain."
   }

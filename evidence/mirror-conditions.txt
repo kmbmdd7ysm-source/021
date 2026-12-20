@@ -1,0 +1,2 @@
+PASS · Arabic 390 px emulation, explicit front camera without audio, two shifted and tilted fixture positions under 70% and 124% light, calibration, two captures and simulated cancellation of opt-in file sharing
+PASS · simulated background and foreground clear captures without automatic restart, late permission after stop releases track, no media uploads or external requests

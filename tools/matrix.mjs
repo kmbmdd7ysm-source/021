@@ -604,7 +604,7 @@ patch('06', {
 patch('07', { evidence: 'pack.txt, print.txt, print-layout.txt, engineering.txt' })
 patch('08', {
   evidence:
-    'verify-assets.txt, flows-release.txt, git-preview.txt, audit-release.json, requests-roles.json, edge-v3.txt, edge-v4.txt',
+    'verify-assets.txt, flows-release.txt, git-preview.txt, audit-release.json, requests-roles.json, edge-v3.txt, edge-v4.txt, worker.json',
   controls:
     'Git-linked protected deployment, database request budgets, separate private images, restricted health and catalog projections, hosted reads, local recovery and active-grant validation.',
 })
@@ -621,7 +621,7 @@ const updates = {
     'mirror/C1-56',
     'Seven studio silhouettes across nine samples. Visible product colors and matching stills, device-local tracking, occlusion, calibration, interruption, recovery, capture, deletion and optional sharing.',
     'Procedural studio shapes only. Validate approved meshes, iOS and Android alignment, hair and glasses occlusion, light, frame time and heat on real devices.',
-    'mirror-expanded.txt, mirror-expanded.jpg, silhouettes.jpg, practical-release.txt',
+    'mirror-expanded.txt, mirror-conditions.txt, mirror-expanded.jpg, silhouettes.jpg, practical-release.txt',
   ],
   F14: [
     'src/field.ts, src/office.ts, src/stories.ts',
@@ -631,11 +631,11 @@ const updates = {
     'verify-release.txt, flows-release.txt',
   ],
   F18: [
-    'src/commerce.ts, src/store.ts, src/remote.ts, sql/integrity.sql',
+    'src/commerce.ts, src/store.ts, src/remote.ts, sql/integrity.sql, sql/preview-worker.sql, supabase/functions/cv021-maintain',
     'checkout → order',
-    'Supabase concurrent last-stock race and duplicate submissions, one hold, persistent read, cancellation and restoration. Expiry and late payments covered locally.',
+    'Supabase concurrent last-stock race and duplicate submissions, one hold, cancellation, restoration, automatic server-side expiry and timed cleanup. Late payments covered locally.',
     'Remote tests used isolated fixtures. Sustained production load, live PSP and hosted POST have not been exercised.',
-    'remote.txt, edge-flow.txt, verify-release.txt',
+    'remote.txt, edge-flow.txt, worker.txt, worker.json, verify-assets.txt',
   ],
   F21: [
     'src/discovery.ts, src/features.ts',
@@ -745,8 +745,8 @@ for (const [id, [path, entry, controls, blocker, evidence]] of Object.entries(up
     evidence,
     test:
       {
-        F02: 'test/mirror.mjs, test/silhouettes.mjs, test/extended.mjs',
-        F18: 'test/remote.mjs, test/edge-flow.mjs, npm test',
+        F02: 'test/mirror.mjs, test/mirror-conditions.mjs, test/silhouettes.mjs, test/extended.mjs',
+        F18: 'test/remote.mjs, test/edge-flow.mjs, test/edge-worker.mjs trial, npm run worker:test, npm test',
         F23: 'test/vision.mjs, test/practical.mjs',
         F28: 'node tools/engineering.mjs',
         F44: 'test/final.test.ts',

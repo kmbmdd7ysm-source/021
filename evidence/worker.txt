@@ -1,0 +1,15 @@
+
+> worker:test
+> npm run worker:build && node test/worker.mjs && node test/monitor.mjs
+
+
+> worker:build
+> node tools/worker-bundle.mjs
+
+021 Edge worker domain bundle, bytes 18838
+PASS · off by default, origin pinned, single use dispatch, replay throttled, five-failure stop, isolated worker bundle releases hold and erases expired search, ledger intact
+PASS · scheduled maintenance guard, expiration, idempotent rerun, late refund, failed payment, no customer or order keys in counters.
+PASS · caller without a dispatch key refused, false key refused
+Isolated trial hold and expiring search stored. Waiting for the native scheduler.
+PASS · automatic expiry and retention observed within 50 seconds, inventory and packaging restored, no drift
+PASS · trial order redacted, drafts archived, temporary profile removed
