@@ -1,3 +1,4 @@
+import { locations, pick, putBack } from './locations.ts'
 import { prepareNotice } from './notices.ts'
 import { issue } from './lots.ts'
 import { restricted } from './releases.ts'
@@ -78,6 +79,8 @@ export function receive(
   customs: number,
   handling: number,
   ref: string,
+  place?: string,
+  invoice?: { currency: 'USD' | 'LYD'; fx: number; number: string },
 ) {
   const v = d.variants[sku]
   check(
@@ -87,9 +90,33 @@ export function receive(
       total > 0 &&
       ![total, freight, customs, handling].some((n) => !Number.isSafeInteger(n) || n < 0),
   )
-  const landed = total + freight + customs + handling
+  const fx = invoice?.fx ?? +d.cfg.fx
+  const currency = invoice?.currency || 'LYD'
+  const supplier = d.rows[ref]?.data.supplier || v.supplier
+  if (invoice)
+    check(
+      ['LYD', 'USD'].includes(currency) &&
+        Number.isSafeInteger(fx) &&
+        fx > 0 &&
+        fx <= 50000 &&
+        /^[A-Za-z0-9._/-]{2,70}$/.test(invoice.number) &&
+        !all(d.rows).some(
+          (x) => x.kind === 'lot' && x.data.supplier === supplier && x.data.invoice === invoice.number,
+        ),
+      'Check supplier, invoice and exchange rate / راجع المورد والفاتورة وسعر الصرف',
+    )
+  const purchase = currency === 'USD' ? roundedRatio(total, fx, 100) : total
+  const landed = purchase + freight + customs + handling
+  check(purchase > 0 && Number.isSafeInteger(landed))
+  const preorders = all(d.orders)
+    .sort((a, b) => a.at - b.at || a.id.localeCompare(b.id))
+    .flatMap((o) => o.lines)
+    .filter((l) => l.sku === sku && l.pre && ['held', 'allocated'].includes(l.phase))
+  const waiting = (l: (typeof preorders)[number]) =>
+    l.qty - (l.picks || []).reduce((n, p) => n + p.qty, 0)
   const lots = all(d.rows).filter((r) => r.kind === 'lot' && r.data.sku === sku)
-  const initial = v.available + v.allocated + v.held
+  const initial = v.available + v.allocated + v.held - preorders.reduce((n, l) => n + waiting(l), 0)
+  check(initial >= 0)
   if (!lots.length && initial > 0)
     row(
       d,
@@ -108,7 +135,13 @@ export function receive(
     {
       sku,
       received: String(qty),
-      purchase: String(total),
+      place: place || v.location,
+      purchase: String(purchase),
+      invoice: invoice?.number || '',
+      supplier,
+      currency,
+      fx: String(fx),
+      original: String(total),
       freight: String(freight),
       customs: String(customs),
       handling: String(handling),
@@ -119,10 +152,21 @@ export function receive(
     },
     'open',
   )
-  post(d, r.id, 'Inventory', 'Supplier payable', total)
-  post(d, r.id, 'Inventory', 'Freight payable', landed - total)
-  v.cost = Math.round((v.cost * v.available + landed) / (v.available + qty))
-  v.available += qty
+  post(d, r.id, 'Inventory', 'Supplier payable', total, currency, fx)
+  post(d, r.id, 'Inventory', 'Freight payable', landed - purchase)
+  v.cost = roundedRatio(v.cost * v.available + landed, 1, v.available + qty)
+  let free = qty
+  for (const l of preorders) {
+    const count = Math.min(waiting(l), free)
+    if (count > 0) {
+      ;(l.picks ??= []).push({ place: place || v.location, qty: count })
+      free -= count
+    }
+    if (!free) break
+  }
+  r.data.preallocated = String(qty - free)
+  if (v.mode === 'pre') v.incoming = Math.max(0, v.incoming - free)
+  if (free) putBack(v, free, [{ place: place || v.location, qty: free }])
   return r
 }
 export { issue } from './lots.ts'
@@ -350,7 +394,18 @@ export function bulk(d: Data, s: string, commit = false) {
       const [sku, a, ...extra] = line.split(',')
       check(!extra.length && d.variants[sku] && !ids.has(sku))
       ids.add(sku)
-      return { sku, before: d.variants[sku].available, after: units(a, 10000) }
+      const item = d.variants[sku]
+      const after = units(a, 10000)
+      check(
+        after >= item.available - locations(item)[0].qty,
+        'Count each location separately / راجع جرد كل موقع',
+      )
+      return {
+        sku,
+        before: item.available,
+        after,
+        ...(item.bins?.length ? { bins: locations(item) } : {}),
+      }
     })
   if (commit) for (const r of plan) d.variants[r.sku].available = r.after
   return plan
@@ -541,7 +596,7 @@ export function pos(d: Data, staff: string, barcode: string, cash: number) {
     { channel: 'POS', location: d.cfg.location, cash: String(cash), sku: v.id, barcode },
     'open',
   )
-  v.available--
+  shift.data.location = pick(v, 1)[0].place
   post(d, shift.id, 'Cash', 'Revenue', cash)
   post(
     d,

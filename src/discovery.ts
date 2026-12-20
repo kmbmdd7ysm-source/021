@@ -1,7 +1,9 @@
+import { pick, putBack } from './locations.ts'
 import { adjustment } from './charts.ts'
 import { allocate, restricted } from './releases.ts'
 import {
   all,
+  base,
   check,
   day,
   get,
@@ -381,11 +383,11 @@ export function claim(d: Data, u: string, b: Dict<string>) {
     check(v.available >= l.qty && !restricted(d, v.id))
     const old = d.variants[l.sku]
     old.allocated -= l.qty
-    old.available += l.qty
-    v.available -= l.qty
+    putBack(old, l.qty, l.picks)
+    l.picks = pick(v, l.qty)
     v.allocated += l.qty
     l.sku = v.id
-    l.cost = o.currency === 'LYD' ? v.cost : Math.round((v.cost * 100) / o.fx)
+    l.cost = base(v.cost, o.currency, o.fx)
   }
   const delta = o.shipping === 0 ? 0 : route.rate - o.shipping
   row(

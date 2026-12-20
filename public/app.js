@@ -217,15 +217,19 @@ if ($('[name=wrap]'))
 for (const el of $$('[data-rotate]'))
   el.addEventListener('click', async () => {
     const dlg = $('#spin')
+    if (el.disabled || dlg.open) return
+    el.disabled = true
     try {
       const m = await import('/rotate.js')
-      m.view(dlg)
+      await m.view(dlg)
       dlg.showModal()
       dlg.addEventListener('close', () => el.focus(), { once: true })
     } catch {
       message(
         t('Use front and back stills on this device.', 'استخدم الصور الأمامية والخلفية على جهازك.'),
       )
+    } finally {
+      el.disabled = false
     }
   })
 const footerQuery = matchMedia('(max-width: 780px)')

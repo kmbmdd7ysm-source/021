@@ -209,3 +209,93 @@ test('CV | scanned sale idempotence, permission boundaries and finance count', (
   assert.equal(shift.state, 'balanced')
   assert.throws(() => cmd('closeShift', shift.id, values, 'finance'))
 })
+
+test('Mixed order · two costs, landed foreign PO, bank deposit, discount, two shipments, tax, refund and settlement', async () => {
+  const { reconcile, openStatement } = await import('../src/reconciliation.ts')
+  const { payLiability } = await import('../src/shipping.ts')
+  const { documents } = await import('../src/documents.ts')
+  const data = seed(),
+    pre = 'C3-OS'
+  Object.assign(data.cfg, {
+    authority: 'center',
+    deposit: '40',
+    bankName: 'Trial',
+    bankAccount: 'TEST',
+    bankHolder: 'Example',
+    tax: '750',
+  })
+  for (const v of all(data.variants)) v.publication = 'published'
+  data.variants[k].available = 0
+  data.variants[pre].available = 0
+  data.routes.Tripoli.expense = 7000
+  receive(data, k, 1, 120001, 100, 200, 300, 'A')
+  receive(data, k, 1, 90002, 0, 0, 0, 'B')
+  add(data, u, k, 2)
+  const { d, o, cmd } = make(
+    { city: 'Tripoli', plan: 'split', method: 'bank', coupon: 'PAIR', deposit: 'yes' },
+    pre,
+    data,
+  )
+  assert.equal(o.parcels.length, 2)
+  assert.equal(o.parcelDays[1], 17)
+  assert.equal(o.shipping, 24000)
+  assert.equal(o.discount, 39250)
+  assert(o.tax > 0 && o.due < o.total)
+  proof(d, u, o.id, 'partial-001')
+  cmd('verify', o.id, { reference: 'partial-001' }, 'finance')
+  assert.equal(o.pay, 'deposit')
+  assert.equal(balance(d).accounts.Advances, -o.due)
+  assert(!balance(d).accounts.Revenue)
+  assert.match(documents(context(d, u, 'ar', 'order/' + o.id, {}, ''), o), /فاتورة/)
+  for (const stage of ['packing', 'courier', 'delivered']) progress(d, o, 0, stage)
+  assert.equal(balance(d).accounts.COGS, 210603)
+  for (const stage of ['supplier', 'warehouse', 'inbound', 'arrived']) progress(d, o, 1, stage)
+  assert.throws(() => progress(d, o, 1, 'packing'))
+  const input = { currency: 'USD' as const, number: 'PO-TEST-01', fx: 5100 }
+  const lot = receive(d, pre, 1, 1600, 1000, 3000, 400, 'C', 'Inbound', input)
+  assert.equal(lot.data.purchase, '81600')
+  assert.equal(lot.data.preallocated, '1')
+  assert.equal(d.variants[pre].available, 0)
+  assert.throws(() => receive(d, pre, 1, 1600, 0, 0, 0, 'D', 'Inbound', input))
+  progress(d, o, 1, 'packing')
+  assert.throws(() => progress(d, o, 1, 'courier'))
+  proof(d, u, o.id, 'balance-002')
+  cmd('verify', o.id, { reference: 'balance-002' }, 'finance')
+  for (const stage of ['courier', 'delivered']) progress(d, o, 1, stage)
+  assert.equal(balance(d).accounts.Advances, 0)
+  assert.equal(balance(d).accounts.COGS, 296603)
+  assert.equal(balance(d).accounts['Delivery expense'], 14000)
+  reconcile(
+    d,
+    o,
+    { kind: 'bank', currency: 'LYD', amount: String(o.paid), fee: '200', reference: 'MATCH-003' },
+    'accountant',
+  )
+  assert.equal(openStatement(d, o).bankToMatch, 0)
+  receiveReturn(d, o, 1)
+  const refund = all(d.jobs).find((x) => x.kind === 'refund')!
+  job(d, refund.id, true)
+  cmd('inspection', pre, { n: '1' })
+  assert.equal(d.variants[pre].available, 1)
+  for (const p of all(d.posts).filter((x) =>
+    ['Carrier payable', 'Supplier payable', 'Freight payable'].includes(x.credit),
+  )) {
+    payLiability(d, { key: p.id, reference: id(), fx: '5200' }, 'accountant')
+  }
+  const summary = balance(d)
+  for (const acct of [
+    'Advances',
+    'Quarantine',
+    'Refund payable',
+    'Supplier payable',
+    'Freight payable',
+    'Carrier payable',
+  ])
+    assert.equal(summary.accounts[acct], 0, acct)
+  assert.equal(summary.accounts.FX, 1600)
+  assert.equal(summary.accounts.COGS, 210603)
+  assert.equal(summary.accounts.Inventory, 86000)
+  assert.equal(summary.check, 0)
+  assert.deepEqual(drift(d), [])
+  assert.match(documents(context(d, u, 'en', 'order/' + o.id, {}, ''), o), /Credit note/)
+})

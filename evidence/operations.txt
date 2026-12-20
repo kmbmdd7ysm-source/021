@@ -10,3 +10,11 @@ test/flow.mjs · Chromium Arabic and English guest checkout, tracking, access de
 test/mirror-conditions.mjs · synthetic camera, orientation, lighting, consent and media cleanup passed. Physical devices pending.
 Supabase · isolated schema, no public, anon or authenticated grants on its eight tables. No browser client schema usage for anon or authenticated.
 No transferred fixture records, live sale, external message, live manufacturer or physical claim.
+
+021 operating release
+Neon · additive migration applied transactionally to the existing matching context. Empty commercial records and journal. Eight scope roles. Restricted login checked with zero direct table permissions and two procedure grants. No external staff grant was issued.
+Center Vision · 7 module tests, 8 proxy isolation checks, compilation, type checking and clean release checks passed. The private PostgreSQL rehearsal verified the access migration twice, new service access, denial of direct reads and writes, MFA time and revocation.
+Storefront · npm run verify passed lint, type checks, compilation and 75 tests with zero skipped. The closed production entry passed. No external charge or customer communication.
+Additional tests · test/authority.test.ts covers partial transfers, multi-location picking and release, damage, receiving, privacy, maintenance, search eligibility and absent routes. The combined finance scenario covers mixed purchases, foreign acquisition, two lots, deposit, two shipments, coupon, tax, settlement, return and refund. Ledger balance and stock drift both zero.
+test/merchandise.mjs · local synthetic GLB, license, host restrictions, bilingual hero, product, model rotation, withdrawal and keyboard focus. No physical mesh or real video quality claimed.
+Release visuals · 390 and 768 Arabic, 430 and 1440 English, signed trial staff console, no browser errors or horizontal overflow.

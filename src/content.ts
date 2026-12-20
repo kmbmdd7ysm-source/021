@@ -1,3 +1,4 @@
+import { asset } from './studio.ts'
 import { readdirSync } from 'node:fs'
 import { all, check, row, type Data, type Dict, type Label } from './model.ts'
 export const slots: Dict<Label> = {
@@ -64,6 +65,15 @@ export function draft(d: Data, staff: string, b: Dict<string>) {
   )
   check(!b.film || (b.slot === 'poster' && films.includes(b.film) && b.rights))
   check(b.slot !== 'poster' || b.image)
+  if (b.showcase) {
+    const v = d.variants[b.showcase]
+    check(
+      b.slot === 'poster' &&
+        !b.film &&
+        v?.publication === 'published' &&
+        (asset(v, 'film') || asset(v, 'mesh')),
+    )
+  }
   const skus = b.sequence ? b.sequence.split(',').map((x) => x.trim()) : []
   check(
     skus.length <= 8 &&
@@ -81,6 +91,7 @@ export function draft(d: Data, staff: string, b: Dict<string>) {
       link: b.link,
       image: b.image || '',
       film: b.film || '',
+      showcase: b.showcase || '',
       rights: b.rights || '',
       sequence: skus.join(','),
     },

@@ -2,6 +2,7 @@ import { wallet, storeCredit } from './credit.ts'
 import { book, served } from './shipping.ts'
 import { authorized, eligible, releaseInvites, restricted } from './releases.ts'
 import { isolate } from './returns.ts'
+import { pick, putBack } from './locations.ts'
 import { issue } from './lots.ts'
 import {
   all,
@@ -12,6 +13,7 @@ import {
   hash,
   id,
   own,
+  roundedRatio,
   row,
   stock,
   type Data,
@@ -56,6 +58,7 @@ export function reverse(d: Data, key: string) {
   return post(d, p.ref, p.credit, p.debit, p.amount, p.currency, p.fx, p.id)
 }
 export function prices(d: Data, v: Dict<string>, bag: Item[], owner: string): Quote {
+  check(!d.cfg.displayMode || d.cfg.displayMode === 'normal', 'Checkout paused / الطلبات متوقفة مؤقتاً')
   const route = d.routes[v.city || 'Tripoli']
   check(route?.active && bag.length, 'Check route and bag / راجع العنوان والسلة')
   check(
@@ -151,7 +154,7 @@ export function prices(d: Data, v: Dict<string>, bag: Item[], owner: string): Qu
       base(Number(d.cfg.perkMargin || 50000), c, fx)
   const shipping = free ? 0 : route.rate * (split ? 2 : 1),
     pack = wrap === 'gift' ? base(+d.cfg.wrap, c, fx) : 0
-  const tax = Math.round(((subtotal - discount + pack) * +d.cfg.tax) / 10000)
+  const tax = roundedRatio(subtotal - discount + pack, +d.cfg.tax, 10000)
   const total = subtotal - discount + shipping + pack + tax
   if (method === 'credit')
     check(
@@ -226,6 +229,7 @@ export function add(d: Data, u: string, sku: string, delta: number) {
     q = (i?.qty || 0) + delta
   check(
     d.variants[sku] &&
+      (delta < 0 || !d.cfg.displayMode || d.cfg.displayMode === 'normal') &&
       delta !== 0 &&
       Number.isInteger(delta) &&
       q >= 0 &&
@@ -312,7 +316,8 @@ export function hold(d: Data, u: string, v: Dict<string>, now = Date.now()) {
   d.orders[o.id] = o
   for (const l of o.lines) {
     const a = d.variants[l.sku]
-    a[l.pre ? 'incoming' : 'available'] -= l.qty
+    if (l.pre) a.incoming -= l.qty
+    else l.picks = pick(a, l.qty)
     a.held += l.qty
   }
   const pack = o.wrap === 'box' ? 'standard' : o.wrap
@@ -399,19 +404,23 @@ export function cancel(d: Data, o: Order, index = -1, expired = false) {
   for (const l of chosen) {
     const v = d.variants[l.sku]
     v[l.phase === 'held' ? 'held' : 'allocated'] -= l.qty
-    v[l.pre ? 'incoming' : 'available'] += l.qty
+    if (l.pre) {
+      const received = (l.picks || []).reduce((n, x) => n + x.qty, 0)
+      check(received <= l.qty)
+      if (received) putBack(v, received, l.picks)
+      v.incoming += l.qty - received
+    } else putBack(v, l.qty, l.picks)
     l.phase = 'cancelled'
     amount += l.refund
   }
   const total = o.lines.every((l) => l.phase === 'cancelled' || l.undelivered)
   if (!total) {
-    const tax = Math.round(
-      ((o.lines
+    const tax = roundedRatio(
+      o.lines
         .filter((l) => l.phase !== 'cancelled' && !l.undelivered)
-        .reduce((s, l) => s + l.refund, 0) +
-        o.pack) *
-        Number(o.taxRate || 0)) /
-        10000,
+        .reduce((s, l) => s + l.refund, 0) + o.pack,
+      Number(o.taxRate || 0),
+      10000,
     )
     if (o.taxRate !== undefined) {
       amount += o.tax - tax
@@ -566,6 +575,11 @@ export function progress(d: Data, o: Order, i: number, stage: string, msg = '', 
     return
   }
   check(route[route.indexOf(p.stage) + 1] === stage)
+  if (d.cfg.authority === 'center' && stage === 'packing')
+    check(
+      lines.every((l) => !l.pre || (l.picks || []).reduce((s, x) => s + x.qty, 0) === l.qty),
+      'Receive the outstanding units first / استلم الوارد المحجوز أولاً',
+    )
   if (stage === 'courier' && o.wrap === 'black')
     check(
       all(d.rows).some((r) => r.kind === 'black qc' && r.state === 'passed' && r.data.order === o.id),
@@ -711,14 +725,14 @@ export function receiveReturn(d: Data, o: Order, i: number, exchange = false) {
     o.lines
       .filter((x) => x.phase !== 'cancelled' && x.phase !== 'returned')
       .reduce((s, x) => s + x.refund, 0) + o.pack
-  const tax = (base: number) => Math.round((base * (o.taxRate || 0)) / 10000)
+  const tax = (base: number) => roundedRatio(base, o.taxRate || 0, 10000)
   l.creditTax = tax(taxBase) - tax(taxBase - l.refund)
   isolate(
     d,
     o.id,
     l.sku,
     l.qty,
-    l.issuedLYD ?? (o.currency === 'LYD' ? l.cost * l.qty : Math.round((l.cost * l.qty * o.fx) / 100)),
+    l.issuedLYD ?? (o.currency === 'LYD' ? l.cost * l.qty : roundedRatio(l.cost * l.qty, o.fx, 100)),
   )
   l.phase = 'returned'
   o.returnState = 'inspection'

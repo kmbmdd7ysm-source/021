@@ -6,6 +6,6 @@
   "buildCommand":"node tools/preview.mjs && npm run build && node tools/publish.mjs",
   "outputDirectory":".deployment",
   "functions":{"api/index.mjs":{"maxDuration":30,"includeFiles":"{dist/src/**,public/p/**,brand/pack/*.png}","excludeFiles":"node_modules/@electric-sql/**"}},
-  "headers":[{"source":"/(.*)","headers":[{"key":"X-Robots-Tag","value":"noindex, nofollow"},{"key":"X-Content-Type-Options","value":"nosniff"},{"key":"Referrer-Policy","value":"no-referrer"}]}],
+  "headers":[{"source":"/(.*)","headers":[{"key":"X-Content-Type-Options","value":"nosniff"},{"key":"Referrer-Policy","value":"same-origin"}]},{"source":"/:file(.*\\.(?:js|css|webp|png|woff2|wasm|task))","headers":[{"key":"X-Robots-Tag","value":"noindex, nofollow"}]}],
   "rewrites":[{"source":"/(.*)","destination":"/api"}]
 }

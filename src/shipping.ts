@@ -1,4 +1,15 @@
-import { all, check, day, own, row, type Data, type Order, type Route, type Dict } from './model.ts'
+import {
+  all,
+  roundedRatio,
+  check,
+  day,
+  own,
+  row,
+  type Data,
+  type Order,
+  type Route,
+  type Dict,
+} from './model.ts'
 import { e, field, fold, select, type Ctx } from './ui.ts'
 import { failParcel } from './returns.ts'
 import { post } from './commerce.ts'
@@ -133,7 +144,7 @@ export function payLiability(d: Data, b: Dict<string>, staff: string) {
   )
   if (liability.currency === 'USD') {
     const diff =
-      Math.round((liability.amount * +b.fx) / 100) - Math.round((liability.amount * liability.fx) / 100)
+      roundedRatio(liability.amount, +b.fx, 100) - roundedRatio(liability.amount, liability.fx, 100)
     post(d, liability.ref, diff > 0 ? 'FX' : 'Bank', diff > 0 ? 'Bank' : 'FX', Math.abs(diff))
   }
   return row(

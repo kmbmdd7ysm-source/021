@@ -16,6 +16,19 @@ export function purchaseDoc(c: Ctx, order: string) {
         ' · ' +
         e(received || '—') +
         '</p>' +
+        (x.data.invoice
+          ? '<p>' +
+            e(x.data.invoice) +
+            ' · ' +
+            c.money(+x.data.original, x.data.currency === 'USD' ? 'USD' : 'LYD') +
+            ' · ' +
+            t('FX', 'الصرف') +
+            ' ' +
+            c.money(+x.data.fx) +
+            ' · ' +
+            e(x.data.place) +
+            '</p>'
+          : '') +
         (confirmed
           ? '<dl>' +
             [

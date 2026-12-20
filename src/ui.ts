@@ -1,4 +1,5 @@
-import { metadata } from './contracts.ts'
+import { restricted, listed } from './releases.ts'
+import { metadata, publicOrigin } from './contracts.ts'
 import { copy } from './content.ts'
 import { all, get, stock, shades, format, type Data, type Dict, type Variant } from './model.ts'
 const shapes: Dict<string> = {
@@ -212,18 +213,20 @@ export function shell(c: Ctx, title: string, html: string, home = false) {
     ])
   const nav = (key: string, z: string, en: string, arb: string) => a(key, icon(z, t(en, arb)), 'ico')
   const close = `<button type="button" data-close aria-label="${t('Close', 'إغلاق')}">${icon('close')}</button>`
-  const domain = process.env.VERCEL_URL
+  const domain = publicOrigin(c.d)
+  const product = path.startsWith('product/') ? c.d.variants[path.slice(8)] : undefined
   const canonical =
     domain &&
-    /^[a-zA-Z0-9-]+\.vercel\.app$/.test(domain) &&
-    ['ar', 'en'].includes(lang) &&
-    (!path.startsWith('product/') || c.d.variants[path.slice(8)])
-      ? metadata('https://' + domain, path, ar ? 'ar' : 'en', undefined, true)
+    !c.role &&
+    !Object.keys(q).length &&
+    (!path.startsWith('product/') ||
+      (product && listed(c.d, product.id) && !restricted(c.d, product.id)))
+      ? metadata(domain, path, ar ? 'ar' : 'en', product, true)
       : ''
   const meta =
     canonical +
-    `<title>${e(title)} · 021</title><meta name="description" content="${e(title)} · ${e(copy(c.d, 'seo', lang, c.d.cfg.authority === 'center' ? title : t('Private sample store', 'نسخة تجريبية خاصة'), c.preview))}"><meta property="og:image" content="${c.d.cfg.authority === 'center' ? '/logo.png' : '/p/hero-sm.webp'}">`
-  return `<!doctype html><html lang="${lang}" dir="${ar ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><link rel="icon" href="/favicon.png"><link rel="preload" as="font" href="/${ar ? 'arabic' : 'latin'}.woff2" crossorigin>${meta}<link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head><body>
+    `<title>${e(title)} · 021</title><meta name="description" content="${e(title)} · ${e(product?.description?.[c.L] || copy(c.d, 'seo', lang, c.d.cfg.authority === 'center' ? title : t('Private sample store', 'نسخة تجريبية خاصة'), c.preview))}"><meta property="og:image" content="${product?.media[0] ? e(domain + product.media[0]) : c.d.cfg.authority === 'center' ? '/logo.png' : '/p/hero-sm.webp'}">`
+  return `<!doctype html><html lang="${lang}" dir="${ar ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="${canonical ? 'index,follow' : 'noindex,nofollow'}"><link rel="icon" href="/favicon.png"><link rel="preload" as="font" href="/${ar ? 'arabic' : 'latin'}.woff2" crossorigin>${meta}<link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head><body>
 <a href="#main" class="skip">${t('Skip to content', 'تجاوز إلى المحتوى')}</a>
 <header><div class="row"><button class="menu" data-open="drawer" aria-label="${t('Menu', 'القائمة')}">${icon('menu')}</button><nav>${links(primary.slice(0, 3))}</nav></div>
 ${a('', '<img class="logo" width="112" height="30" src="/logo.png" alt="021">', 'mark')}

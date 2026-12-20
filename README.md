@@ -1,13 +1,13 @@
 # 021  /  Storefront and operations
 **English and Arabic storefront, operating console and creative kit**
 
-This is an isolated, working evaluation build. The only approved brand artwork supplied is the original 021 WebP. The sample caps, people, stock, contacts, prices, supplier terms and destinations are for testing. Use fictional details. No app here can charge a card, send customer messages or arrange a real shipment.
+021 has an isolated evaluation catalog and a separate restricted production entry. The approved original mark is preserved. The preview uses fictional products, prices, photos, stock and contacts. Use fictional customer details in the lab. Commercial sales and outbound customer messages remain disabled.
 
 [Filterable execution record](MATRIX.html) · [Execution matrix](MATRIX.md) · [Machine-readable status](docs/matrix.json) · [Last checkpoint](RESUME.md) · [Verification](docs/VERIFICATION.md) · [Integration](docs/INTEGRATION.md) · [Runbook](docs/RUNBOOK.md) · [Creative index](brand/INDEX.md)
 
 ## Release modes
 
-The production target opens in a bilingual prelaunch state. Product catalog, staff operations and sales have separate activation controls. The following links lead to the protected trial.
+The public [Arabic](https://cv-021.vercel.app/ar/) and [English](https://cv-021.vercel.app/en/) pages serve the branded prelaunch experience. Staff access requires the operating Center Vision account, the 021 scope and a fresh MFA session. The following catalog links lead to the protected trial.
 
 [العربية](https://cv-021-git-preview-kmbmdd7ysm-sources-projects.vercel.app/ar/) · [English](https://cv-021-git-preview-kmbmdd7ysm-sources-projects.vercel.app/en/) · [Deployment checks](evidence/git-preview.txt)
 
@@ -40,7 +40,7 @@ On the personal Cloud preview, replace the local origin with the private preview
 ## Source map
 - `src/server.ts` serves localized server-rendered routes, form actions, media and v1 JSON projections. `src/ui.ts`, `shop.ts`, `features.ts`, `stories.ts` and `public/` contain the experience.
 - `src/commerce.ts`, `lots.ts`, `releases.ts` and `service.ts` own the local transaction rules. `operations.ts`, `content.ts` and `office.ts` implement scoped staff workflows. `src/model.ts` provides typed records and the labeled fixtures.
-- `src/store.ts`, `src/pg.ts` and `src/remote.ts` share the record contract. Use one backend per environment. The CV bridge is supplied as [the documented integration contract](docs/INTEGRATION.md) in this source release. The merged five-file patch stays in the private integration repository. The complete upstream repository and unrelated business source are excluded from this package.
+- The production [Center Vision integration](docs/INTEGRATION.md) uses the signed API and the existing Neon database. Trial adapters remain isolated. The private Center Vision source remains in its own repository.
 - `brand/` contains the approved master, bilingual guides, working files, manufacturing concepts and launch materials. `tools/` contains reproducible generators. `test/` and `evidence/` retain the checks and captures. No local database, credentials or customer uploads belong in the delivery.
 - `npm run build` emits TypeScript and minified top-level browser modules under `dist/`. Use `npm start` for this evaluation. Its source entry and local media files must travel together.
 

@@ -1,3 +1,4 @@
+import { mediaOrigin } from './studio.ts'
 import { hostedPayment, stripe, testAccount } from './stripe.ts'
 import { requestBucket } from './requests.ts'
 import { catalog } from './projection.ts'
@@ -6,7 +7,7 @@ import { edgeAdapter } from './remote.ts'
 import { tap, visiblePhoto } from './field.ts'
 import { visible } from './releases.ts'
 import { payQuote, reselect, settleGift } from './service.ts'
-import { join, merge, backupKey, recover } from './contracts.ts'
+import { join, merge, backupKey, recover, publicOrigin, publicProducts, sitemap } from './contracts.ts'
 import { pgAdapter } from './pg.ts'
 import express from 'express'
 import helmet from 'helmet'
@@ -85,14 +86,15 @@ app.use(
       directives: {
         'upgrade-insecure-requests': null,
         'img-src': ["'self'", 'data:', 'blob:'],
-        'media-src': ["'self'", 'blob:'],
+        'media-src': ["'self'", 'blob:', ...[mediaOrigin()].filter(Boolean)],
+        'connect-src': ["'self'", 'blob:', ...[mediaOrigin()].filter(Boolean)],
         'worker-src': ["'self'", 'blob:'],
         'form-action': testAccount() ? ["'self'", 'https://checkout.stripe.com'] : ["'self'"],
         'script-src': ["'self'", "'wasm-unsafe-eval'"],
       },
     },
     strictTransportSecurity: stage ? { maxAge: 31536000 } : false,
-    referrerPolicy: { policy: 'no-referrer' },
+    referrerPolicy: { policy: 'same-origin' },
   }),
 )
 app.use((_req, res, next) => {
@@ -101,6 +103,8 @@ app.use((_req, res, next) => {
     .set('X-Robots-Tag', 'noindex, nofollow')
   next()
 })
+if (!production)
+  app.get('/glb-loader.js', (_, res) => res.sendFile('glb-loader.js', { root: 'dist/public' }))
 if (!production) app.use(express.static('public', { maxAge: '1h', index: false }))
 else {
   if (!hosted) app.use(express.static('.deployment', { index: false }))
@@ -152,10 +156,6 @@ else {
     next()
   })
 }
-app.get('/robots.txt', (_, res) => res.type('txt').send('User-agent: *\nDisallow: /'))
-app.get('/sitemap.xml', (_, res) =>
-  res.type('xml').send('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>'),
-)
 app.get('/', (_, res) => res.redirect('/en/'))
 app.use(
   rateLimit({ limit: 300, windowMs: 60000 }),
@@ -208,6 +208,40 @@ app.post(
     res.sendStatus(204)
   },
 )
+app.get(['/robots.txt', '/sitemap.xml'], async (req, res) => {
+  res.set('Cache-Control', 'no-store')
+  const robots = req.path === '/robots.txt'
+  const render = (d?: Data) => {
+    const site = d ? publicOrigin(d) : ''
+    if (robots)
+      return site
+        ? 'User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /private/\nDisallow: /*/cv\nDisallow: /*/account\nDisallow: /*/order\nDisallow: /*/bag\nDisallow: /*/checkout\nSitemap: ' +
+            site +
+            '/sitemap.xml\n'
+        : 'User-agent: *\nDisallow: /'
+    return sitemap(
+      site,
+      site && d
+        ? [
+            '',
+            'shop',
+            'ready',
+            'new',
+            'collections',
+            'care',
+            'fit',
+            'shipping',
+            'story',
+            ...publicProducts(d),
+          ]
+        : [],
+      !!site,
+    )
+  }
+  res
+    .type(robots ? 'txt' : 'xml')
+    .send(live && connected ? await connected.projection(id(), render) : render())
+})
 const roleSet = new Set([
   'owner',
   'marketing',
@@ -491,6 +525,7 @@ app.get(/^\/(en|ar)(?:\/(.*))?$/, async (req, res) => {
     lang = req.params[0],
     path = req.params[1] || '',
     q = schema.parse(req.query)
+  if (prelaunch && path === 'cv' && !role) return res.redirect(303, '/' + lang + '/cv/start')
   if (
     res.locals.staffPreview &&
     !['owner', 'marketing', 'purchasing', 'warehouse', 'finance', 'service', 'fulfillment'].includes(
@@ -504,6 +539,15 @@ app.get(/^\/(en|ar)(?:\/(.*))?$/, async (req, res) => {
     !q.src &&
     /^(|shop|new|styles|collections|ready|search|brands|teams)$/.test(path)
   const render = (d: Data) => {
+    if (
+      !role &&
+      d.cfg.displayMode &&
+      d.cfg.displayMode !== 'normal' &&
+      !/^(cv|account|orders?|track|support|returns|policies|contact|pay|invoice)(\/|$)/.test(path)
+    ) {
+      if (d.cfg.displayMode === 'maintenance') res.status(503).set('Retry-After', '900')
+      return launchPage(lang === 'ar', d.cfg.displayMode === 'maintenance')
+    }
     if (!browse) expire(d)
     if (hosted && !browse) {
       notify(d)
@@ -559,7 +603,15 @@ app.get(/^\/(en|ar)(?:\/(.*))?$/, async (req, res) => {
     res.status(404)
     return shell(c, '404', c.a('shop', c.t('Back to the gallery', 'ارجع للمتجر'), 'btn'))
   }
-  res.send(browse && connected ? await connected.projection(u, render) : await tx(render))
+  const output = browse && connected ? await connected.projection(u, render) : await tx(render)
+  if (
+    live &&
+    !role &&
+    res.statusCode === 200 &&
+    output.includes('<meta name="robots" content="index,follow">')
+  )
+    res.set('X-Robots-Tag', 'index, follow')
+  res.send(output)
 })
 export async function safeImage(data: string) {
   check(/^data:image\/(png|jpeg|webp);base64,/.test(data) && data.length < 4000000)
@@ -856,16 +908,14 @@ app.use((err: unknown, req: express.Request, res: express.Response, _next: expre
   if (!(err instanceof Problem) && !(err instanceof z.ZodError))
     console.error('021 request failure', err instanceof Error ? err.name : 'unknown')
   if (req.get('accept') === 'application/json' && req.path.endsWith('/do/hold'))
-    return res
-      .status(400)
-      .json({
-        message:
-          err instanceof Problem
-            ? err.message
-            : ar
-              ? 'راجع البيانات وعاود المحاولة'
-              : 'Check details and retry',
-      })
+    return res.status(400).json({
+      message:
+        err instanceof Problem
+          ? err.message
+          : ar
+            ? 'راجع البيانات وعاود المحاولة'
+            : 'Check details and retry',
+    })
   res
     .status(400)
     .send(
