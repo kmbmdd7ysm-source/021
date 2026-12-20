@@ -1,5 +1,23 @@
 import { check } from './model.ts'
 
+export const browseActions = new Set([
+  'like',
+  'compare',
+  'taste',
+  'add',
+  'bag',
+  'reselect',
+  'fit',
+  'wardrobe',
+  'settings',
+  'reset',
+  'watch',
+  'remind',
+  'remove',
+  'join',
+  'logout',
+])
+
 export function mode(env: NodeJS.ProcessEnv) {
   const hosted = !!env.VERCEL
   const production = hosted ? env.VERCEL_ENV === 'production' : env.NODE_ENV === 'production'
@@ -7,6 +25,8 @@ export function mode(env: NodeJS.ProcessEnv) {
   const edge = env.CV021_EDGE_URL
   const stage = env.CV021_STAGE_URL
   const live = env.CV021_MODE === 'live'
+  const showcase = env.CV021_MODE === 'browse'
+  check(!showcase || (production && center && !env.CV021_RELEASE))
   check(!hosted || ['preview', 'production'].includes(env.VERCEL_ENV || ''))
   check(!live || production)
   check([center, edge, stage].filter(Boolean).length <= 1)
@@ -21,7 +41,7 @@ export function mode(env: NodeJS.ProcessEnv) {
         !env.CV021_STORE_KEY,
       'Test credentials rejected',
     )
-    check(!env.CV021_MODE || ['prelaunch', 'live'].includes(env.CV021_MODE))
+    check(!env.CV021_MODE || ['prelaunch', 'browse', 'live'].includes(env.CV021_MODE))
     check(
       !live ||
         (center &&
@@ -54,6 +74,7 @@ export function mode(env: NodeJS.ProcessEnv) {
     center,
     edge,
     live,
+    showcase,
     prelaunch: production && !live,
     remote: !!(production || center || stage || edge),
   }
