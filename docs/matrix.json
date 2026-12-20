@@ -109,15 +109,15 @@
   },
   "F05": {
     "requirement": "F05  Custom",
-    "path": "src/features.ts, public/tools.js, src/operations.ts",
+    "path": "src/features.ts, public/tools.js, src/operations.ts, src/office.ts",
     "entry": "custom",
     "owner": "CV 021 · Quotes + production",
-    "controls": "Base, thread, placement, browser artwork preview, consent, embroidery checks, estimate, proof review and production gate",
-    "dependency": "Further implementation or verification",
-    "test": "test/practical.mjs, npm test",
-    "evidence": "practical.txt, verify.txt",
-    "state": "incomplete",
-    "blocker": "Missing machine-ready digitization and versioned supplier proof artwork. Physical production is closed."
+    "controls": "Browser placement, embroidery constraints, priced quote, private supplier proof, versioned acceptance and production gate",
+    "dependency": "Isolated catalog",
+    "test": "test/proof.mjs, test/practical.mjs, npm test",
+    "evidence": "practical.txt, proof.txt, verify.txt",
+    "state": "verified local",
+    "blocker": "Trial proof and test release only. Physical samples and production vendor approval are outstanding."
   },
   "F06": {
     "requirement": "F06  My 021",
@@ -373,15 +373,15 @@
   },
   "F27": {
     "requirement": "F27  CV Intelligence",
-    "path": "src/operations.ts, src/service.ts",
+    "path": "src/operations.ts, src/service.ts, src/office.ts",
     "entry": "cv → Demand",
     "owner": "CV 021 · Purchasing + owner",
-    "controls": "30-day hold-to-delivery conversion, misses, anonymous demand, returns, margin, votes, stock cover and purchase requests",
-    "dependency": "Further implementation or verification",
+    "controls": "Cohorts, search misses, margins, demand, item votes, 30-day coverage and audited human review with conversion to a single PO",
+    "dependency": "Isolated catalog",
     "test": "npm test · F27",
     "evidence": "verify.txt",
-    "state": "incomplete",
-    "blocker": "Forecast uses a volume heuristic. A complete approval trail from purchasing suggestion to purchase order and empirical forecast calibration remain."
+    "state": "verified local",
+    "blocker": "Forecast confidence is heuristic. Real data calibration and procurement operations unverified."
   },
   "F28": {
     "requirement": "F28  Display Box",

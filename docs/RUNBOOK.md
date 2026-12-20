@@ -50,3 +50,14 @@ The reference console displays current exceptions. Before any production release
 
 These steps are release gates. The evaluation intentionally rejects production startup. Completing a checklist does not itself enable any external action.
 
+
+## Approval and reconciliation drills
+
+A buyer starts Custom in one browser profile. In a separate staff profile, open Cases, find that request and select a quoted revision. Attach the proof, confirm the rights, enter the test amount, SKU, lead time and reason. The buyer opens the quote, reviews the file, confirms the quote, then separately approves the proof in Account. The associated file has a retention deadline. An expired or stale proof cannot release production. Use fictional examples only.
+
+From Demand, request a non-zero purchase quantity. Purchasing opens the resulting case with its demand and stock snapshot. Enter a supplier and confirm the reviewed quantity or reject it. A changed stock count requires a fresh suggestion. The conversion creates one internal test PO. Receive it in parts and reconcile the remaining quantity. No order leaves this service.
+
+Under Orders, a finance operator can match a statement line to an order by type, unique reference, currency, gross amount and fee. Use minor units. A card settlement clears the processor to bank and fees. Bank matching compares the existing approved receipt credit. COD matching follows delivery. An outgoing card refund is matched only against an outstanding credit. A chargeback is limited to the remaining exposure and triggers attributed split review. Each statement must be matched only once. Never enter real settlement data.
+
+For a local collaboration, choose the contributor category and ID, approved SKU, rights reference and provisional split. Record the rights review in Cases. A separate finance identity must approve the agreement on Finance. Local unit tests use distinct simulated identities. The single local owner cannot bypass the two-person check. Real assignments and agreements are required for a staged approval.
+

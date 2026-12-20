@@ -1,1 +1,13 @@
-Local checkpoint after F07, F09, F10, F29 and F36. All 36 tests passed. The next step is to rerun the browser and build checks on the latest catalog projection and finalize the documents. Staging and live actions remain disabled.
+# 021  /  Resumable checkpoint
+
+Read [the execution record](MATRIX.html), [verification record](docs/VERIFICATION.md), [integration contract](docs/INTEGRATION.md) and [recovery notes](docs/RUNBOOK.md). The complete original brief is in [brand/source](brand/source/021-Codex.txt). Use the branch `feature/021-isolated`. Source checkpoint `6f9439c` includes the versioned proof and reviewed purchase path. Later commits carry evidence and documentation.
+
+## Verified
+The local branch has 45 passing application tests, 836 passing and 78 skipped CV API tests, three browser engines for checkout, 84 layout captures, a restored isolated database, a CV schema attach and detach drill and the digital creative kit. The original image is unchanged. Variants, prices, media, shipping, taxes and all customer, campaign and operational records are test fixtures. Nothing was pushed, deployed publicly, charged, dispatched or sent.
+
+## Resume exactly
+1. From `ventures/021`, run `npm ci`, `npm run verify`, `node tools/matrix.mjs` and `node test/delivery.mjs`. Start `npm run lab` in another process for browser checks. Use `npm start` for the normal private preview. The Cloud preview is configured for port 3000. Do not replace the existing runtime if the preview already responds.
+2. The next verification task is F02. Use a consenting tester on real iOS Safari and Android Chrome, with private HTTPS, the prepared models and a local device. Confirm allow, deny and revoke, loss and reacquisition of landmarks, calibration, front and profile views, glasses, hair, varied lighting, left and right rotations, two captures and explicit sharing. Confirm all tracks stop on exit. Do not upload or retain faces for training. Record only approved anonymized observations in [the device checklist](docs/device-checks.csv). Keep F02 incomplete until real-device issues are reviewed.
+3. Obtain the versioned manufacturer chart for F01 and written model and location releases for F14 and F33. Use the nine physical-operation rows for sample acceptance and operator gates. Keep all unavailable services closed. Obtain the approved staging clone, legal entity, test identity, fixture-only configuration and scoped secrets from CV engineering. Exercise the exact contract and rollback sequence before changing staging status.
+4. For changes to evidence or scope, edit the corresponding row in `tools/matrix.mjs`, regenerate the report, run the linked tests, update this checkpoint and commit only the relevant 021 paths. Keep new findings and negative results visible. Avoid replacing an evidence file with the output of a failing or truncated command.
+

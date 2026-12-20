@@ -119,12 +119,12 @@ const features = [
     'Image heuristics only. Validate quality on consented outfits, shoes and jackets.',
   ],
   [
-    'I',
+    'V',
     'custom',
     'features',
     'Quotes + production',
-    'Base, thread, placement, browser artwork preview, consent, embroidery checks, estimate, proof review and production gate',
-    'Missing machine-ready digitization and versioned supplier proof artwork. Physical production is closed.',
+    'Browser placement, embroidery constraints, priced quote, private supplier proof, versioned acceptance and production gate',
+    'Trial proof and test release only. Physical samples and production vendor approval are outstanding.',
   ],
   [
     'V',
@@ -295,12 +295,12 @@ const features = [
     'A restricted set of deterministic intents. No external messaging or staffed live service.',
   ],
   [
-    'I',
+    'V',
     'cv → Demand',
     'operations',
     'Purchasing + owner',
-    '30-day hold-to-delivery conversion, misses, anonymous demand, returns, margin, votes, stock cover and purchase requests',
-    'Forecast uses a volume heuristic. A complete approval trail from purchasing suggestion to purchase order and empirical forecast calibration remain.',
+    'Cohorts, search misses, margins, demand, item votes, 30-day coverage and audited human review with conversion to a single PO',
+    'Forecast confidence is heuristic. Real data calibration and procurement operations unverified.',
   ],
   [
     'P',
@@ -515,12 +515,12 @@ for (const [i, [status, entry, module, controls, scope, blocker]] of features.en
   const file =
     {
       F03: 'src/discovery.ts, src/features.ts, src/operations.ts',
-      F05: 'src/features.ts, public/tools.js, src/operations.ts',
+      F05: 'src/features.ts, public/tools.js, src/operations.ts, src/office.ts',
       F07: 'src/discovery.ts, src/service.ts, src/office.ts',
       F09: 'src/features.ts, src/server.ts',
       F10: 'src/commerce.ts, src/releases.ts',
       F26: 'src/stories.ts, src/office.ts',
-      F27: 'src/operations.ts, src/service.ts',
+      F27: 'src/operations.ts, src/service.ts, src/office.ts',
       F41: 'src/operations.ts, src/office.ts, src/reconciliation.ts',
       F47: 'src/service.ts, src/operations.ts, src/features.ts',
     }[k] ||
@@ -531,7 +531,7 @@ for (const [i, [status, entry, module, controls, scope, blocker]] of features.en
       F02: 'mirror.txt, mirror.jpg, extended.txt',
       F18: 'flow.txt, verify.txt',
       F04: 'practical.txt, verify.txt',
-      F05: 'practical.txt, verify.txt',
+      F05: 'practical.txt, proof.txt, verify.txt',
       F21: 'search.json, verify.txt',
       F23: 'practical.txt, extended.txt, verify.txt',
       F49: 'redaction.txt, verify.txt',
@@ -550,17 +550,20 @@ for (const [i, [status, entry, module, controls, scope, blocker]] of features.en
           : status === 'D'
             ? 'Owner-supplied inputs'
             : 'Further implementation or verification',
-    test: ['F04', 'F05', 'F23'].includes(k)
-      ? 'test/practical.mjs, npm test'
-      : k === 'F49'
-        ? 'test/redact.mjs, npm test'
-        : k === 'F02'
-          ? 'test/mirror.mjs, extended.mjs'
-          : k === 'F50' || k === 'F23'
-            ? 'test/extended.mjs, npm test'
-            : k === 'F34'
-              ? 'tools/print.mjs, PDF review'
-              : 'npm test · ' + k,
+    test:
+      k === 'F05'
+        ? 'test/proof.mjs, test/practical.mjs, npm test'
+        : ['F04', 'F23'].includes(k)
+          ? 'test/practical.mjs, npm test'
+          : k === 'F49'
+            ? 'test/redact.mjs, npm test'
+            : k === 'F02'
+              ? 'test/mirror.mjs, extended.mjs'
+              : k === 'F50' || k === 'F23'
+                ? 'test/extended.mjs, npm test'
+                : k === 'F34'
+                  ? 'tools/print.mjs, PDF review'
+                  : 'npm test · ' + k,
     evidence,
     state: states[status],
     blocker,

@@ -1,0 +1,28 @@
+Isolated extraction of 021 code at 6f9439c. No shared node_modules.
+npm ci --no-audit --no-fund
+npm warn deprecated eslint@9.39.5: This version is no longer supported. Please see https://eslint.org/version-support for other options.
+
+added 321 packages in 6s
+npm warn install-scripts 1 package has install scripts not yet covered by allowScripts:
+npm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)
+npm warn install-scripts
+npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+npm run verify
+ℹ tests 45
+ℹ suites 0
+ℹ pass 45
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2553.739177
+npm run kit
+Digital QR round trip verified. 17 objects 17 layered SVG nets
+Guide 13 []
+Print 13 []
+Launch 12 []
+Logo raster masks equal at 72 and 910 px. Primary pair contrast 15.63
+Guide 13 pages 2155 Arabic characters
+Launch 12 pages 1987 Arabic characters
+Print 13 pages 1592 Arabic characters
+38 social images sized correctly. Safe note fallback works.

@@ -3,7 +3,7 @@
 
 This is an isolated, working evaluation build. The only approved brand artwork supplied is the original 021 WebP. The sample caps, people, stock, contacts, prices, supplier terms and destinations are for testing. Use fictional details. No app here can charge a card, send customer messages or arrange a real shipment.
 
-[Execution matrix](MATRIX.md) · [Machine-readable status](docs/matrix.json) · [Last checkpoint](RESUME.md) · [Verification](docs/VERIFICATION.md) · [Integration](docs/INTEGRATION.md) · [Runbook](docs/RUNBOOK.md) · [Creative index](brand/INDEX.md)
+[Filterable execution record](MATRIX.html) · [Execution matrix](MATRIX.md) · [Machine-readable status](docs/matrix.json) · [Last checkpoint](RESUME.md) · [Verification](docs/VERIFICATION.md) · [Integration](docs/INTEGRATION.md) · [Runbook](docs/RUNBOOK.md) · [Creative index](brand/INDEX.md)
 
 ## Start on an isolated computer
 Use Node 24 with npm. From the extracted `021` directory run the following.

@@ -1,0 +1,4 @@
+PASS · 108 internal documentation links resolve
+PASS · original logo digest
+PASS · 280 measurements, no recorded issues or route errors, 84 captures
+PASS · offline record filters, 37 feature rows verified locally, 58 rows total, mobile view
