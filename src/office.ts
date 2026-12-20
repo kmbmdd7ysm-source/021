@@ -1,3 +1,7 @@
+import { documents } from './documents.ts'
+import { deliveryForm,parcelEvent,payLiability } from './shipping.ts'
+import { registerPanel, register, attachImage } from './catalog.ts'
+import { publishChart, chartPanel } from './charts.ts'
 import { openStatement, reconcile } from './reconciliation.ts'
 import { draft, slots, mediaFiles, films, destinations } from './content.ts'
 import { all, check, hash, row, type Dict } from './model.ts'
@@ -21,9 +25,9 @@ const groups: Dict<string[]> = {
   stock: ['warehouse', 'stock', 'damage', 'inspection', 'transfer', 'bulk', 'caseStock'],
   receive: ['purchase', 'receive'],
   price: ['price'],
-  ship: ['ship'],
+  ship: ['ship','parcel'],
   capture: ['capture'],
-  settle: ['settle', 'statement', 'agreement'],
+  settle: ['remit','settle', 'statement', 'agreement'],
   verify: ['verify'],
   refund: ['refund', 'replay'],
   return: ['return'],
@@ -35,7 +39,7 @@ const groups: Dict<string[]> = {
   cost: ['cost'],
   period: ['period'],
   reverse: ['reverse'],
-  admin: ['config', 'route', 'chart', 'product'],
+  admin: ['register','catalogImage','config', 'route', 'chart', 'product'],
   reports: ['suggest'],
   supply: ['procure'],
 }
@@ -53,6 +57,8 @@ export function operate(c: Ctx, b: Dict<string>) {
   const n = () => units(b.n)
   let after: unknown
   switch (op) {
+    case 'register':after=register(d,b,staff);break
+    case 'catalogImage':after=attachImage(c,b);break
     case 'stock':
     case 'damage':
     case 'inspection':
@@ -94,9 +100,7 @@ export function operate(c: Ctx, b: Dict<string>) {
       v.incoming = n()
       break
     case 'chart':
-      check(v && +b.min <= +b.max && +b.min > 0 && +b.max < 100 && b.version)
-      v.cm = [+b.min, +b.max]
-      v.chart = b.version
+      after=publishChart(d,b,staff)
       break
     case 'bulk':
       check(b.digest === hash(JSON.stringify(bulk(d, b.data))))
@@ -171,6 +175,8 @@ export function operate(c: Ctx, b: Dict<string>) {
       r.data.finance = staff
       r.state = 'approved'
       break
+    case 'remit': after=payLiability(d,b,staff);break
+    case 'parcel': parcelEvent(d,o,b,staff);break
     case 'settle':
       settle(d, o, n())
       break
@@ -270,7 +276,7 @@ export function operate(c: Ctx, b: Dict<string>) {
         percent: 50,
         standard: 10000,
         gift: 10000,
-        black: 10000,
+        black: 10000,cost_standard:10000000,cost_gift:10000000,cost_black:10000000,blackMargin:10000000,
       }
       if (Object.hasOwn(limits, key)) {
         const value = units(b.value, limits[key])
@@ -290,7 +296,11 @@ export function operate(c: Ctx, b: Dict<string>) {
     }
     case 'route':
       check(/^[A-Za-z -]{2,48}$/.test(key) && b.ar && b.carrier && ['USD', 'LYD'].includes(b.currency))
+      check(!(key in Object.prototype)&&(!b.country||/^[A-Z]{2}$/.test(b.country)))
+      check(!b.exclude||b.exclude.split(',').every(x=>Object.hasOwn(d.variants,x.trim())))
       d.routes[key] = {
+        exclude:b.exclude?b.exclude.split(',').map(x=>x.trim()):[],
+        country:b.country||'',expense:b.expense?units(b.expense):undefined,
         city: key,
         currency: b.currency as 'USD' | 'LYD',
         ar: b.ar,
@@ -395,6 +405,8 @@ export function office(c: Ctx) {
   if (can('reports')) tabs.analytics = t('Demand', 'الطلب')
   if (can('content')) tabs.content = t('Publishing', 'المحتوى')
   if (can('admin')) {
+    tabs.register=t('New SKU','منتج جديد')
+    tabs.charts=t('Manufacturer charts','جداول المصنّع')
     tabs.config = t('Configuration', 'الإعدادات')
     tabs.history = t('Audit', 'التدقيق')
     tabs.people = t('Customers & loyalty', 'العملاء والنقاط')
@@ -414,6 +426,8 @@ export function office(c: Ctx) {
         [t('Late deliveries', 'تأخير')]: can('ship') ? metrics.stuck : metrics.stuck.length,
       }),
     )
+  if(tab==='register')actions.push(registerPanel(c))
+  if(tab==='charts')actions.push(chartPanel(c))
   if (tab === 'stock') {
     if (can('stock')) {
       actions.push(
@@ -472,14 +486,7 @@ export function office(c: Ctx) {
               )
             : '') +
           (can('admin')
-            ? action(
-                'chart',
-                k,
-                field('version', t('Chart', 'الجدول')) +
-                  count('Min cm', String(v.cm[0]), 'min') +
-                  count('Max cm', String(v.cm[1]), 'max'),
-                t('Fit chart', 'جدول المقاس'),
-              ) +
+            ? action('catalogImage',k,select('slot',t('View','الزاوية'),['front','back','extra'])+field('photo',t('Licensed image','صورة مرخّصة'),'','file','accept="image/jpeg,image/png,image/webp" required')+field('rights',t('License reference','مرجع الترخيص')),t('Replace or append image','تغيير أو إضافة صورة'))+ a('cv?tab=charts',t('Fit chart','جدول المقاس'),'chip') +
               action(
                 'product',
                 k,
@@ -520,7 +527,7 @@ export function office(c: Ctx) {
               t('Match statement', 'مطابقة كشف الحساب'),
             )
           : '') +
-          code({
+          (can('settle')||can('ship')?documents(c,o):'')+code({
             lines: o.lines,
             route: o.route,
             total: o.total,
@@ -535,7 +542,7 @@ export function office(c: Ctx) {
               : {}),
           }) +
           (can('ship')
-            ? action(
+            ? action('parcel',k,deliveryForm(c),t('Carrier event','حركة الناقل'))+action(
                 'ship',
                 k,
                 count(t('Parcel index from 0', 'رقم الشحنة من صفر')) +
@@ -686,6 +693,10 @@ export function office(c: Ctx) {
       )
     }
   if (tab === 'finance') {
+    for(const p of all(d.posts)) if(['Supplier payable','Freight payable','Carrier payable','Partner payable'].includes(p.credit)&&!all(d.posts).some(v=>v.reverses===p.id)){
+      const match=all(d.rows).find(r=>r.kind==='remittance'&&r.data.item===p.id)
+      collect(p.id,p.doc+' · '+p.credit+' · '+c.money(p.amount,p.currency),code(p)+(match?code(match.data):action('remit',p.id,field('reference',t('Unique settlement reference','مرجع التسوية'))+count(t('Settlement FX','سعر التسوية'),String(p.fx),'fx'),t('Record settlement','تسجيل التسوية'))))
+    }
     actions.push(
       code(balance(d)),
       action(
@@ -891,7 +902,7 @@ export function office(c: Ctx) {
       'fx',
       'standard',
       'gift',
-      'black',
+      'black','cost_black','cost_gift','cost_standard','blackMargin',
       'launch',
       'production',
       'trained',
@@ -907,7 +918,7 @@ export function office(c: Ctx) {
         '',
         field('key', t('City', 'المدينة')) +
           field('ar', 'العربية') +
-          field('carrier', t('Carrier', 'الناقل')) +
+          field('carrier', t('Carrier', 'الناقل')) +field('country',t('ISO country','رمز الدولة'),'LY','text','pattern="[A-Z]{2}"')+opt('exclude',t('Excluded SKUs, comma separated','القطع الممنوعة بفاصلة إنجليزية'))+opt('expense',t('Cost per shipment, minor units','تكلفة الشحنة بالوحدة الصغرى'))+
           currency +
           amount +
           count(t('Days', 'أيام'), '2', 'days') +

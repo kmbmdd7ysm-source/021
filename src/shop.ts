@@ -73,6 +73,9 @@ ${a(d.cfg.link || 'shop', t('Shop Now', 'تسوّق توا') + icon('next'), 'bt
     true,
   )
 }
+import { documents } from './documents.ts'
+import { addressPanel,served } from './shipping.ts'
+import { specs } from './catalog.ts'
 export function commerce(c: Ctx) {
   const {
     q,
@@ -97,14 +100,15 @@ export function commerce(c: Ctx) {
   const [page, key] = path.split('/'),
     v = d.variants[key],
     display = (title: string, html: string) => shell(c, title, html)
-  const city = q.city || 'Tripoli',
+  const serviceable=all(d.routes).filter(x=>x.active&&(page==='product'?served(x,key):!['bag','checkout'].includes(page)||p.bag.every(i=>served(x,i.sku))))
+  if(['product','bag','checkout'].includes(page)&&!serviceable.length)return display(t('Delivery unavailable','التوصيل غير متاح'),a('support',t('Contact us','تواصل معنا')))
+  const city = q.city || serviceable.find(x=>x.city==='Tripoli')?.city||serviceable[0]?.city,
     route = d.routes[city]
   const routes = select(
     'city',
     t('Destination', 'الوجهة'),
     Object.fromEntries(
-      all(d.routes)
-        .filter((x) => x.active)
+      serviceable
         .map((x) => [x.city, ar ? x.ar : x.city]),
     ),
     city,
@@ -117,7 +121,7 @@ export function commerce(c: Ctx) {
     })
     .join('')
   if (page === 'product') {
-    check(v && route?.active)
+    check(v && served(route,key))
     const eta = route.days + (v.mode === 'pre' ? +d.cfg.days : 0)
     const gallery = v.media
       .map(
@@ -131,17 +135,17 @@ export function commerce(c: Ctx) {
       `<div class="duo product"><div><button class="picture" data-open="zoom" aria-label="${t('Zoom', 'تكبير')}">${img(v.media[0], name(v), 'primary', true)}${icon('zoom')}</button><div class="row thumbs">${gallery}${v.style === 'Fitted' || v.model === 'C2' ? spin(t) : ''}</div>
 <dialog id="zoom"><button data-close>${icon('close', t('Close', 'إغلاق'))}</button>${img(v.media[0], name(v), 'primary')}<div class="row thumbs">${gallery}</div></dialog></div>
 <div class="stack"><div class="between"><b>${money(v.price[route.currency], route.currency)}</b>${heart(v)}</div>
-<div class="row">${t(v.style, styles[v.style])} · ${color(v.crown)} ${models
+<div class="row">${t(e(v.style), styles[v.style]||({travel:'سفر',storage:'تخزين',care:'عناية'} as Dict<string>)[v.style]||e(v.style))} · ${color(v.crown)} ${models
         .filter((x) => x.name[0] === v.name[0] && x.model !== v.model)
         .map((x) => a('product/' + x.id + '?city=' + city, color(x.crown), 'chip'))
         .join('')}</div>
-<div class="between">${t('Size', 'المقاس')} ${a('fit?model=' + v.model, icon('fit') + t('Find my fit', 'شن مقاسي؟'), 'row')}</div>
+${specs(c,v)}<div class="between">${t('Size', 'المقاس')} ${v.equipment?'':a('fit?model=' + v.model, icon('fit') + t('Find my fit', 'شن مقاسي؟'), 'row')}</div>
 <div class="row">${variants
         .filter((b) => b.model === v.model)
         .map((b) =>
           a(
             'product/' + b.id + '?city=' + city,
-            b.size === 'OS' ? b.fit : b.size + ' cm',
+            e(b.size === 'OS' ? b.fit : b.size + (b.chart.startsWith('Studio sample')?' cm':'')),
             b.id === key ? 'chip active' : 'chip',
           ),
         )
@@ -149,8 +153,8 @@ export function commerce(c: Ctx) {
 <form class="row">${routes}<button>${t('Update', 'تحديث')}</button></form>
 <p>${state(v)} ${stock(v) ? ' · ' + eta + t(' est. days · ', ' يوم تقريباً · ') + money(route.rate, route.currency) : ''}</p>
 ${stock(v) ? form('add', '', { sku: key }, t('Add to Bag', 'أضف للسلة') + icon('bag')) : form('remind', '', { sku: key }, t('Save restock reminder', 'ذكّرني لما يتوفر'))}
-<div class="row">${form('compare', '', { sku: key }, t('Compare', 'قارن'), 'chip')}${a('mirror/' + key, t('Mirror', 'المراية'), 'chip')}${a('match', t('Style it', 'نسّقه'), 'chip')}</div>
-${fold(t('Details & care', 'التفاصيل والعناية'), '<p>' + [v.material, v.height, v.closure, v.curve, v.fit, v.sku].join(' · ') + '</p>' + e(v.care[c.L]))}
+<div class="row">${form('compare', '', { sku: key }, t('Compare', 'قارن'), 'chip')}${v.equipment?'':a('mirror/' + key, t('Mirror', 'المراية'), 'chip')}${v.equipment?'':a('match', t('Style it', 'نسّقه'), 'chip')+a('equipment?base='+key,t('Compatible accessories','ملحقات مناسبة'),'chip')}</div>
+${fold(t('Details & care', 'التفاصيل والعناية'), '<p>' + [v.material, v.height, v.closure, v.curve, v.fit, v.sku].map(e).join(' · ') + '</p>' + e(v.care[c.L]))}
 ${fold(
   t('Verified reviews', 'تقييمات المشترين'),
   all(d.rows)
@@ -274,7 +278,7 @@ ${field('coupon', t('Coupon', 'كود خصم'), q.coupon, 'text', 'maxlength="24
               grid(suggested),
           )
         : ''
-    const review = `<p>${x.parcelDays.join(' / ')} ${t('estimated days', 'يوم تقريباً')} · ${x.route.carrier}</p>
+    const review = `<p>${x.parcelDays.join(' / ')} ${t('estimated days', 'يوم تقريباً')} · ${e(x.route.carrier)}</p>
 ${
   mixed
     ? ['all', 'split']
@@ -296,12 +300,13 @@ ${
     : ''
 }
 ${totals(x)}<small>${x.currency === 'USD' ? t('Import charges may apply.', 'قد تنطبق رسوم جمركية.') : ''} ${pre ? d.cfg.days + t(' supplier days from ', ' يوم توريد من ') + (x.start === 'payment' ? t('payment', 'الدفع') : t('supplier confirmation', 'تأكيد المورّد')) + ' + ' + route.days + t(' local days. Balance before dispatch. If sourcing fails, full refund.', ' يوم للتوصيل. الباقي قبل الشحن. لو التوريد فشل نرجعوا المبلغ كامل.') : ''}</small>`
+    const saved=addressPanel(c,city)
     const details =
-      field('address', t('Delivery address', 'عنوان التوصيل'), p.address) +
+      field('address', t('Delivery address', 'عنوان التوصيل'), saved.address) +
       '<button type="button" class="chip" data-pin>' +
       t('Use my location', 'أضف موقعي') +
       '</button><small id="pin-status" role="status"></small>' +
-      field('phone', t('Phone with country code', 'الهاتف بمفتاح الدولة'), p.phone, 'tel') +
+      field('phone', t('Phone with country code', 'الهاتف بمفتاح الدولة'), saved.phone, 'tel') +
       tick('remember', t('Remember on this device', 'احفظ على الجهاز')) +
       tick(
         'confirmed',
@@ -311,7 +316,7 @@ ${totals(x)}<small>${x.currency === 'USD' ? t('Import charges may apply.', 'قد
       )
     return display(
       page === 'bag' ? bagTitle : t('Checkout', 'تأكيد الطلب'),
-      `<div class="duo start"><div>${cart}${pair}${a('gift', t('Let them choose their size', 'خلّيهم يختاروا المقاس'), 'row')}${page === 'checkout' ? fold(t('Change delivery or payment', 'غيّر التوصيل أو الدفع'), options) : options}</div><div>${review}${page === 'checkout' ? form('hold', details, { ...q, quote: fingerprint(x), key: id() }, t('Confirm test order', 'تأكيد الطلب التجريبي')) : ''}</div></div>`,
+      `<div class="duo start"><div>${cart}${pair}${a('gift', t('Let them choose their size', 'خلّيهم يختاروا المقاس'), 'row')}${page === 'checkout' ? fold(t('Change delivery or payment', 'غيّر التوصيل أو الدفع'), options) : options}</div><div>${review}${page === 'checkout' ? saved.list+form('hold', details, { ...q, quote: fingerprint(x), key: id() }, t('Confirm test order', 'تأكيد الطلب التجريبي')) : ''}</div></div>`,
     )
   }
   if (page === 'orders') {
@@ -350,7 +355,7 @@ ${totals(x)}<small>${x.currency === 'USD' ? t('Import charges may apply.', 'قد
       complete: 'مكتمل',
       deposit: 'عربون',
       review: 'قيد المراجعة',
-      delay: 'تأخير',
+      delay: 'تأخير',tracking:'تتبّع',failed:'تعذّر التسليم',retry:'إعادة المحاولة',returning:'راجع للمخزن',returned:'استلام المرتجع',
     }
     const tr = (s: string) => e(ar ? labels[s] || s : s)
     const timeline = o.parcels
@@ -391,6 +396,7 @@ ${o.status === 'holding' ? '<p data-time="' + o.expires + '"></p>' : ''}
 ${['holding', 'confirmed'].includes(o.status) && o.parcels.every((x) => x.stage === 'received') ? form('cancel', '', details, t('Cancel order', 'إلغاء الطلب'), 'chip') : ''}
 <details><summary>${t('Private tracking code', 'رمز التتبّع الخاص')}</summary><code>${o.track}</code></details>
 <button data-print>${t('Print receipt', 'اطبع الإيصال')}</button> · ${a('support?order=' + o.id, t('Get help', 'المساعدة'))}
+${documents(c,o)}
 ${form('reorder', '', details, t('Reorder', 'إعادة الطلب'), 'chip')}</div><div>${timeline}${all(d.rows)
         .filter(
           (r) =>

@@ -105,6 +105,7 @@ const roleSet = new Set([
   'fulfillment',
   'partner',
 ])
+const pending=new WeakMap<express.Request,{role:string,staff:string}>()
 const cookie = 'cv021'
 function session(req: express.Request, res: express.Response) {
   const cookies = Object.fromEntries(
@@ -117,12 +118,40 @@ function session(req: express.Request, res: express.Response) {
   if (u !== who) res.cookie(cookie, u + '.' + sign(u, key), { ...options, maxAge: 30 * day })
   const [role, staff, exp, signature] = (cookies.cv021staff || '').split('.')
   const valid =
+    (!('authorized' in database) || (pending.get(req)?.role===role && pending.get(req)?.staff===staff)) &&
     roleSet.has(role) &&
     Number(exp) > Date.now() &&
     signature === sign([u, role, staff, exp].join(':'), key)
   res.set('Cache-Control', 'private, no-store')
   return { u, role: valid ? role : '', staff: valid ? staff : '', csrf: sign('csrf:' + u, key), options }
 }
+app.use(async(req,res,next)=>{
+ if('authorized' in database && req.get('cookie')?.includes('cv021staff=')){
+  const cookies=Object.fromEntries((req.get('cookie')||'').split(';').map(x=>x.trim().split('=')))
+  const [raw,sig]=(cookies.cv021grant||'').split('.')
+  if(raw&&sig===sign(raw,key)){
+   const {grant,sub,sid,role,until,user}=JSON.parse(Buffer.from(raw,'base64url').toString())
+   if(until>Date.now()&&user===cookies[cookie]?.split('.')[0]&&await database.authorized(grant,sub,sid,role))
+    pending.set(req,{role,staff:sub})
+  }
+  if(!pending.has(req)){res.clearCookie('cv021staff');res.clearCookie('cv021grant')}
+ }
+ next()
+})
+app.get('/:lang/cv/start',(req,res)=>{
+ const {lang}=req.params, origin=process.env.CV021_ADMIN_ORIGIN
+ check(origin&&/^https:\/\/[a-zA-Z0-9.-]+$/.test(origin)&&['ar','en'].includes(lang))
+ const {options,u}=session(req,res)
+ const challenge=sign(u+':'+id(),key)
+ res.cookie('cv021challenge',challenge+'.'+sign(u+challenge,key),{...options,maxAge:120000})
+ res.redirect(303,origin+'/'+lang+'/app/021?challenge='+challenge)
+})
+app.get('/:lang/cv/finish',(req,res)=>{
+ const {lang}=req.params
+ check(['ar','en'].includes(lang))
+ const {csrf}=session(req,res)
+ res.send(`<!doctype html><html lang="${lang}"><meta charset="utf-8"><title>021</title><form action="/${lang}/do/ticket" method="post"><input type="hidden" name="ticket"><input type="hidden" name="csrf" value="${csrf}"></form><a href="/${lang}/cv/start">${lang==='ar'?'إعادة الدخول':'Restart sign-in'}</a><script src="/handoff.js"></script></html>`)
+})
 app.get('/pack/:image', (req, res) => {
   check(/^(single|double|triple|black|gift)\.png$/.test(req.params.image))
   res.sendFile(req.params.image, { root: 'brand/pack' })
@@ -132,6 +161,15 @@ app.get('/barcode/:value', (req, res) => {
   res
     .type('svg')
     .send(bwip.toSVG({ bcid: 'code128', text: req.params.value, includetext: true, height: 12 }))
+})
+app.get('/catalog/:code', async(req,res)=>{
+ const {u}=session(req,res)
+ const pic=await tx(d=>{
+ const r=all(d.rows).find(x=>x.kind==='catalog image'&&x.state==='approved'&&x.link===req.params.code)
+ check(r&&visible(d,u,'shop').variants[r.data.sku]?.media.includes('/catalog/'+r.link))
+ return r.data.body
+ })
+ res.type('image/webp').send(Buffer.from(pic,'base64'))
 })
 app.get('/community/:code', async (req, res) => {
   const pic = await tx((d) => {
@@ -212,7 +250,7 @@ app.get('/api/v1/orders/:id', async (req, res) => {
         paid: o.paid,
         refunded: o.refunded,
         items: o.lines.map(({ sku, qty, price, phase, parcel }) => ({ sku, qty, price, phase, parcel })),
-        parcels: o.parcels.map(({ stage, eta, history }) => ({
+        parcels: o.parcels.map(({ stage, eta, history,tracking,exception }) => ({tracking,exception,
           stage,
           eta,
           history: history.map(({ at, stage }) => ({ at, stage })),
@@ -257,18 +295,12 @@ app.get(/^\/(en|ar)(?:\/(.*))?$/, async (req, res) => {
         : shell(
             c,
             'Center Vision · 021',
-            c.form(
+            process.env.CV021_STAGE_URL ? c.a('cv/start',c.t('Sign in with Center Vision','الدخول من سنتر فيجن'),'btn') : c.form(
               'staff',
               field('otp', c.t('Sandbox authenticator code', 'رمز التحقق التجريبي')),
               {},
               c.t('Continue', 'متابعة'),
-            ) +
-              c.form(
-                'ticket',
-                field('ticket', 'CV · 021', '', 'password'),
-                {},
-                c.t('Use Center Vision code', 'استخدم رمز سنتر فيجن'),
-              ),
+            ),
           )
     const html = commerce(c) ?? extra(c)
     if (path.startsWith('product/') && c.d.variants[path.slice(8)] && c.p.personal)
@@ -362,10 +394,17 @@ app.post('/:lang/do/:action', rateLimit({ limit: 70, windowMs: 60000 }), async (
           roleSet.has(ticket.role) &&
           /^[\w-]+$/.test(ticket.sub),
       )
+      const value=(req.get('cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('cv021challenge='))?.slice(15)
+      check(value===ticket.challenge+'.'+sign(u+ticket.challenge,key)&&ticket.nonce&&ticket.sid&&ticket.grant&&ticket.exp<=Date.now()+61000)
+      check('authorized' in database && await database.authorized(ticket.grant,ticket.sub,ticket.sid,ticket.role))
       await tx((d) => {
-        check(!d.cfg['used-' + ticket.nonce])
-        d.cfg['used-' + ticket.nonce] = '1'
+        check(!Object.hasOwn(d.cfg,'used-'+ticket.nonce))
+        for(const k in d.cfg)if(k.startsWith('used-')&&+d.cfg[k]<Date.now())delete d.cfg[k]
+        d.cfg['used-' + ticket.nonce] = String(ticket.exp)
       })
+      const grant=Buffer.from(JSON.stringify({...ticket,until:Date.now()+300000,user:u})).toString('base64url')
+      res.clearCookie('cv021challenge')
+      res.cookie('cv021grant',grant+'.'+sign(grant,key),{...s.options,maxAge:300000,sameSite:'strict'})
       r = ticket.role
       name = ticket.sub
       exp = Date.now() + 5 * 60000
@@ -388,7 +427,7 @@ app.post('/:lang/do/:action', rateLimit({ limit: 70, windowMs: 60000 }), async (
     const c = context(d, u, lang, back, {}, csrf, role, staff),
       p = c.p
     if (body) {
-      check(act === 'case' || act === 'proof' || (act === 'cv' && ['capture', 'quote'].includes(b.op)))
+      check(act === 'case' || act === 'proof' || (act === 'cv' && ['catalogImage','capture', 'quote'].includes(b.op)))
       const file = row(
         d,
         'private',

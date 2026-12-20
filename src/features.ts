@@ -1,3 +1,4 @@
+import { adjustment, chartNotes } from './charts.ts'
 import { due } from './service.ts'
 import { all, check, day, own, row, shades, stock, taxonomy, type Dict, type Variant } from './model.ts'
 import {
@@ -145,11 +146,11 @@ ${sel('collection', t('Collection', 'التشكيلة'), { Coast: t('Coast', 'ا
   }
   if (page === 'fit') {
     const matches = variants.filter(
-      (v) => fit(v, p.cm, p.feedback[v.model]) && (!q.model || q.model === v.model),
+      (v) => fit(v, p.cm, adjustment(p,v)) && (!q.model || q.model === v.model),
     )
     return show(
       t('021 Fit', 'مقاسك مع 021'),
-      `<div class="duo start"><div><p>${t('Measure level around the head just above both ears. Between sizes? Try both. Studio chart 1.0 only.', 'قيس محيط راسك فوق الأذنين بشوية. بين مقاسين؟ جرّب الاثنين. جدول تجريبي 1.0 فقط.')}</p>${form('fit', field('cm', t('Circumference', 'المحيط'), String(p.cm || ''), 'number', 'step=".01" min="1"') + select('unit', t('Unit', 'الوحدة'), ['cm', 'in']) + select('known', t('Or a size you own', 'أو مقاس عندك'), { '': '—', ...options(variants.filter((v) => v.size !== 'OS')) }), {}, t('Recommend', 'اعرف مقاسي'))}</div><div>${p.cm ? '<b>' + p.cm + ' cm</b>' + grid(matches) + a('shop?fit=yes', t('Shop my size', 'تسوّق مقاسي'), 'btn') : ''}</div></div>`,
+      `<div class="duo start"><div><p>${t('Measure level around the head just above both ears. Between sizes? Try both. Trial ranges are estimates.', 'قيس محيط راسك فوق الأذنين بشوية. بين مقاسين؟ جرّب الاثنين. الجداول التجريبية تقديرية.')}</p>${form('fit', field('cm', t('Circumference', 'المحيط'), String(p.cm || ''), 'number', 'step=".01" min="1"') + select('unit', t('Unit', 'الوحدة'), ['cm', 'in']) + select('known', t('Or a size you own', 'أو مقاس عندك'), { '': '—', ...options(variants.filter((v) => !!v.chart && v.size !== 'OS')) }) + select('choice', t('Fit preference','طريقة اللبس'), {'auto':t('Use fit memory','حسب تجربتي السابقة'),'0':t('Exact measurement','القياس نفسه'),'-1':t('Closer','أضيق'),'1':t('Roomier','أوسع')},String(p.fitChoice??'auto')), {}, t('Recommend', 'اعرف مقاسي'))}</div><div>${chartNotes(c,matches)}${p.cm ? '<b>' + p.cm + ' cm</b>' + grid(matches) + a('shop?fit=yes', t('Shop my size', 'تسوّق مقاسي'), 'btn') : ''}</div></div>`,
     )
   }
   if (page === 'compare') {
@@ -652,7 +653,7 @@ ${sel('collection', t('Collection', 'التشكيلة'), { Coast: t('Coast', 'ا
     const v = d.variants[code] || models[0]
     return show(
       t('Mirror', 'المراية'),
-      `<div data-mirror class="duo"><div><video hidden playsinline muted></video><canvas width="640" height="480" hidden></canvas>${img(v.media[2] || models[0].media[2], t('Studio example', 'مثال تجريبي'), 'portrait example')}</div><div class="stack"><p>${t('Style preview only. Two prepared silhouettes. Camera stays on your device. Use the slider to align the temples. No size measurement.', 'جرّب الشكل بس. الكاميرا على جهازك. عدّل العرض لين تضبطه على الصدغين. التجربة ما تقيسش المقاس.')}</p>${select('cap', choose, { '0': 'Meridian', '1': 'Field Club', '2': 'Meridian Blue' })}${field('width', t('Calibrate width', 'ضبط العرض'), '112', 'range', 'min="80" max="145"')}<button class="btn" data-start>${t('Allow camera', 'شغّل الكاميرا')}</button><p role="status" id="cameraState"></p><div hidden id="capture"><button data-stop>${t('Stop', 'وقّف')}</button><button data-snap>${t('Capture', 'صوّر')}</button><button data-share>${t('Share latest', 'شارك الأخيرة')}</button></div><div class="comparison" id="shots"></div>${a('compare', t('Compare stills', 'قارن الصور'), 'chip')}</div></div>`,
+      `<div data-mirror class="duo"><div><video hidden playsinline muted></video><canvas width="640" height="480" hidden></canvas>${img(v.media[2] || models[0].media[2], t('Studio example', 'مثال تجريبي'), 'portrait example')}</div><div class="stack"><p>${t('Style preview only. Two prepared silhouettes. Camera stays on your device. Use the slider to align the temples. No size measurement.', 'جرّب الشكل بس. الكاميرا على جهازك. عدّل العرض لين تضبطه على الصدغين. التجربة ما تقيسش المقاس.')}</p>${select('cap', choose, { '0': 'Meridian', '1': 'Field Club', '2': 'Meridian Blue' })}${field('width', t('Calibrate width', 'ضبط العرض'), '112', 'range', 'min="80" max="145"')}${field('height',t('Hair and glasses clearance','مسافة للشعر والنظارات'),'0','range','min="-15" max="30"')}<button class="btn" data-start>${t('Allow camera', 'شغّل الكاميرا')}</button><p role="status" id="cameraState"></p><div hidden id="capture"><button data-stop>${t('Stop', 'وقّف')}</button><button data-snap>${t('Capture', 'صوّر')}</button><button data-share>${t('Share latest', 'شارك الأخيرة')}</button></div><button data-clear hidden>${t('Delete captures','امسح الصور')}</button><div class="comparison" id="shots"></div>${a('compare', t('Compare stills', 'قارن الصور'), 'chip')}</div></div>`,
     )
   }
   if (['match', 'visual', 'wardrobe', 'stylist', 'advisor', 'finder'].includes(page)) {
@@ -879,9 +880,17 @@ export function action(c: Ctx, act: string, b: Dict<string>, back: string): stri
   if (b.media) check(b.rights && own(d.rows[b.media], u).kind === 'private')
   switch (act) {
     case 'fit':
+      check(['-1','0','1','auto'].includes(b.choice||'auto'))
       p.cm = measure(d, b)
+      p.fitChoice = !b.choice||b.choice==='auto'?undefined:+b.choice
       return back
 
+    case 'forget-address':{
+      const r=record();check(r.kind==='delivery address')
+      if(p.address===r.data.address){p.address='';p.phone=''}
+      delete d.rows[r.id]
+      return 'bag?city='+encodeURIComponent(r.data.city)
+    }
     case 'taste': {
       const last = mine.filter((x) => x.kind === 'taste').sort((a, b) => b.at - a.at)[0]
       if (b.act === 'undo') {
@@ -920,7 +929,7 @@ export function action(c: Ctx, act: string, b: Dict<string>, back: string): stri
         phone: '',
       })
       for (const r of mine)
-        if (['taste', 'wardrobe', 'watch', 'reminder', 'search', 'waitlist'].includes(r.kind))
+        if (['delivery address','taste', 'wardrobe', 'watch', 'reminder', 'search', 'waitlist'].includes(r.kind))
           delete d.rows[r.id]
       return 'account'
     case 'remind':

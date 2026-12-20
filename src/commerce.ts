@@ -1,3 +1,4 @@
+import { book, served } from './shipping.ts'
 import { authorized, eligible, releaseInvites, restricted } from './releases.ts'
 import { issue } from './lots.ts'
 import {
@@ -50,6 +51,7 @@ export function reverse(d: Data, key: string) {
 export function prices(d: Data, v: Dict<string>, bag: Item[], owner: string): Quote {
   const route = d.routes[v.city || 'Tripoli']
   check(route?.active && bag.length, 'Check route and bag / راجع العنوان والسلة')
+  check(bag.every(x=>served(route,x.sku)),'Restricted destination / الوجهة غير مدعومة للقطعة')
   const { currency: c } = route,
     fx = +d.cfg.fx
   const pre = bag.some((a) => d.variants[a.sku]?.mode === 'pre'),
@@ -72,11 +74,11 @@ export function prices(d: Data, v: Dict<string>, bag: Item[], owner: string): Qu
   if (wrap === 'box')
     check(
       [2, 3].includes(n) &&
-        bag.every((i) => !['Bucket', 'Beanie'].includes(d.variants[i.sku].style)) &&
+        bag.every((i) => !d.variants[i.sku].equipment&&!['Bucket', 'Beanie'].includes(d.variants[i.sku].style)) &&
         !split,
       'Box fits 2–3 baseball caps / العلبة لكابين أو ثلاثة',
     )
-  if (wrap === 'gift' || wrap === 'black') check(n === 1 && !split)
+  if (wrap === 'gift' || wrap === 'black') check(n === 1 && !split&&!d.variants[bag[0].sku].equipment)
   if (wrap === 'gift')
     check(
       n === 1 && !pre && method !== 'cod',
@@ -113,10 +115,11 @@ export function prices(d: Data, v: Dict<string>, bag: Item[], owner: string): Qu
     +d.cfg[wrap === 'box' ? 'standard' : wrap] >= (split ? 2 : 1),
     'Packaging unavailable / التغليف غير متاح',
   )
+  const packCost=base(Number(d.cfg['cost_'+(wrap==='box'?'standard':wrap)]||3000),c,fx)
   if (wrap === 'black')
     check(
       tier(d, owner) === 3 &&
-        lines.reduce((s, l) => s + l.refund - l.cost * l.qty, 0) >= base(50000, c, fx),
+        lines.reduce((s, l) => s + l.refund - l.cost * l.qty, 0) -packCost >= base(Number(d.cfg.blackMargin||50000), c, fx),
     )
   const free =
     tier(d, owner) >= Number(d.cfg.freeShipTier ?? 4) &&
@@ -145,11 +148,11 @@ export function prices(d: Data, v: Dict<string>, bag: Item[], owner: string): Qu
     currency: c,
     fx,
     shipping,
-    pack,
+    pack,packCost,
     discount,
     total,
     due,
-    tax,
+    tax,taxRate:Number(d.cfg.tax),
     method,
     coupon,
     wrap,
@@ -165,11 +168,11 @@ export const fingerprint = (q: Quote) =>
     JSON.stringify([
       q.lines,
       q.route.city,
-      q.route.carrier,
+      q.route.carrier,q.route.country,q.packCost,
       q.fx,
       q.currency,
       q.discount,
-      q.tax,
+      q.tax,q.taxRate,
       q.wrap,
       q.coupon,
       q.method,
@@ -278,6 +281,7 @@ export function hold(d: Data, u: string, v: Dict<string>, now = Date.now()) {
   d.cfg[pack] = String(+d.cfg[pack] - o.parcels.length)
   note(d, o, 'received', now)
   if (v.remember) {
+    book(d,u,o.route.city,v.address,phone)
     p.address = v.address
     p.phone = phone
   }
@@ -355,6 +359,8 @@ export function cancel(d: Data, o: Order, index = -1, expired = false) {
   }
   const total = o.lines.every((l) => l.phase === 'cancelled')
   if (!total) {
+    const tax=Math.round((o.lines.filter(l=>l.phase!=='cancelled').reduce((s,l)=>s+l.refund,0)+o.pack)*Number(o.taxRate||0)/10000)
+    if(o.taxRate!==undefined){amount+=o.tax-tax;o.tax=tax}
     const parcel = chosen[0].parcel
     if (o.parcels.length > 1 && !o.lines.some((l) => l.parcel === parcel && l.phase !== 'cancelled')) {
       const charges = Math.min(o.route.rate, o.shipping)
@@ -475,7 +481,7 @@ export const journey = [
 export function progress(d: Data, o: Order, i: number, stage: string, msg = '', at = Date.now()) {
   const p = o.parcels[i],
     lines = o.lines.filter((l) => l.parcel === i && l.phase === 'allocated')
-  check(p && lines.length && o.status === 'confirmed')
+  check(p && lines.length && o.status === 'confirmed'&&!p.exception)
   if (o.wrap === 'gift')
     check(
       all(d.rows).some(
@@ -578,8 +584,8 @@ export function progress(d: Data, o: Order, i: number, stage: string, msg = '', 
     ] as const)
       post(d, o.id, o.method === 'cod' ? 'COD receivable' : 'Advances', key, n, o.currency, o.fx)
     const sent = o.parcels.filter((p) => p.stage !== 'cancelled').length
-    if (!o.shipping) post(d, o.id, 'Subsidy', 'Carrier payable', o.route.rate * sent, o.currency, o.fx)
-    post(d, o.id, 'Packaging', 'Supplies', base(3000, o.currency, o.fx) * sent, o.currency, o.fx)
+    if (o.route.expense!==undefined || !o.shipping) post(d,o.id,o.shipping?'Delivery expense':'Subsidy','Carrier payable',(o.route.expense??o.route.rate)*sent,o.currency,o.fx)
+    post(d, o.id, 'Packaging', 'Supplies', (o.packCost??base(3000, o.currency, o.fx)) * sent, o.currency, o.fx)
     if (o.attr)
       row(
         d,

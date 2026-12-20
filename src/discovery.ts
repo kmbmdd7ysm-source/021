@@ -1,3 +1,4 @@
+import { adjustment } from './charts.ts'
 import { allocate, restricted } from './releases.ts'
 import {
   all,
@@ -21,8 +22,8 @@ export function fit(v: Variant, cm: number, preference = 0) {
 }
 export function measure(d: Data, b: Dict<string>) {
   const known = d.variants[b.known]
-  if (b.known) check(known?.chart && known.size !== 'OS', 'Unknown chart / جدول غير معروف')
-  const cm = b.known ? +known.size : +b.cm * (b.unit === 'in' ? 2.54 : 1)
+  if (b.known) check(known?.chart && known.cm.length===2 && known.size !== 'OS', 'Unknown chart / جدول غير معروف')
+  const cm = b.known ? (known.cm[0]+known.cm[1])/2 : +b.cm * (b.unit === 'in' ? 2.54 : 1)
   check(cm >= 40 && cm <= 80)
   return Math.round(cm * 100) / 100
 }
@@ -48,26 +49,26 @@ function near(a: string, b: string) {
 export function parseQuery(q: string) {
   const x = normalize(q),
     has = (re: RegExp) => re.test(x)
-  const color = has(/كحل(?!ي)|اسود|black|blk|blak/)
+  const color = has(/كحل(?!ي)|اسود|سودا|سوده|black|blk|blak/)
     ? 'washed black'
     : has(/كحلي|navy|navvy|navi/)
       ? 'navy'
-      : has(/اخضر|green/)
+      : has(/اخضر|زيتي|forest|green/)
         ? 'forest'
         : has(/ازرق|blue/)
           ? 'blue'
           : has(/بني|brown|chocolate/)
             ? 'chocolate'
-            : has(/عنابي|burgundy|خمري/)
+            : has(/عنابي|نبيتي|burgundy|خمري/)
               ? 'burgundy'
               : has(/حجري|بيج|stone/)
                 ? 'stone'
                 : has(/ابيض|white|ivory|cream|كريمي/) && !has(/شعار|logo|star/)
                   ? 'cream'
                   : undefined
-  const style = has(/شبك|تراكر|truker/)
+  const style = has(/شبك|تراكر|تراكرز|truker|trucker/)
     ? 'Trucker'
-    : has(/ثابت|فيتد|fited/)
+    : has(/ثابت|فيتد|فيتيد|fittd|fited/)
       ? 'Fitted'
       : has(/سناپ|سناب|snap ?back/)
         ? 'Snapback'
@@ -82,15 +83,15 @@ export function parseQuery(q: string) {
                 : taxonomy.styles.find((k) => x.includes(k.toLowerCase()))
   const range = x.match(/(?:between|بين|من)\s*(\d+)\s*(?:and|to|و|الي|لـ?|-)\s*(\d+)/)
   const ceiling = x.match(
-    /(?:مش فوق|ما يفوتش|بحد اقصي|تحت|اقل من|under|below|max|up to|within|≤)\s*(\d+)/,
+    /(?:مش فوق|ما ?يفوتش|ما ?يزيدش (?:عن|علي)|بالكثير|ميزانيتي|في حدود|ما ?يتعداش|no more than|budget(?: of)?|بحد اقصي|تحت|اقل من|under|below|max|up to|within|≤)\s*(\d+)/,
   )?.[1]
   const min =
     range?.[1] ||
     (!ceiling ? x.match(/(?:فوق|اكثر من|at least|above|over|minimum|≥)\s*(\d+)/)?.[1] : undefined)
   const max = range?.[2] || ceiling || (!min ? x.match(/(\d+)\s*(?:دينار|lyd)/)?.[1] : undefined)
-  const team = taxonomy.teams.find((k) => x.includes(k.toLowerCase()))
+  const team = taxonomy.teams.find((k) => x.includes(k.toLowerCase()))||Object.entries({'يانكيز':'Yankees','دودجرز':'Dodgers','ليكرز':'Lakers','بولز':'Bulls','سيلتكس':'Celtics','هيت':'Heat','نتس':'Nets'}).find(([key])=>x.includes(key))?.[1]
   const size = x.match(/(?:size|مقاس|قياس)\s*(\d+|os)/)?.[1]?.toUpperCase()
-  const brand = taxonomy.brands.find((k) => x.includes(k.toLowerCase()))
+  const brand = /نيو ?ايرا/.test(x)? "New Era":taxonomy.brands.find((k) => x.includes(k.toLowerCase()))
   const model = taxonomy.models.find((k) => x.includes(k.toLowerCase()))
   return {
     color,
@@ -102,7 +103,7 @@ export function parseQuery(q: string) {
     brand,
     model,
     pre: has(/pre[ -]?order|طلب مسبق|حجز مسبق/),
-    ready: has(/توا|متوفر|موجود|جاهز|ready|in stock|now/),
+    ready: has(/توا|توه|حاضر|مخزون|in-stock|available|متوفر|موجود|جاهز|ready|in stock|now/),
     light: has(/ابيض|white|cream/) && has(/شعار|logo|star/),
     small: has(/صغير|small/),
     front: has(/قدام|front/),
@@ -132,13 +133,13 @@ export function search(d: Data, p: Profile, q: Dict<string>) {
       (!x.color || x.color === v.crown) &&
       (!x.style || x.style === v.style) &&
       (!x.light || v.thread === 'cream') &&
-      (!(x.small || x.front) || ['C1', 'C2', 'C3', 'C4', 'C9'].includes(v.model)) &&
+      (!x.small || v.smallLogo) && (!x.front || v.frontLogo) &&
       (!x.max || v.price.LYD <= +x.max * 1000) &&
       (!(x.ready || q.ready) || (v.mode === 'ready' && stock(v) > 0)) &&
       (!(x.pre || q.pre) || (v.mode === 'pre' && stock(v) > 0)) &&
       (!q.min || v.price.LYD >= +q.min * 1000) &&
       (!q.max || v.price.LYD <= +q.max * 1000) &&
-      (!q.fit || fit(v, p.cm, p.feedback[v.model])) &&
+      (!q.fit || fit(v, p.cm, adjustment(p,v))) &&
       ['style', 'crown', 'thread', 'brim', 'collection', 'team', 'size', 'brand'].every(
         (k) => !q[k] || v[k as keyof Variant] === q[k],
       )

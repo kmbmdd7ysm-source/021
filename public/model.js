@@ -61,6 +61,10 @@ export function build(cap, occlude = true) {
   occlusion.renderOrder = -2
   occlusion.visible = occlude
   function paint() {
+    crown.scale.y = cap.value === '1' ? 0.78 : 0.92
+    button.position.y = crown.scale.y
+    for(const m of group.children) if(m.geometry.type==='TubeGeometry')m.scale.y=crown.scale.y/0.92
+    badge.position.y = 0.445*crown.scale.y
     fabric.color.set(['#172445', '#f5e6d3', '#153a9b'][+cap.value])
     brim.color.set(['#14203b', '#174838', '#123789'][+cap.value])
     thread.color.set(cap.value === '1' ? '#174838' : '#ffedd9')

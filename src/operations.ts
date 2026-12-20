@@ -97,13 +97,13 @@ export function balance(d: Data) {
   }
   const sum = (...keys: string[]) => keys.reduce((s, k) => s + (accounts[k] || 0), 0)
   const gross = -sum('Revenue', 'Shipping', 'Wrapping', 'Discounts', 'Returns', 'COGS')
-  const contribution = gross - sum('Packaging', 'Fees', 'Subsidy', 'Campaign', 'Partner', 'Chargeback')
+  const contribution = gross - sum('Packaging', 'Fees', 'Subsidy', 'Campaign', 'Partner', 'Chargeback','Delivery expense','Return expense')
   return {
     accounts,
     check: all(accounts).reduce((s, x) => s + x, 0),
     gross,
     contribution,
-    net: contribution - sum('Expenses'),
+    net: contribution - sum('Expenses','FX'),
   }
 }
 export function rewards(d: Data, now = Date.now()) {

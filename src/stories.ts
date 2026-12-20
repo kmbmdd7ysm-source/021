@@ -1,3 +1,4 @@
+import { equipmentShelf } from './catalog.ts'
 import { copy as content } from './content.ts'
 import { launches } from './campaign-data.ts'
 import { all, check, own, type Dict } from './model.ts'
@@ -59,7 +60,7 @@ export function stories(c: Ctx, upload: string) {
   if (page === 'equipment') {
     return show(
       t('Care, travel & storage', 'العناية والسفر والتخزين'),
-      [
+      equipmentShelf(c)+'<h2>'+t('Prototype specifications','مواصفات النماذج')+'</h2>'+[
         ['Soft brush · wool', 'فرشة ناعمة للصوف'],
         ['Lint roller · cotton', 'رول تنظيف للقطن'],
         ['Wash cage · washable cotton only', 'حامي غسيل للقطن القابل للغسيل'],
@@ -71,10 +72,10 @@ export function stories(c: Ctx, upload: string) {
       ]
         .map(([en, ar]) => '<p>' + t(en, ar) + '</p>')
         .join('') +
-        t(
+        (d.cfg.trained==='sandbox'?'':t(
           'Prototypes · Restore is closed pending training.',
           'نماذج تجريبية · الصيانة مسكّرة لين يكمل التدريب.',
-        ) +
+        )) +
         (d.cfg.trained === 'sandbox'
           ? form(
               'case',

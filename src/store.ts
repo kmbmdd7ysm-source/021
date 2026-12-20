@@ -5,6 +5,7 @@ type Cell = { kind: keyof Data; id: string; body: unknown }
 export async function store(path?: string) {
   const db = new PGlite(path)
   await db.exec(readFileSync('sql/up.sql', 'utf8'))
+  await db.exec(readFileSync('sql/integrity.sql','utf8'))
   const tx = adapter((f) => db.transaction((q) => f(q)), true)
   return { db, tx }
 }
@@ -27,7 +28,11 @@ export function adapter(run: <R>(work: (q: Query) => Promise<R>) => Promise<R>, 
       if (cells.length) {
         for (const k of Object.keys(s) as (keyof Data)[]) s[k] = {}
         for (const { kind, id, body } of cells) {
+          check(Object.hasOwn(s,kind)&&!(id in Object.prototype))
           Object.assign(s[kind], { [id]: body })
+          if(kind==='variants' && s.variants[id].smallLogo===undefined && s.variants[id].brand==='Studio sample'){
+           const v=s.variants[id]; v.smallLogo=v.frontLogo=['C1','C2','C3','C4','C9'].includes(v.model)
+          }
           prior.set(kind + '/' + id, JSON.stringify(body))
         }
       }
