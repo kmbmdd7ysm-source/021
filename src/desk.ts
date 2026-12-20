@@ -1,6 +1,7 @@
 import { all, check, day, type Data, type Dict, type Variant } from './model.ts'
 import { balance, allow } from './operations.ts'
 import { e, field, select, type Ctx } from './ui.ts'
+import { mediaOrigin } from './studio.ts'
 import { register } from './catalog.ts'
 
 export function publishProduct(d: Data, v: Variant, b: Dict<string>) {
@@ -56,6 +57,8 @@ export function duplicateProduct(d: Data, v: Variant, b: Dict<string>) {
     chart: '',
     cm: [],
     media: [],
+    bins: [],
+    studio: undefined,
     publication: 'draft',
     available: 0,
     incoming: 0,
@@ -149,6 +152,30 @@ export function edits(c: Ctx, v: Variant, action: Control) {
       ),
       t('Publish, hide or archive', 'نشر أو إخفاء أو أرشفة'),
     ) +
+    (mediaOrigin() || v.studio
+      ? action(
+          'studio',
+          v.id,
+          '<p>' +
+            e(mediaOrigin() + '/021/') +
+            '</p>' +
+            field('mesh', t('3D model · GLB', 'نموذج ثلاثي الأبعاد · GLB'), v.studio?.mesh, 'url', '') +
+            field(
+              'film',
+              t('Silent film · MP4 or WebM', 'مقطع صامت · MP4 أو WebM'),
+              v.studio?.film,
+              'url',
+              '',
+            ) +
+            field('rights', t('License reference', 'مرجع الترخيص'), v.studio?.rights, 'text', '') +
+            (v.studio
+              ? '<label><input type="checkbox" name="remove" value="yes">' +
+                t('Remove both media references', 'إزالة الرابطين') +
+                '</label>'
+              : ''),
+          t('Product video and model', 'فيديو ومجسّم المنتج'),
+        )
+      : '') +
     action(
       'duplicate',
       v.id,

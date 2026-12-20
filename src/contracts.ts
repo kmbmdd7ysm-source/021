@@ -1,3 +1,4 @@
+import { restricted, listed } from './releases.ts'
 import { all, check, get, hash, id, row, type Data, type Variant, type Dict } from './model.ts'
 export type Locale = 'ar' | 'en'
 export type Projection = Pick<Variant, 'id' | 'name' | 'price' | 'media' | 'mode' | 'size' | 'available'>
@@ -77,9 +78,26 @@ export function merge(d: Data, u: string, key: string) {
   for (const r of all(d.rows)) if (r.owner === u) r.owner = record.owner
   return record.owner
 }
+export function publicOrigin(d: Data, env = process.env) {
+  const origin = env.CV021_STOREFRONT_ORIGIN || ''
+  return env.CV021_MODE === 'live' &&
+    env.CV021_RELEASE === 'approved' &&
+    (env.VERCEL ? env.VERCEL_ENV === 'production' : env.NODE_ENV === 'production') &&
+    /^https:\/\/[a-z0-9.-]+$/.test(origin) &&
+    d.cfg.authority === 'center' &&
+    d.cfg.searchIndex === 'on' &&
+    (!d.cfg.displayMode || d.cfg.displayMode === 'normal')
+    ? origin
+    : ''
+}
+export function publicProducts(d: Data) {
+  return all(d.variants)
+    .filter((v) => listed(d, v.id) && !restricted(d, v.id))
+    .map((v) => 'product/' + v.id)
+}
 export function metadata(domain: string, path: string, lang: Locale, v?: Variant, approved = false) {
   const publicPath =
-    /^(|shop|ready|new|collections|care|fit|shipping|story|product\/[A-Za-z0-9-]+)$/.test(path)
+    /^(|shop|ready|new|collections|care|fit|shipping|story|product\/[A-Za-z0-9_-]+)$/.test(path)
   if (!approved || !publicPath) return ''
   const origin = new URL(domain)
   check(origin.protocol === 'https:' && origin.origin === domain)

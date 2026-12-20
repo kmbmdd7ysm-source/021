@@ -89,6 +89,7 @@ export function venue(d: Data, r: Row, b: Dict<string>) {
   if (r.kind === 'partner') r.owner = b.partner
   return r
 }
+import { pick } from './locations.ts'
 import { isolate } from './returns.ts'
 export function samples(d: Data, r: Row, b: Dict<string>, staff: string) {
   const v = d.variants[b.sku]
@@ -103,7 +104,7 @@ export function samples(d: Data, r: Row, b: Dict<string>, staff: string) {
     return out
   }
   check(r.state === 'approved' && r.until > Date.now() && !out && v.available > 0)
-  v.available--
+  pick(v, 1)
   return row(d, 'sample', staff, { partner: r.id, sku: v.id }, 'out')
 }
 export function venueForm(c: Ctx) {

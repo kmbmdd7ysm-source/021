@@ -25,7 +25,10 @@ export const taxonomy = {
   brands: ['New Era'],
   styles: ['Fitted', 'Snapback', 'Trucker', 'Dad Cap', 'Adjustable', 'Beanie', 'Bucket'],
 }
+export type PickQuantity = { place: string; qty: number }
 export type Variant = {
+  bins?: PickQuantity[]
+  studio?: { film: string; mesh: string; rights: string }
   publication?: 'draft' | 'published' | 'archived'
   sequence?: number
   description?: Label
@@ -80,6 +83,7 @@ export type Variant = {
 }
 export type Item = { sku: string; qty: number }
 export type Line = Item & {
+  picks?: PickQuantity[]
   price: number
   cost: number
   parcel: number

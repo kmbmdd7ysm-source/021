@@ -1,3 +1,4 @@
+import { asset } from './studio.ts'
 import { silhouettes } from './silhouette.ts'
 import { balances, wallet, choice } from './credit.ts'
 import { layout } from './content.ts'
@@ -6,6 +7,9 @@ import { prices, fingerprint, tier } from './commerce.ts'
 import { e, field, fold, icon, img, select, shell, styles, tick, type Ctx } from './ui.ts'
 function spin(c: Ctx, product?: Ctx['models'][number]) {
   const { t } = c
+  const mesh = asset(product, 'mesh')
+  if (mesh)
+    return `<button data-rotate aria-label="${t('Rotate product', 'دوّر المنتج')}">3D</button><dialog id="spin" data-mesh="${e(mesh)}"><button data-close>${icon('close', t('Close', 'إغلاق'))}</button><p>${t('Drag to rotate', 'اسحب للتدوير')}</p><canvas width="900" height="600"></canvas>${field('angle', t('Rotation', 'زاوية العرض'), '325', 'range', 'min="0" max="360"')}</dialog>`
   const options = silhouettes(c, 'shade', product)
   if (!options) return ''
   return `<button data-rotate aria-label="${t('Rotate 3D sample', '3D · دوّر النموذج الثلاثي الأبعاد')}">3D</button><dialog id="spin"><button data-close>${icon('close', t('Close', 'إغلاق'))}</button><p>${t('Studio model · drag to rotate', 'نموذج تجريبي · اسحب للتدوير')}</p><canvas width="900" height="600"></canvas>${field('angle', t('Rotation', 'زاوية العرض'), '325', 'range', 'min="0" max="360"')}${options}</dialog>`
@@ -43,6 +47,8 @@ export function home(c: Ctx) {
         ? (models[1] || models[0]).media[0]
         : def
   const poster = slot('poster')
+  const heroItem = poster?.showcase ? d.variants[poster.showcase] : undefined
+  const heroVideo = asset(heroItem, 'film')
   const line = ar ? d.cfg.hero_ar : d.cfg.hero
   return shell(
     c,
@@ -52,25 +58,27 @@ export function home(c: Ctx) {
 <h1>${line === 'IT’S ALWAYS 021.' ? 'IT’S <br>ALWAYS <br>021.' : e(line)}</h1>
 ${a(d.cfg.link || 'shop', t('Shop Now', 'تسوّق توا') + icon('next'), 'btn')}</div>
 <div class="show">${
-      poster
-        ? poster.film
-          ? '<video class="campaignFilm" controls muted playsinline preload="none" poster="' +
-            artwork('poster', '') +
-            '" src="/p/' +
-            poster.film +
-            '" aria-label="' +
-            title('poster', '') +
-            '"></video>'
-          : '<img id="hero" width="1536" height="1024" fetchpriority="high" alt="' +
-            title('poster', '') +
-            '" src="' +
-            artwork('poster', '') +
-            '">'
-        : operational
-          ? img(models[0].media[0], models[0].name[c.L], '', true)
-          : `<img id="hero" src="/p/hero.webp" srcset="/p/hero-sm.webp 768w,/p/hero.webp 1536w" sizes="(max-width:700px) 95vw,55vw" fetchpriority="high" width="1536" height="1024" alt="${t('Navy Meridian cap', 'كاب ميريديان كحلي')}">
+      heroVideo
+        ? `<video class="campaignFilm" controls muted playsinline preload="none" crossorigin="anonymous" poster="${artwork('poster', '')}" src="${e(heroVideo)}" aria-label="${title('poster', '')}"></video>`
+        : poster
+          ? poster.film
+            ? '<video class="campaignFilm" controls muted playsinline preload="none" poster="' +
+              artwork('poster', '') +
+              '" src="/p/' +
+              poster.film +
+              '" aria-label="' +
+              title('poster', '') +
+              '"></video>'
+            : '<img id="hero" width="1536" height="1024" fetchpriority="high" alt="' +
+              title('poster', '') +
+              '" src="' +
+              artwork('poster', '') +
+              '">'
+          : operational
+            ? img(models[0].media[0], models[0].name[c.L], '', true)
+            : `<img id="hero" src="/p/hero.webp" srcset="/p/hero-sm.webp 768w,/p/hero.webp 1536w" sizes="(max-width:700px) 95vw,55vw" fetchpriority="high" width="1536" height="1024" alt="${t('Navy Meridian cap', 'كاب ميريديان كحلي')}">
 <div class="row switch"><button data-frame="-1" aria-label="${t('Previous view', 'السابقة')}">${icon('prev')}</button><span data-caption>${t('Meridian · Midnight', 'ميريديان · كحلي')}</span><button data-frame="1" aria-label="${t('Next view', 'التالية')}">${icon('next')}</button>${spin(c, d.variants['C1-56'])}</div>`
-    }</div></section>
+    }${heroItem && asset(heroItem, 'mesh') ? '<div class="row switch">' + spin(c, heroItem) + '</div>' : ''}</div></section>
 <section>${heading(title('arrivals', t('New Arrivals', 'وصل حديثاً')), link('arrivals', 'new'))}${grid(picks('arrivals', [1, 2, 3, 0]))}</section>
 <section>${heading(title('styles', t('Shop by Style', 'تسوّق حسب النوع')), link('styles', 'styles'))}<div class="grid">${picks(
       'styles',
@@ -132,12 +140,16 @@ export function commerce(c: Ctx) {
         ? served(x, key)
         : !['bag', 'checkout'].includes(page) || p.bag.every((i) => served(x, i.sku))),
   )
-  if (['product', 'bag', 'checkout'].includes(page) && !serviceable.length)
+  if (['bag', 'checkout'].includes(page) && !serviceable.length)
     return display(
       t('Delivery unavailable', 'التوصيل غير متاح'),
       a('support', t('Contact us', 'تواصل معنا')),
     )
-  const city = q.city || serviceable.find((x) => x.city === 'Tripoli')?.city || serviceable[0]?.city,
+  const city =
+      serviceable.find((x) => x.city === q.city)?.city ||
+      serviceable.find((x) => x.city === 'Tripoli')?.city ||
+      serviceable[0]?.city ||
+      '',
     route = d.routes[city]
   const routes = select(
     'city',
@@ -153,8 +165,10 @@ export function commerce(c: Ctx) {
     })
     .join('')
   if (page === 'product') {
-    check(v && served(route, key))
-    const eta = route.days + (v.mode === 'pre' ? +d.cfg.days : 0)
+    check(v)
+    const available = served(route, key)
+    const currency = route?.currency || 'LYD'
+    const eta = (route?.days || 0) + (v.mode === 'pre' ? +d.cfg.days : 0)
     const gallery = v.media
       .map(
         (src, i) =>
@@ -164,9 +178,9 @@ export function commerce(c: Ctx) {
     return shell(
       c,
       v.name[c.L],
-      `<div class="duo product"><div><button class="picture" data-open="zoom" aria-label="${t('Zoom', 'تكبير')}">${img(v.media[0], name(v), 'primary', true)}${icon('zoom')}</button><div class="row thumbs">${gallery}${spin(c, v)}</div>
+      `<div class="duo product"><div><button class="picture" data-open="zoom" aria-label="${t('Zoom', 'تكبير')}">${img(v.media[0], name(v), 'primary', true)}${icon('zoom')}</button><div class="row thumbs">${gallery}${spin(c, v)}</div>${asset(v, 'film') ? `<video class="campaignFilm" controls muted playsinline crossorigin="anonymous" preload="none" poster="${e(v.media[0])}" src="${e(asset(v, 'film'))}" aria-label="${name(v)}"></video>` : ''}
 <dialog id="zoom"><button data-close>${icon('close', t('Close', 'إغلاق'))}</button>${img(v.media[0], name(v), 'primary')}<div class="row thumbs">${gallery}</div></dialog></div>
-<div class="stack"><div class="between"><b>${money(v.price[route.currency], route.currency)}</b>${heart(v)}</div>
+<div class="stack"><div class="between"><b>${money(v.price[currency], currency)}</b>${heart(v)}</div>
 <div class="row">${t(e(v.style), styles[v.style] || ({ travel: 'سفر', storage: 'تخزين', care: 'عناية' } as Dict<string>)[v.style] || e(v.style))} · ${color(v.crown)} ${models
         .filter((x) => x.name[0] === v.name[0] && x.model !== v.model)
         .map((x) => a('product/' + x.id + '?city=' + city, color(x.crown), 'chip'))
@@ -183,9 +197,15 @@ ${v.description ? '<p>' + e(v.description[c.L]) + '</p>' : ''}${specs(c, v)}<div
           ),
         )
         .join('')}</div>
-<form class="row">${routes}<button>${t('Update', 'تحديث')}</button></form>
+${
+  available
+    ? `<form class="row">${routes}<button>${t('Update', 'تحديث')}</button></form>
 <p class="eta">${state(v)} ${stock(v) ? ' · ' + eta + t(' est. days · ', ' يوم تقريباً · ') + money(route.rate, route.currency) : ''}</p>
-${stock(v) ? form('add', '', { sku: key }, t('Add to Bag', 'أضف للسلة') + icon('bag')) : form('remind', '', { sku: key }, t('Save restock reminder', 'ذكّرني لما يتوفر'))}
+${stock(v) ? form('add', '', { sku: key }, t('Add to Bag', 'أضف للسلة') + icon('bag')) : form('remind', '', { sku: key }, t('Save restock reminder', 'ذكّرني لما يتوفر'))}`
+    : '<p class="eta" role="status">' +
+      t('Delivery unavailable. Ordering is paused.', 'التوصيل غير متاح. الطلب متوقف توا.') +
+      '</p>'
+}
 <div class="row">${form('compare', '', { sku: key }, t('Compare', 'قارن'), 'chip')}${v.equipment ? '' : a('mirror/' + key, t('Mirror', 'المراية'), 'chip')}${v.equipment ? '' : a('match', t('Style it', 'نسّقه'), 'chip') + a('equipment?base=' + key, t('Compatible accessories', 'ملحقات مناسبة'), 'chip')}</div>
 ${fold(t('Details & care', 'التفاصيل والعناية'), '<p>' + [v.material, v.height, v.closure, v.curve, v.fit, v.sku].map(e).join(' · ') + '</p>' + e(v.care[c.L]))}
 ${fold(

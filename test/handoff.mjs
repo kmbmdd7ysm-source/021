@@ -50,12 +50,14 @@ export async function handoff({ root, base, issuer }) {
           url = new URL(req.url())
         if (url.origin === shop) {
           const headers = await req.allHeaders()
+          if (req.method() === 'POST') assert.equal(headers.origin, shop)
           const ret = await fetch(base + url.pathname + url.search, {
             method: req.method(),
             body: req.postDataBuffer(),
             redirect: 'manual',
             headers: {
               cookie: headers.cookie || '',
+              origin: headers.origin || '',
               'content-type': headers['content-type'] || '',
               'x-forwarded-proto': 'https',
               'sec-fetch-site': headers['sec-fetch-site'] || 'none',

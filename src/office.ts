@@ -1,3 +1,5 @@
+import { locations, pick, recount, transferUnits } from './locations.ts'
+import { asset, setStudio } from './studio.ts'
 import { noticePanel, setTemplate } from './notices.ts'
 import { overview, edits, duplicateProduct, publishProduct, importProducts } from './desk.ts'
 import { inspect, returnCost, blackCheck } from './returns.ts'
@@ -67,6 +69,7 @@ const groups: Dict<string[]> = {
   period: ['period'],
   reverse: ['reverse'],
   admin: [
+    'studio',
     'packSpec',
     'publication',
     'duplicate',
@@ -219,6 +222,9 @@ export function operate(c: Ctx, b: Dict<string>) {
       after = { bank: b.bank, ending: b.account.slice(-4) }
       break
     }
+    case 'studio':
+      setStudio(v, b)
+      break
     case 'publication':
       publishProduct(d, v, b)
       break
@@ -255,10 +261,10 @@ export function operate(c: Ctx, b: Dict<string>) {
     case 'inspection':
     case 'warehouse':
       check(v)
-      if (op === 'stock') v.available = n()
+      if (op === 'stock') recount(v, b.location || v.location, n())
       if (op === 'damage') {
         check(n() <= v.available)
-        v.available -= n()
+        pick(v, n(), b.location || v.location)
         v.damaged += n()
       }
       if (op === 'inspection') {
@@ -274,7 +280,7 @@ export function operate(c: Ctx, b: Dict<string>) {
       break
     case 'transfer':
       check(v && b.location)
-      v.location = b.location
+      transferUnits(v, b.from || v.location, b.location, n())
       break
     case 'price':
       check(v && ['LYD', 'USD'].includes(b.currency))
@@ -300,6 +306,10 @@ export function operate(c: Ctx, b: Dict<string>) {
       break
     case 'receive':
       check(r?.kind === 'PO' && +r.data.left >= n())
+      check(
+        d.cfg.authority !== 'center' || b.invoice?.trim(),
+        'Enter the supplier invoice / أدخل رقم فاتورة المورد',
+      )
       receive(
         d,
         r.data.sku,
@@ -309,6 +319,10 @@ export function operate(c: Ctx, b: Dict<string>) {
         units(b.customs),
         units(b.handling),
         key,
+        b.location,
+        b.invoice
+          ? { number: b.invoice.trim(), currency: b.currency as 'LYD' | 'USD', fx: units(b.fx, 50000) }
+          : undefined,
       )
       r.data.left = String(+r.data.left - n())
       r.state = +r.data.left ? 'partial' : 'received'
@@ -503,6 +517,8 @@ export function operate(c: Ctx, b: Dict<string>) {
       } else if (key === 'valuation')
         check(['FIFO', 'WEIGHTED'].includes(b.value) && !all(d.rows).some((r) => r.kind === 'lot'))
       else if (key === 'start') check(['payment', 'supplier'].includes(b.value))
+      else if (key === 'displayMode') check(['normal', 'maintenance', 'coming'].includes(b.value))
+      else if (key === 'searchIndex') check(['on', 'off'].includes(b.value))
       else if (key === 'methods') {
         check(
           b.value === '' ||
@@ -703,6 +719,14 @@ export function office(c: Ctx) {
         k,
         [k, v.barcode, v.name[c.L], v.location, '×' + v.available].join(' · '),
         code(v) +
+          (can('inventory')
+            ? fold(
+                t('Available by location', 'المتاح حسب الموقع'),
+                locations(v)
+                  .map((x) => '<p>' + e(x.place) + ' · ' + x.qty + '</p>')
+                  .join(''),
+              )
+            : '') +
           (can('stock')
             ? fold(
                 t('Inventory movements', 'حركات المخزون'),
@@ -723,6 +747,15 @@ export function office(c: Ctx) {
                     op,
                     k,
                     qty +
+                      (op === 'stock'
+                        ? field('location', t('Count at location', 'الجرد في موقع'), v.location)
+                        : op === 'damage'
+                          ? select(
+                              'location',
+                              t('At location', 'في الموقع'),
+                              locations(v).map((x) => x.place),
+                            )
+                          : '') +
                       (op === 'inspection'
                         ? tick('writeOff', t('Failed inspection, write off', 'تالف بعد الفحص'))
                         : ''),
@@ -738,8 +771,14 @@ export function office(c: Ctx) {
               action(
                 'transfer',
                 k,
-                field('location', t('Bin', 'الموقع')),
-                t('Transfer lot', 'تحويل الدفعة'),
+                select(
+                  'from',
+                  t('From', 'من'),
+                  Object.fromEntries(locations(v).map((b) => [b.place, b.place + ' · ' + b.qty])),
+                ) +
+                  field('location', t('Destination bin', 'الموقع المستلم')) +
+                  qty,
+                t('Transfer stock', 'نقل المخزون'),
               )
             : '') +
           (can('price')
@@ -1082,7 +1121,29 @@ export function office(c: Ctx) {
                   'receive',
                   k,
                   qty +
-                    ['total', 'freight', 'customs', 'handling'].map((x) => count(x, '0', x)).join(''),
+                    field(
+                      'location',
+                      t('Receiving bin', 'موقع الاستلام'),
+                      d.variants[r.data.sku].location,
+                    ) +
+                    field(
+                      'invoice',
+                      t('Supplier invoice or installment reference', 'فاتورة المورد أو مرجع الدفعة'),
+                    ) +
+                    currency +
+                    count(t('LYD thousandths for USD 1', 'د.ل بالألف للدولار'), d.cfg.fx, 'fx') +
+                    count(
+                      t('Acquisition in invoice minor units', 'تكلفة الشراء بأصغر وحدة للفاتورة'),
+                      '0',
+                      'total',
+                    ) +
+                    count(t('Freight · LYD thousandths', 'النقل بالألف من الدينار'), '0', 'freight') +
+                    count(t('Customs · LYD thousandths', 'الجمارك بالألف من الدينار'), '0', 'customs') +
+                    count(
+                      t('Handling · LYD thousandths', 'المناولة بالألف من الدينار'),
+                      '0',
+                      'handling',
+                    ),
                   t('Receive PO', 'استلام شراء'),
                 )
               : ''
@@ -1312,6 +1373,14 @@ export function office(c: Ctx) {
             ? select('film', t('Silent clip', 'فيديو بدون صوت'), ['', ...films]) +
               opt('rights', t('Rights', 'الحقوق'))
             : '') +
+          (c.variants.some((v) => asset(v, 'film') || asset(v, 'mesh'))
+            ? select('showcase', t('Hero video or 3D product', 'منتج الغلاف بالفيديو أو المجسّم'), [
+                '',
+                ...c.variants
+                  .filter((v) => v.publication === 'published' && (asset(v, 'film') || asset(v, 'mesh')))
+                  .map((v) => v.id),
+              ])
+            : '') +
           opt('sequence', t('Ordered SKUs, comma separated', 'ترتيب القطع، افصل بفاصلة إنجليزية')) +
           start +
           field('end', 'UTC end', '', 'datetime-local'),
@@ -1407,6 +1476,35 @@ export function office(c: Ctx) {
   }
   if (tab === 'config') {
     actions.push(
+      action(
+        'config',
+        'displayMode',
+        select(
+          'value',
+          t('Storefront status', 'حالة العرض'),
+          {
+            normal: t('Use the approved release setting', 'حسب إعداد الإصدار المعتمد'),
+            maintenance: t('Maintenance', 'صيانة'),
+            coming: t('Coming soon', 'قريباً'),
+          },
+          d.cfg.displayMode || 'normal',
+        ),
+        t('Pause or restore storefront', 'إيقاف أو استئناف العرض'),
+      ),
+      action(
+        'config',
+        'searchIndex',
+        select(
+          'value',
+          t('Search after launch', 'الفهرسة بعد الإطلاق'),
+          {
+            off: t('Private', 'خاص'),
+            on: t('Public catalog pages only', 'صفحات المتجر العامة فقط'),
+          },
+          d.cfg.searchIndex || 'off',
+        ),
+        t('Search engine visibility', 'الظهور في محركات البحث'),
+      ),
       action(
         'packSpec',
         '',

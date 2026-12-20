@@ -1,3 +1,4 @@
+import { locations } from './locations.ts'
 import { readFileSync } from 'node:fs'
 import { row, all, seed, check, type Data } from './model.ts'
 export type Cell = { kind: keyof Data; id: string; body: unknown }
@@ -78,11 +79,14 @@ export function evolve<T>(cells: Cell[], fn: (d: Data) => T, fixtures: boolean) 
   const counts = (v: Data['variants'][string]) =>
     [v.available, v.held, v.allocated, v.incoming, v.damaged, v.returned].join(',')
   const before = new Map(all(s.variants).map((v) => [v.id, counts(v)]))
+  const byBin = new Map(all(s.variants).map((v) => [v.id, JSON.stringify(locations(v))]))
   const result = fn(s)
   for (const v of all(s.variants)) {
     const prior = before.get(v.id),
       after = counts(v)
-    if (prior === after) continue
+    const from = byBin.get(v.id) || '[]',
+      to = JSON.stringify(locations(v))
+    if (prior === after && from === to) continue
     const audit = all(s.audit).filter((x) => !priorRows.has('audit/' + x.id))
     const orders = all(s.orders).filter(
       (o) =>
@@ -95,6 +99,8 @@ export function evolve<T>(cells: Cell[], fn: (d: Data) => T, fixtures: boolean) 
       {
         sku: v.id,
         fields: 'available,held,allocated,incoming,damaged,returned',
+        fromBins: from,
+        toBins: to,
         before: prior || '',
         after,
         audit: audit.map((a) => a.id).join(','),

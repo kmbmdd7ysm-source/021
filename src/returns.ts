@@ -1,4 +1,14 @@
-import { all, check, row, type Data, type Order, type Line, type Row, type Dict } from './model.ts'
+import {
+  all,
+  roundedRatio,
+  check,
+  row,
+  type Data,
+  type Order,
+  type Line,
+  type Row,
+  type Dict,
+} from './model.ts'
 import { issue } from './lots.ts'
 import { post, refund, finish, note } from './commerce.ts'
 
@@ -26,7 +36,7 @@ export function inspect(d: Data, sku: string, n: number, damaged = false) {
   for (const r of q) {
     const { ref, source } = r.data
     const count = Math.min(n, Number(r.data.qty))
-    const cost = Math.round((Number(r.data.value) * count) / Number(r.data.qty))
+    const cost = roundedRatio(Number(r.data.value), count, Number(r.data.qty))
     r.data.value = String(Number(r.data.value) - cost)
     r.data.qty = String(Number(r.data.qty) - count)
     if (!Number(r.data.qty)) {
