@@ -1,0 +1,5 @@
+Logo raster masks equal at 72 and 910 px. Primary pair contrast 15.63
+Guide 13 pages 2155 Arabic characters
+Launch 12 pages 1987 Arabic characters
+Print 13 pages 1592 Arabic characters
+38 social images sized correctly. Safe note fallback works.

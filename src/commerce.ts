@@ -1,203 +1,680 @@
-import {all,base,check,day,get,hash,id,own,row,stock,type Data,type Dict,type Currency,type Order,type Quote,type Posting,type Item} from './model.ts'
-import {createHmac,timingSafeEqual} from 'node:crypto'
-export function post(d:Data,ref:string,debit:string,credit:string,amount:number,currency:Currency='LYD',fx=+d.cfg.fx,reverses='',at=Date.now()){
- if(!amount)return
- check(debit!==credit&&Number.isSafeInteger(amount)&&amount>0&&at>+d.cfg.closed,'Period or amount / الفترة أو القيمة')
- if(reverses)check(d.posts[reverses]&&!all(d.posts).some(x=>x.reverses===reverses))
- const doc='J-'+String(all(d.posts).length+1).padStart(8,'0')
- const v:Posting={id:id(),doc,ref,debit,credit,amount,currency,fx,reverses,at}
- d.posts[v.id]=v
- return v
+import { authorized, eligible, releaseInvites, restricted } from './releases.ts'
+import { issue } from './lots.ts'
+import {
+  all,
+  base,
+  check,
+  day,
+  get,
+  hash,
+  id,
+  own,
+  row,
+  stock,
+  type Data,
+  type Dict,
+  type Currency,
+  type Order,
+  type Quote,
+  type Posting,
+  type Item,
+} from './model.ts'
+import { createHmac, timingSafeEqual } from 'node:crypto'
+export function post(
+  d: Data,
+  ref: string,
+  debit: string,
+  credit: string,
+  amount: number,
+  currency: Currency = 'LYD',
+  fx = +d.cfg.fx,
+  reverses = '',
+  at = Date.now(),
+) {
+  if (!amount) return
+  check(
+    debit !== credit && Number.isSafeInteger(amount) && amount > 0 && at > +d.cfg.closed,
+    'Period or amount / الفترة أو القيمة',
+  )
+  if (reverses) check(d.posts[reverses] && !all(d.posts).some((x) => x.reverses === reverses))
+  const doc = 'J-' + String(all(d.posts).length + 1).padStart(8, '0')
+  const v: Posting = { id: id(), doc, ref, debit, credit, amount, currency, fx, reverses, at }
+  d.posts[v.id] = v
+  return v
 }
-export function reverse(d:Data,key:string){
-const p=d.posts[key];check(p);return post(d,p.ref,p.credit,p.debit,p.amount,p.currency,p.fx,p.id)
+export function reverse(d: Data, key: string) {
+  const p = d.posts[key]
+  check(p)
+  return post(d, p.ref, p.credit, p.debit, p.amount, p.currency, p.fx, p.id)
 }
-export function prices(d:Data,v:Dict<string>,bag:Item[],owner:string):Quote{
- const route=d.routes[v.city||'Tripoli'];check(route?.active&&bag.length,'Check route and bag / راجع العنوان والسلة')
- const {currency:c}=route,fx=+d.cfg.fx
- const pre=bag.some(a=>d.variants[a.sku]?.mode==='pre'),ready=bag.some(a=>d.variants[a.sku]?.mode==='ready')
- const split=pre&&ready&&v.plan==='split'
- const method=v.method||'card'
- check(d.cfg.methods.split(',').includes(method)&&(c==='LYD'?['card','local','bank',...route.cod&&!pre?['cod']:[]]:['card','apple','google']).includes(method),'Payment unavailable / وسيلة الدفع غير متاحة')
- const n=bag.reduce((s,i)=>s+i.qty,0),coupon=v.coupon?.trim()||'',wrap=v.wrap||'standard'
- check(n<=12&&['gift','black','standard','box'].includes(wrap)&&n>0)
- if(coupon)check(coupon===d.cfg.coupon&&n>=2,'Coupon requires two / الكوبون لقطعتين')
- if(wrap==='box')check([2,3].includes(n)&&bag.every(i=>!['Bucket','Beanie'].includes(d.variants[i.sku].style))&&!split,'Box fits 2–3 baseball caps / العلبة لكابين أو ثلاثة')
- if(wrap==='gift'||wrap==='black')check(n<=3&&!split)
- const lines=bag.map(({sku,qty})=>{
- const a=d.variants[sku];check(a&&stock(a)>=qty&&Number.isInteger(qty)&&qty>0,'Size sold out / المقاس نفد')
- const isPre=a.mode==='pre'
- return {sku,qty,price:a.price[c],cost:base(a.cost,c,fx),parcel:split&&isPre?1:0,pre:isPre,phase:'held' as const,refund:0}
- })
- const subtotal=lines.reduce((s,l)=>s+l.qty*l.price,0),discount=coupon||wrap==='box'?Math.floor(subtotal*(+d.cfg.percent)/100):0
- let left=discount
- for(const [i,l] of lines.entries()){
- const part=i===lines.length-1?left:Math.floor(discount*l.qty*l.price/subtotal)
- l.refund=l.qty*l.price-part;left-=part
- }
- check(+d.cfg[wrap==='box'?'standard':wrap]>=(split?2:1),'Packaging unavailable / التغليف غير متاح')
- if(wrap==='black')check(tier(d,owner)===3&&lines.reduce((s,l)=>s+l.refund-l.cost*l.qty,0)>=base(50000,c,fx))
- const shipping=route.rate*(split?2:1),pack=wrap==='gift'?base(+d.cfg.wrap,c,fx):0
- const tax=Math.round((subtotal-discount+pack)*+d.cfg.tax/10000)
- const total=subtotal-discount+shipping+pack+tax
- const deposit=pre&&v.deposit==='yes'
- if(deposit)check(+d.cfg.deposit>0&&+d.cfg.deposit<100)
- const due=method==='cod'?0:total-(deposit?Math.floor(lines.filter(l=>l.pre).reduce((s,l)=>s+l.refund,0)*(100-Number(d.cfg.deposit))/100):0)
- return {route:{...route},lines,currency:c,fx,shipping,pack,discount,total,due,tax,method,coupon,wrap,start:d.cfg.start,parcelDays:[route.days+(pre&&!split?+d.cfg.days:0),...split?[route.days+ +d.cfg.days]:[]]}
+export function prices(d: Data, v: Dict<string>, bag: Item[], owner: string): Quote {
+  const route = d.routes[v.city || 'Tripoli']
+  check(route?.active && bag.length, 'Check route and bag / راجع العنوان والسلة')
+  const { currency: c } = route,
+    fx = +d.cfg.fx
+  const pre = bag.some((a) => d.variants[a.sku]?.mode === 'pre'),
+    ready = bag.some((a) => d.variants[a.sku]?.mode === 'ready')
+  const split = pre && ready && v.plan === 'split'
+  const method = v.method || 'card'
+  check(
+    d.cfg.methods.split(',').includes(method) &&
+      (c === 'LYD'
+        ? ['card', 'local', 'bank', ...(route.cod && !pre ? ['cod'] : [])]
+        : ['card', 'apple', 'google']
+      ).includes(method),
+    'Payment unavailable / وسيلة الدفع غير متاحة',
+  )
+  const n = bag.reduce((s, i) => s + i.qty, 0),
+    coupon = v.coupon?.trim() || '',
+    wrap = v.wrap || 'standard'
+  check(n <= 12 && ['gift', 'black', 'standard', 'box'].includes(wrap) && n > 0)
+  if (coupon) check(coupon === d.cfg.coupon && n >= 2, 'Coupon requires two / الكوبون لقطعتين')
+  if (wrap === 'box')
+    check(
+      [2, 3].includes(n) &&
+        bag.every((i) => !['Bucket', 'Beanie'].includes(d.variants[i.sku].style)) &&
+        !split,
+      'Box fits 2–3 baseball caps / العلبة لكابين أو ثلاثة',
+    )
+  if (wrap === 'gift' || wrap === 'black') check(n <= 3 && !split)
+  if (wrap === 'gift')
+    check(
+      n === 1 && !pre && method !== 'cod',
+      'Gift needs one paid ready cap / اختار كاب واحد جاهز وادفع مسبقاً',
+    )
+  const lines = bag.map(({ sku, qty }) => {
+    const a = d.variants[sku]
+    check(a && stock(a) >= qty && Number.isInteger(qty) && qty > 0, 'Size sold out / المقاس نفد')
+    check(
+      authorized(d, owner, sku) && (!restricted(d, sku) || (qty === 1 && wrap !== 'gift')),
+      'Invitation required / تحتاج دعوة',
+    )
+    const isPre = a.mode === 'pre'
+    return {
+      sku,
+      qty,
+      price: a.price[c],
+      cost: base(a.cost, c, fx),
+      parcel: split && isPre ? 1 : 0,
+      pre: isPre,
+      phase: 'held' as const,
+      refund: 0,
+    }
+  })
+  const subtotal = lines.reduce((s, l) => s + l.qty * l.price, 0),
+    discount = coupon || wrap === 'box' ? Math.floor((subtotal * +d.cfg.percent) / 100) : 0
+  let left = discount
+  for (const [i, l] of lines.entries()) {
+    const part = i === lines.length - 1 ? left : Math.floor((discount * l.qty * l.price) / subtotal)
+    l.refund = l.qty * l.price - part
+    left -= part
+  }
+  check(
+    +d.cfg[wrap === 'box' ? 'standard' : wrap] >= (split ? 2 : 1),
+    'Packaging unavailable / التغليف غير متاح',
+  )
+  if (wrap === 'black')
+    check(
+      tier(d, owner) === 3 &&
+        lines.reduce((s, l) => s + l.refund - l.cost * l.qty, 0) >= base(50000, c, fx),
+    )
+  const free =
+    tier(d, owner) >= Number(d.cfg.freeShipTier ?? 4) &&
+    subtotal - discount - lines.reduce((s, l) => s + l.qty * l.cost, 0) - route.rate * (split ? 2 : 1) >=
+      base(Number(d.cfg.perkMargin || 50000), c, fx)
+  const shipping = free ? 0 : route.rate * (split ? 2 : 1),
+    pack = wrap === 'gift' ? base(+d.cfg.wrap, c, fx) : 0
+  const tax = Math.round(((subtotal - discount + pack) * +d.cfg.tax) / 10000)
+  const total = subtotal - discount + shipping + pack + tax
+  const deposit = pre && v.deposit === 'yes'
+  if (deposit) check(+d.cfg.deposit > 0 && +d.cfg.deposit < 100)
+  const due =
+    method === 'cod'
+      ? 0
+      : total -
+        (deposit
+          ? Math.floor(
+              (lines.filter((l) => l.pre).reduce((s, l) => s + l.refund, 0) *
+                (100 - Number(d.cfg.deposit))) /
+                100,
+            )
+          : 0)
+  return {
+    route: { ...route },
+    lines,
+    currency: c,
+    fx,
+    shipping,
+    pack,
+    discount,
+    total,
+    due,
+    tax,
+    method,
+    coupon,
+    wrap,
+    start: d.cfg.start,
+    parcelDays: [
+      route.days + (pre && !split ? +d.cfg.days : 0),
+      ...(split ? [route.days + +d.cfg.days] : []),
+    ],
+  }
 }
-export const fingerprint=(q:Quote)=>hash(JSON.stringify([q.lines,q.route.city,q.route.carrier,q.fx,q.currency,q.discount,q.tax,q.wrap,q.coupon,q.method,q.total,q.due,q.start,q.parcelDays]))
-export function add(d:Data,u:string,sku:string,delta:number){
-const b=get(d,u).bag,i=b.find(x=>x.sku===sku),q=(i?.qty||0)+delta
-check(d.variants[sku]&&Number.isInteger(delta)&&q>=0&&(delta<0||stock(d.variants[sku])>=q)&&(delta<0||q<=12))
-if(!q)b.splice(b.indexOf(i!),1);else if(i)i.qty=q;else b.push({sku,qty:q})
+export const fingerprint = (q: Quote) =>
+  hash(
+    JSON.stringify([
+      q.lines,
+      q.route.city,
+      q.route.carrier,
+      q.fx,
+      q.currency,
+      q.discount,
+      q.tax,
+      q.wrap,
+      q.coupon,
+      q.method,
+      q.total,
+      q.due,
+      q.start,
+      q.parcelDays,
+    ]),
+  )
+export function add(d: Data, u: string, sku: string, delta: number) {
+  const b = get(d, u).bag,
+    i = b.find((x) => x.sku === sku),
+    q = (i?.qty || 0) + delta
+  check(
+    d.variants[sku] &&
+      delta !== 0 &&
+      Number.isInteger(delta) &&
+      q >= 0 &&
+      (delta < 0 || stock(d.variants[sku]) >= q) &&
+      (delta < 0 || (q <= 12 && authorized(d, u, sku) && (!restricted(d, sku) || q === 1))),
+  )
+  if (!q && i) b.splice(b.indexOf(i), 1)
+  else if (i) i.qty = q
+  else b.push({ sku, qty: q })
 }
-export function note(d:Data,o:Order,state:string,at=Date.now()){
-row(d,'order',o.owner,{order:o.id},state,0,'events',at)
-row(d,'notice',o.owner,{order:o.id,state,attempt:'0'},'queued',0,'jobs',at)
+export function note(d: Data, o: Order, state: string, at = Date.now()) {
+  row(d, 'order', o.owner, { order: o.id }, state, 0, 'events', at)
+  row(d, 'notice', o.owner, { order: o.id, state, attempt: '0' }, 'queued', 0, 'jobs', at)
 }
-export function hold(d:Data,u:string,v:Dict<string>,now=Date.now()){
- expire(d,now)
- const key=hash(u+':'+v.key)
- const prev=all(d.orders).find(x=>x.token===key)
- if(prev)return prev
- check(v.key?.length>=12&& !all(d.orders).some(x=>x.owner===u&&x.status==='holding'),'Existing hold / عندك حجز')
- const p=get(d,u),q=prices(d,v,p.bag,u)
- check(fingerprint(q)===v.quote,'Quote changed. Review again / تغيّر السعر، راجع الطلب')
- const phone=v.phone.replace(/[\s-]/g,'').replace(/^0(?=9\d{8}$)/,'+218')
- check((q.currency==='LYD'?/^\+2189\d{8}$/:/^\+[1-9]\d{7,14}$/).test(phone)&&v.address.trim().length>=5,'Check phone and address / راجع الهاتف والعنوان')
- const o:Order={...q,id:'021-'+id().slice(0,12),owner:u,at:now,expires:now+(q.method==='bank'?day:+d.cfg.hold*1000),track:id(),address:v.address,phone,token:key,status:'holding',pay:'pending',paid:0,refunded:0,parcels:q.parcelDays.map(days=>({stage:'received',eta:now+days*day,history:[{at:now,stage:'received',note:''}]})),attr:p.attr,channel:'online',location:d.cfg.location,receipt:'',returnState:'none'}
- d.orders[o.id]=o
- for(const l of o.lines){const a=d.variants[l.sku];a[l.pre?'incoming':'available']-=l.qty;a.held+=l.qty}
- const pack=o.wrap==='box'?'standard':o.wrap;d.cfg[pack]=String(+d.cfg[pack]-o.parcels.length)
- note(d,o,'received',now)
- if(v.remember){p.address=v.address;p.phone=phone}
- if(o.method==='cod')confirm(d,o,now)
- return o
+export function hold(d: Data, u: string, v: Dict<string>, now = Date.now()) {
+  expire(d, now)
+  const key = hash(u + ':' + v.key)
+  const prev = all(d.orders).find((x) => x.token === key)
+  if (prev) return prev
+  check(
+    v.key?.length >= 12 && !all(d.orders).some((x) => x.owner === u && x.status === 'holding'),
+    'Existing hold / عندك حجز',
+  )
+  const p = get(d, u),
+    q = prices(d, v, p.bag, u)
+  const program = d.rows[p.attr]
+  if (program?.kind === 'drop') {
+    const claim = all(d.rows).find(
+      (r) =>
+        r.kind === 'redemption' &&
+        r.owner === u &&
+        r.data.source === program.id &&
+        r.state === 'claimed',
+    )
+    check(
+      eligible(d, u, program, now) &&
+        claim?.state === 'claimed' &&
+        q.lines.filter((l) => l.sku === program.data.sku).reduce((s, l) => s + l.qty, 0) === 1,
+    )
+    claim.state = 'reserved'
+    claim.until = Math.min(now + Number(d.cfg.hold) * 1000, program.until)
+  }
+  check(fingerprint(q) === v.quote, 'Quote changed. Review again / تغيّر السعر، راجع الطلب')
+  const phone = v.phone.replace(/[\s-]/g, '').replace(/^0(?=9\d{8}$)/, '+218')
+  check(
+    (q.currency === 'LYD' ? /^\+2189\d{8}$/ : /^\+[1-9]\d{7,14}$/).test(phone) &&
+      v.address.trim().length >= 5,
+    'Check phone and address / راجع الهاتف والعنوان',
+  )
+  const o: Order = {
+    ...q,
+    id: '021-' + id().slice(0, 12),
+    owner: u,
+    at: now,
+    expires: now + (q.method === 'bank' ? day : +d.cfg.hold * 1000),
+    track: id(),
+    address: v.address,
+    phone,
+    token: key,
+    status: 'holding',
+    pay: 'pending',
+    paid: 0,
+    refunded: 0,
+    parcels: q.parcelDays.map((days) => ({
+      stage: 'received',
+      eta: now + days * day,
+      history: [{ at: now, stage: 'received', note: '' }],
+    })),
+    attr: p.attr,
+    channel: 'online',
+    location: d.cfg.location,
+    receipt: '',
+    returnState: 'none',
+  }
+  if (program?.kind === 'drop')
+    o.expires = Math.min(o.expires, program.until, now + Number(d.cfg.hold) * 1000)
+  d.orders[o.id] = o
+  for (const l of o.lines) {
+    const a = d.variants[l.sku]
+    a[l.pre ? 'incoming' : 'available'] -= l.qty
+    a.held += l.qty
+  }
+  const pack = o.wrap === 'box' ? 'standard' : o.wrap
+  d.cfg[pack] = String(+d.cfg[pack] - o.parcels.length)
+  note(d, o, 'received', now)
+  if (v.remember) {
+    p.address = v.address
+    p.phone = phone
+  }
+  if (o.method === 'cod') confirm(d, o, now)
+  return o
 }
-function confirm(d:Data,o:Order,now:number){
- check(o.status==='holding')
- o.status='confirmed';o.pay=o.method==='cod'?'cod':o.paid<o.total?'deposit':'paid'
- const p=get(d,o.owner)
- for(const l of o.lines){
- l.phase='allocated'
- const a=d.variants[l.sku];a.held-=l.qty;a.allocated+=l.qty
- const i=p.bag.find(x=>x.sku===l.sku);if(i)add(d,o.owner,l.sku,-Math.min(i.qty,l.qty))
- }
- for(const [i,parcel] of o.parcels.entries()){
- if(o.start==='payment')parcel.eta=now+o.parcelDays[i]*day
- parcel.history.push({at:now,stage:o.pay,note:''})
- }
- note(d,o,o.pay,now)
+function confirm(d: Data, o: Order, now: number) {
+  check(o.status === 'holding')
+  const redemption = all(d.rows).find(
+    (r) =>
+      r.kind === 'redemption' &&
+      r.owner === o.owner &&
+      r.data.source === o.attr &&
+      r.state !== 'released',
+  )
+  if (redemption) {
+    redemption.state = 'used'
+    get(d, o.owner).attr = ''
+  }
+  o.status = 'confirmed'
+  o.pay = o.method === 'cod' ? 'cod' : o.paid < o.total ? 'deposit' : 'paid'
+  const p = get(d, o.owner)
+  for (const l of o.lines) {
+    l.phase = 'allocated'
+    const a = d.variants[l.sku]
+    a.held -= l.qty
+    a.allocated += l.qty
+    const i = p.bag.find((x) => x.sku === l.sku)
+    if (i) add(d, o.owner, l.sku, -Math.min(i.qty, l.qty))
+  }
+  for (const [i, parcel] of o.parcels.entries()) {
+    if (o.start === 'payment') parcel.eta = now + o.parcelDays[i] * day
+    parcel.history.push({ at: now, stage: o.pay, note: '' })
+  }
+  note(d, o, o.pay, now)
 }
-export function expire(d:Data,now=Date.now()){
-for(const o of all(d.orders))if(o.status==='holding'&&o.expires<=now)cancel(d,o,-1,true)
-for(const r of all(d.rows))if(r.until&&r.until<=now&&['private','wardrobe','packing','submission','search','waitlist','recipient'].includes(r.kind))delete d.rows[r.id]
+export function expire(d: Data, now = Date.now()) {
+  for (const o of all(d.orders)) if (o.status === 'holding' && o.expires <= now) cancel(d, o, -1, true)
+  releaseInvites(d, now)
+  for (const r of all(d.rows))
+    if (
+      r.until &&
+      r.until <= now &&
+      ['private', 'wardrobe', 'packing', 'submission', 'search', 'waitlist', 'recipient'].includes(
+        r.kind,
+      )
+    )
+      delete d.rows[r.id]
 }
-export function refund(d:Data,o:Order,n:number,from='Advances'){
- if(!n)return
- check(n>0&&n<=o.paid-o.refunded)
- o.refunded+=n;o.pay='refund pending'
- post(d,o.id,from,'Refund payable',n,o.currency,o.fx)
- row(d,'refund',o.owner,{order:o.id,amount:String(n),attempt:'0'},'queued',0,'jobs')
+export function refund(d: Data, o: Order, n: number, from = 'Advances') {
+  if (!n) return
+  check(n > 0 && n <= o.paid - o.refunded)
+  o.refunded += n
+  o.pay = 'refund pending'
+  post(d, o.id, from, 'Refund payable', n, o.currency, o.fx)
+  row(d, 'refund', o.owner, { order: o.id, amount: String(n), attempt: '0' }, 'queued', 0, 'jobs')
 }
-export function cancel(d:Data,o:Order,index=-1,expired=false){
- check(o.status==='holding'||o.status==='confirmed')
- const active=o.lines.filter(l=>l.phase==='allocated'||l.phase==='held')
- const chosen=index<0?active:active.filter(l=>o.lines.indexOf(l)===index)
- check(chosen.length&&(o.status==='confirmed'||index===-1)&&chosen.every(l=>['received','supplier','delay'].includes(o.parcels[l.parcel].stage)))
- let amount=0
- for(const l of chosen){const v=d.variants[l.sku];v[l.phase==='held'?'held':'allocated']-=l.qty;v[l.pre?'incoming':'available']+=l.qty;l.phase='cancelled';amount+=l.refund}
- const total=o.lines.every(l=>l.phase==='cancelled')
- if(total){o.status=expired?'expired':'cancelled';amount=o.total;const k=o.wrap==='box'?'standard':o.wrap;d.cfg[k]=String(+d.cfg[k]+o.parcels.length)}
- o.total-=amount;o.due=Math.min(o.due,o.total)
- refund(d,o,Math.max(0,o.paid-o.refunded-o.total))
- note(d,o,total?o.status:'partial cancellation')
+export function cancel(d: Data, o: Order, index = -1, expired = false) {
+  check(o.status === 'holding' || o.status === 'confirmed')
+  const active = o.lines.filter((l) => l.phase === 'allocated' || l.phase === 'held')
+  const chosen = index < 0 ? active : active.filter((l) => o.lines.indexOf(l) === index)
+  check(
+    chosen.length &&
+      (o.status === 'confirmed' || index === -1) &&
+      chosen.every((l) => ['received', 'supplier', 'delay'].includes(o.parcels[l.parcel].stage)),
+  )
+  let amount = 0
+  for (const l of chosen) {
+    const v = d.variants[l.sku]
+    v[l.phase === 'held' ? 'held' : 'allocated'] -= l.qty
+    v[l.pre ? 'incoming' : 'available'] += l.qty
+    l.phase = 'cancelled'
+    amount += l.refund
+  }
+  const total = o.lines.every((l) => l.phase === 'cancelled')
+  if (!total) {
+    const parcel = chosen[0].parcel
+    if (o.parcels.length > 1 && !o.lines.some((l) => l.parcel === parcel && l.phase !== 'cancelled')) {
+      const charges = Math.min(o.route.rate, o.shipping)
+      amount += charges
+      o.shipping -= charges
+      o.parcels[parcel].stage = 'cancelled'
+      d.cfg.standard = String(+d.cfg.standard + 1)
+    }
+  }
+  if (total) {
+    const redemption = all(d.rows).find(
+      (r) =>
+        r.kind === 'redemption' &&
+        r.owner === o.owner &&
+        r.data.source === o.attr &&
+        r.state !== 'released',
+    )
+    if (redemption?.state === 'reserved') redemption.state = 'claimed'
+    o.status = expired ? 'expired' : 'cancelled'
+    amount = o.total
+    const k = o.wrap === 'box' ? 'standard' : o.wrap
+    d.cfg[k] = String(+d.cfg[k] + o.parcels.filter((p) => p.stage !== 'cancelled').length)
+  }
+  o.total -= amount
+  o.due = Math.min(o.due, o.total)
+  refund(d, o, Math.max(0, o.paid - o.refunded - o.total))
+  note(d, o, total ? o.status : 'partial cancellation')
 }
-export type Callback={event:string,order:string,amount:number,currency:Currency,status:'paid'|'failed'|'pending',reference:string}
-export const sign=(raw:string,secret:string)=>createHmac('sha256',secret).update(raw).digest('hex')
-export function signed(raw:string,sig:string,secret:string){
-check(secret.length>=32&&/^[a-f0-9]{64}$/.test(sig)&&timingSafeEqual(Buffer.from(sig),Buffer.from(sign(raw,secret))),'Signature')
+export type Callback = {
+  event: string
+  order: string
+  amount: number
+  currency: Currency
+  status: 'paid' | 'failed' | 'pending'
+  reference: string
 }
-export function callback(d:Data,e:Callback,now=Date.now()){
- expire(d,now)
- const o=d.orders[e.order];check(o&&o.currency===e.currency&&o.method!=='cod')
- if(all(d.events).some(r=>r.data.event===e.event||(r.state==='paid'&&r.data.reference===e.reference)))return
- row(d,'provider',o.owner,{order:o.id,event:e.event,reference:e.reference},e.status,0,'events',now)
- if(e.status!=='paid'){if(e.status==='failed'&&o.status==='holding')cancel(d,o);return}
- check(Number.isSafeInteger(e.amount)&&e.amount>0)
- if(o.status==='holding'&&e.amount===o.due||o.status==='confirmed'&&e.amount===o.total-o.paid){
- o.paid+=e.amount
- post(d,o.id,o.method==='bank'?'Bank':'Processor','Advances',e.amount,o.currency,o.fx)
- if(o.status==='holding')confirm(d,o,now);else{o.pay='paid';note(d,o,'balance paid',now)}
- }else{
- post(d,o.id,'Suspense cash','Refund payable',e.amount,o.currency,o.fx)
- row(d,'refund',o.owner,{order:o.id,amount:String(e.amount),attempt:'0',exception:'late or unmatched'},'queued',0,'jobs')
- }
+export const sign = (raw: string, secret: string) =>
+  createHmac('sha256', secret).update(raw).digest('hex')
+export function signed(raw: string, sig: string, secret: string) {
+  check(
+    secret.length >= 32 &&
+      /^[a-f0-9]{64}$/.test(sig) &&
+      timingSafeEqual(Buffer.from(sig), Buffer.from(sign(raw, secret))),
+    'Signature',
+  )
 }
-export function proof(d:Data,u:string,order:string,digest:string){
-const o=own(d.orders[order],u)
-check(o.status==='holding'&&o.method==='bank'&&!o.receipt&&!all(d.events).some(r=>r.data.digest===digest))
-row(d,'receipt',u,{order,digest},'review',0,'events');o.receipt=digest;o.pay='review'
+export function callback(d: Data, e: Callback, now = Date.now()) {
+  expire(d, now)
+  const o = d.orders[e.order]
+  check(o && o.currency === e.currency && o.method !== 'cod')
+  if (
+    all(d.events).some(
+      (r) => r.data.event === e.event || (r.state === 'paid' && r.data.reference === e.reference),
+    )
+  )
+    return
+  row(
+    d,
+    'provider',
+    o.owner,
+    { order: o.id, event: e.event, reference: e.reference },
+    e.status,
+    0,
+    'events',
+    now,
+  )
+  if (e.status !== 'paid') {
+    if (e.status === 'failed' && o.status === 'holding') cancel(d, o)
+    return
+  }
+  check(Number.isSafeInteger(e.amount) && e.amount > 0)
+  if (
+    (o.status === 'holding' && e.amount === o.due) ||
+    (o.status === 'confirmed' && e.amount === o.total - o.paid)
+  ) {
+    o.paid += e.amount
+    post(d, o.id, o.method === 'bank' ? 'Bank' : 'Processor', 'Advances', e.amount, o.currency, o.fx)
+    if (o.status === 'holding') confirm(d, o, now)
+    else {
+      o.pay = 'paid'
+      note(d, o, 'balance paid', now)
+    }
+  } else {
+    post(d, o.id, 'Suspense cash', 'Refund payable', e.amount, o.currency, o.fx)
+    row(
+      d,
+      'refund',
+      o.owner,
+      { order: o.id, amount: String(e.amount), attempt: '0', exception: 'late or unmatched' },
+      'queued',
+      0,
+      'jobs',
+    )
+  }
 }
-export const journey=['received','supplier','warehouse','inbound','arrived','packing','courier','delivered']
-export function progress(d:Data,o:Order,i:number,stage:string,msg='',at=Date.now()){
-const p=o.parcels[i],lines=o.lines.filter(l=>l.parcel===i&&l.phase==='allocated')
-check(p&&lines.length&&o.status==='confirmed')
-const route=lines.some(l=>l.pre)?journey:['received','packing','courier','delivered']
-if(stage==='delay'){check(msg);p.eta+=day; p.history.push({at,stage,note:msg});note(d,o,stage);return}
-check(route[route.indexOf(p.stage)+1]===stage)
-if(stage==='courier')check(o.method==='cod'||o.paid-o.refunded>=o.total||!lines.some(l=>l.pre))
-if(stage==='supplier'&&o.start==='supplier')p.eta=at+(+d.cfg.days+o.route.days)*day
-p.history.push({at,stage,note:msg});p.stage=stage;note(d,o,stage)
-if(stage!=='delivered')return
-for(const l of lines){
- const a=d.variants[l.sku];a.allocated-=l.qty;l.phase='delivered'
- post(d,o.id,'COGS','Inventory',l.cost*l.qty,o.currency,o.fx)
- post(d,o.id,o.method==='cod'?'COD receivable':'Advances','Revenue',l.price*l.qty,o.currency,o.fx)
- post(d,o.id,'Discounts',o.method==='cod'?'COD receivable':'Advances',l.price*l.qty-l.refund,o.currency,o.fx)
- const reward=row(d,'points',o.owner,{order:o.id,sku:l.sku,n:String(Math.floor(l.refund/(o.currency==='LYD'?1000:100)*+d.cfg.points))},'earned',at+day*+d.cfg.expiry)
- reward.at=at
- const pass=row(d,'passport',o.owner,{sku:l.sku,order:o.id,card:String(all(d.rows).filter(r=>r.kind==='passport').length+1)},'owned',at+day*730)
- pass.at=at
+export function proof(d: Data, u: string, order: string, digest: string) {
+  const o = own(d.orders[order], u)
+  check(
+    o.status === 'holding' &&
+      o.method === 'bank' &&
+      !o.receipt &&
+      !all(d.events).some((r) => r.data.digest === digest),
+  )
+  row(d, 'receipt', u, { order, digest }, 'review', 0, 'events')
+  o.receipt = digest
+  o.pay = 'review'
 }
-if(o.lines.every(l=>l.phase!=='allocated')){
- o.status='complete'
- for(const [key,n] of [['Shipping',o.shipping],['Tax payable',o.tax],['Wrapping',o.pack]] as const)post(d,o.id,o.method==='cod'?'COD receivable':'Advances',key,n,o.currency,o.fx)
- post(d,o.id,'Packaging','Supplies',base(3000,o.currency,o.fx)*o.parcels.length,o.currency,o.fx)
- if(o.attr)row(d,'attribution',o.owner,{order:o.id,source:o.attr},'pending',at+day*+d.cfg.returns)
+export const journey = [
+  'received',
+  'supplier',
+  'warehouse',
+  'inbound',
+  'arrived',
+  'packing',
+  'courier',
+  'delivered',
+]
+export function progress(d: Data, o: Order, i: number, stage: string, msg = '', at = Date.now()) {
+  const p = o.parcels[i],
+    lines = o.lines.filter((l) => l.parcel === i && l.phase === 'allocated')
+  check(p && lines.length && o.status === 'confirmed')
+  if (o.wrap === 'gift')
+    check(
+      all(d.rows).some(
+        (r) => r.kind === 'recipient' && r.data.order === o.id && r.state === 'ready' && r.until > at,
+      ),
+    )
+  const route = lines.some((l) => l.pre) ? journey : ['received', 'packing', 'courier', 'delivered']
+  if (stage === 'delay') {
+    check(msg)
+    p.eta += day
+    p.history.push({ at, stage, note: msg })
+    note(d, o, stage)
+    return
+  }
+  check(route[route.indexOf(p.stage) + 1] === stage)
+  if (stage === 'courier')
+    check(o.method === 'cod' || o.paid - o.refunded >= o.total || !lines.some((l) => l.pre))
+  if (stage === 'supplier' && o.start === 'supplier') p.eta = at + (+d.cfg.days + o.route.days) * day
+  p.history.push({ at, stage, note: msg })
+  p.stage = stage
+  note(d, o, stage)
+  if (stage !== 'delivered') return
+  for (const l of lines) {
+    const a = d.variants[l.sku]
+    a.allocated -= l.qty
+    l.phase = 'delivered'
+    const lots = all(d.rows).some((r) => r.kind === 'lot' && r.data.sku === l.sku)
+    l.issuedCost = lots ? base(issue(d, l.sku, l.qty), o.currency, o.fx) : l.cost * l.qty
+    post(d, o.id, 'COGS', 'Inventory', l.issuedCost, o.currency, o.fx)
+    post(
+      d,
+      o.id,
+      o.method === 'cod' ? 'COD receivable' : 'Advances',
+      'Revenue',
+      l.price * l.qty,
+      o.currency,
+      o.fx,
+    )
+    post(
+      d,
+      o.id,
+      'Discounts',
+      o.method === 'cod' ? 'COD receivable' : 'Advances',
+      l.price * l.qty - l.refund,
+      o.currency,
+      o.fx,
+    )
+    const reward = row(
+      d,
+      'points',
+      o.owner,
+      {
+        order: o.id,
+        sku: l.sku,
+        n: String(Math.floor((l.refund / (o.currency === 'LYD' ? 1000 : 100)) * +d.cfg.points)),
+      },
+      'earned',
+      at + day * +d.cfg.expiry,
+    )
+    reward.at = at
+    for (let i = 0; i < l.qty; i++) {
+      const sequence = all(d.rows).filter((r) => r.kind === 'passport').length
+      const edition = ['NYC', 'Tripoli', 'Basketball', 'Baseball', 'Summer', 'Winter', 'Drop'][
+        sequence % 7
+      ]
+      const pass = row(
+        d,
+        'passport',
+        o.owner,
+        { sku: l.sku, batch: a.batch, chart: a.chart, order: o.id, edition, card: String(sequence + 1) },
+        'owned',
+        at + day * 730,
+      )
+      pass.at = at
+      const set = new Set(
+        all(d.rows)
+          .filter((r) => r.kind === 'passport' && r.owner === o.owner && r.state === 'owned')
+          .map((r) => r.data.edition),
+      )
+      if (
+        set.size === 7 &&
+        !all(d.rows).some((r) => r.kind === 'points' && r.owner === o.owner && r.data.reward === 'set')
+      )
+        row(
+          d,
+          'points',
+          o.owner,
+          { order: o.id, sku: l.sku, n: '21', reward: 'set' },
+          'earned',
+          at + day * +d.cfg.expiry,
+        )
+    }
+  }
+  if (o.lines.every((l) => l.phase !== 'allocated')) {
+    o.status = 'complete'
+    for (const [key, n] of [
+      ['Shipping', o.shipping],
+      ['Tax payable', o.tax],
+      ['Wrapping', o.pack],
+    ] as const)
+      post(d, o.id, o.method === 'cod' ? 'COD receivable' : 'Advances', key, n, o.currency, o.fx)
+    const sent = o.parcels.filter((p) => p.stage !== 'cancelled').length
+    if (!o.shipping) post(d, o.id, 'Subsidy', 'Carrier payable', o.route.rate * sent, o.currency, o.fx)
+    post(d, o.id, 'Packaging', 'Supplies', base(3000, o.currency, o.fx) * sent, o.currency, o.fx)
+    if (o.attr)
+      row(
+        d,
+        'attribution',
+        o.owner,
+        { order: o.id, source: o.attr },
+        'pending',
+        at + day * +d.cfg.returns,
+      )
+  }
 }
+export function settle(d: Data, o: Order, fee = 0) {
+  check(o.status === 'complete' && o.method === 'cod' && !o.paid && fee >= 0 && fee < o.total)
+  post(d, o.id, 'Bank', 'COD receivable', o.total - fee, o.currency, o.fx)
+  post(d, o.id, 'Fees', 'COD receivable', fee, o.currency, o.fx)
+  o.paid = o.total
+  o.pay = 'settled'
+  note(d, o, 'settled')
 }
-export function settle(d:Data,o:Order,fee=0){
-check(o.status==='complete'&&o.method==='cod'&&!o.paid&&fee>=0&&fee<o.total)
-post(d,o.id,'Bank','COD receivable',o.total-fee,o.currency,o.fx);post(d,o.id,'Fees','COD receivable',fee,o.currency,o.fx)
-o.paid=o.total;o.pay='settled';note(d,o,'settled')
+export function receiveReturn(d: Data, o: Order, i: number, exchange = false) {
+  const l = o.lines[i],
+    a = d.variants[l.sku]
+  check(
+    l.phase === 'delivered' &&
+      o.paid >= l.refund &&
+      Date.now() <= o.parcels[l.parcel].history.at(-1)!.at + day * +d.cfg.returns,
+  )
+  a.returned += l.qty
+  l.phase = 'returned'
+  o.returnState = 'inspection'
+  for (const r of all(d.rows).filter((r) => r.data.order === o.id)) {
+    if (r.data.sku === l.sku && r.kind === 'points' && !r.data.reward)
+      row(d, 'points', o.owner, { ...r.data, n: String(-Number(r.data.n)) }, 'reversal', r.until)
+    if (r.data.sku === l.sku && r.kind === 'passport') r.state = 'returned'
+    if (r.kind === 'attribution') r.state = 'reversed'
+  }
+  const awarded = all(d.rows).find(
+    (r) => r.owner === o.owner && r.kind === 'points' && r.data.reward === 'set' && r.state === 'earned',
+  )
+  const remaining = new Set(
+    all(d.rows)
+      .filter((r) => r.owner === o.owner && r.kind === 'passport' && r.state !== 'returned')
+      .map((r) => r.data.edition),
+  )
+  if (awarded && remaining.size < 7 && !all(d.rows).some((r) => r.data.reverses === awarded.id)) {
+    row(
+      d,
+      'points',
+      o.owner,
+      { order: o.id, n: String(-Number(awarded.data.n)), reverses: awarded.id },
+      'reversal',
+      awarded.until,
+    )
+  }
+  post(d, o.id, 'Quarantine', 'COGS', l.issuedCost ?? l.cost * l.qty, o.currency, o.fx)
+  refund(d, o, l.refund, 'Returns')
+  if (exchange) row(d, 'exchange', o.owner, { order: o.id, sku: l.sku }, 'replacement required')
 }
-export function receiveReturn(d:Data,o:Order,i:number,exchange=false){
-const l=o.lines[i],a=d.variants[l.sku]
-check(l.phase==='delivered'&&o.paid>=l.refund&&Date.now()<=o.parcels[l.parcel].history.at(-1)!.at+day*+d.cfg.returns)
-a.returned+=l.qty;l.phase='returned';o.returnState='inspection'
-for(const r of all(d.rows).filter(r=>r.data.order===o.id)){
- if(r.data.sku===l.sku&&r.kind==='points')row(d,'points',o.owner,{...r.data,n:String(-Number(r.data.n))},'reversal',r.until)
- if(r.data.sku===l.sku&&r.kind==='passport')r.state='returned'
- if(r.kind==='attribution')r.state='reversed'
+export function points(d: Data, u: string, at = Date.now()) {
+  return all(d.rows)
+    .filter((r) => r.kind === 'points' && r.owner === u && r.until > at)
+    .reduce((s, r) => s + +r.data.n, 0)
 }
-post(d,o.id,'Quarantine','COGS',l.cost*l.qty,o.currency,o.fx)
-refund(d,o,l.refund,'Returns')
-if(exchange)row(d,'exchange',o.owner,{order:o.id,sku:l.sku},'replacement required')
+export function tier(d: Data, u: string) {
+  return d.cfg.tiers.split(',').filter((n) => points(d, u) >= +n).length - 1
 }
-export function points(d:Data,u:string,at=Date.now()){return all(d.rows).filter(r=>r.kind==='points'&&r.owner===u&&r.until>at).reduce((s,r)=>s+ +r.data.n,0)}
-export function tier(d:Data,u:string){return d.cfg.tiers.split(',').filter(n=>points(d,u)>=+n).length-1}
-export function job(d:Data,key:string,success:boolean,now=Date.now()){
-const r=d.jobs[key];check(r?.state==='queued'&&r.until<=now)
-if(!success){const n=+r.data.attempt+1;r.data.attempt=String(n);r.until=now+2**n*1000;if(n>=4)r.state='failed';return}
-const o=d.orders[r.data.order]
-if(r.kind==='refund'){
- post(d,o.id,'Refund payable',r.data.exception?'Suspense cash':o.method==='card'?'Processor':'Bank',+r.data.amount,o.currency,o.fx)
- if(!r.data.exception)o.pay='refunded'
+export function job(d: Data, key: string, success: boolean, now = Date.now()) {
+  const r = d.jobs[key]
+  check(r?.state === 'queued' && r.until <= now)
+  if (!success) {
+    const n = +r.data.attempt + 1
+    r.data.attempt = String(n)
+    r.until = now + 2 ** n * 1000
+    if (n >= 4) r.state = 'failed'
+    return
+  }
+  const o = d.orders[r.data.order]
+  if (r.kind === 'refund') {
+    post(
+      d,
+      o.id,
+      'Refund payable',
+      r.data.exception ? 'Suspense cash' : ['bank', 'cod'].includes(o.method) ? 'Bank' : 'Processor',
+      +r.data.amount,
+      o.currency,
+      o.fx,
+    )
+    if (!r.data.exception) o.pay = 'refunded'
+  }
+  r.state = 'done'
 }
-r.state='done'
+export function drift(d: Data) {
+  return all(d.variants)
+    .filter(
+      (v) =>
+        ['held', 'allocated'].some(
+          (k) =>
+            v[k as 'held' | 'allocated'] !==
+            all(d.orders)
+              .flatMap((o) => o.lines)
+              .filter((l) => l.sku === v.id && l.phase === k)
+              .reduce((a, l) => a + l.qty, 0),
+        ) || Math.min(v.available, v.held, v.allocated, v.returned, v.damaged, v.incoming) < 0,
+    )
+    .map((v) => v.id)
 }
-export function drift(d:Data){
-return all(d.variants).filter(v=>['held','allocated'].some(k=>v[k as 'held'|'allocated']!==all(d.orders).flatMap(o=>o.lines).filter(l=>l.sku===v.id&&l.phase===k).reduce((a,l)=>a+l.qty,0))||Math.min(v.available,v.held,v.allocated,v.returned,v.damaged,v.incoming)<0).map(v=>v.id)
-}
-

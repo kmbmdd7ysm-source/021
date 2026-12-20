@@ -1,52 +1,112 @@
-import {all,check,get,hash,id,row,type Data,type Variant,type Dict} from './model.ts'
-export type Locale='ar'|'en'
-export type Projection=Pick<Variant,'id'|'name'|'price'|'media'|'mode'|'size'|'available'>
-export type CatalogResponse={tenant:'021',variants:Projection[]}
+import { all, check, get, hash, id, row, type Data, type Variant, type Dict } from './model.ts'
+export type Locale = 'ar' | 'en'
+export type Projection = Pick<Variant, 'id' | 'name' | 'price' | 'media' | 'mode' | 'size' | 'available'>
+export type CatalogResponse = { tenant: '021'; variants: Projection[] }
 export class CVClient {
- private origin:string
- constructor(origin:string){const url=new URL(origin);check(['localhost','127.0.0.1'].includes(url.hostname)||url.protocol==='https:');this.origin=url.origin}
- async catalog():Promise<CatalogResponse>{
- const res=await fetch(this.origin+'/api/v1/catalog',{headers:{'x-cv-brand-id':'021'},redirect:'error',signal:AbortSignal.timeout(5000)})
- check(res.ok)
- const data=await res.json() as CatalogResponse
- check(data.tenant==='021'&&data.variants.every(v=>v.id&&Number.isSafeInteger(v.price.LYD)))
- return data
- }
+  private origin: string
+  constructor(origin: string) {
+    const url = new URL(origin)
+    check(['localhost', '127.0.0.1'].includes(url.hostname) || url.protocol === 'https:')
+    this.origin = url.origin
+  }
+  async catalog(): Promise<CatalogResponse> {
+    const res = await fetch(this.origin + '/api/v1/catalog', {
+      headers: { 'x-cv-brand-id': '021' },
+      redirect: 'error',
+      signal: AbortSignal.timeout(5000),
+    })
+    check(res.ok)
+    const data = (await res.json()) as CatalogResponse
+    check(data.tenant === '021' && data.variants.every((v) => v.id && Number.isSafeInteger(v.price.LYD)))
+    return data
+  }
 }
-export function join(d:Data,u:string){
-const p=get(d,u)
-check(!p.member);p.member=true
-const key=id()+id()
-row(d,'identity',u,{digest:hash(key)},'active')
-return key
+export function join(d: Data, u: string) {
+  const p = get(d, u)
+  check(!p.member)
+  p.member = true
+  const key = id() + id()
+  row(d, 'identity', u, { digest: hash(key) }, 'active')
+  return key
 }
-export function merge(d:Data,u:string,key:string){
-const p=get(d,u),record=all(d.rows).find(r=>r.kind==='identity'&&r.data.digest===hash(key)&&r.state==='active')
-check(!p.member&&record&&record.owner!==u&&key.length===48,'Check your private key / راجع رمز الدخول')
-const buyer=get(d,record.owner)
-check(!all(d.orders).some(o=>[record.owner,u].includes(o.owner)&&o.status==='holding'))
-const quantities:Dict<number>={}
-for(const {sku,qty} of buyer.bag.concat(p.bag))quantities[sku]=(quantities[sku]||0)+qty
-buyer.bag=Object.entries(quantities).map(([sku,qty])=>({sku,qty}))
-buyer.likes=[...new Set([...buyer.likes,...p.likes])]
-p.bag=[];p.likes=[]
-for(const o of all(d.orders))if(o.owner===u)o.owner=record.owner
-for(const r of all(d.rows))if(r.owner===u)r.owner=record.owner
-return record.owner
+export function merge(d: Data, u: string, key: string) {
+  const p = get(d, u),
+    record = all(d.rows).find(
+      (r) => r.kind === 'identity' && r.data.digest === hash(key) && r.state === 'active',
+    )
+  check(
+    !p.member && record && record.owner !== u && key.length === 48,
+    'Check your private key / راجع رمز الدخول',
+  )
+  const buyer = get(d, record.owner)
+  check(!all(d.orders).some((o) => [record.owner, u].includes(o.owner) && o.status === 'holding'))
+  const quantities: Dict<number> = {}
+  for (const { sku, qty } of buyer.bag.concat(p.bag)) quantities[sku] = (quantities[sku] || 0) + qty
+  buyer.bag = Object.entries(quantities).map(([sku, qty]) => ({ sku, qty }))
+  buyer.likes = [...new Set([...buyer.likes, ...p.likes])]
+  p.bag = []
+  p.likes = []
+  for (const o of all(d.orders)) if (o.owner === u) o.owner = record.owner
+  for (const r of all(d.rows)) if (r.owner === u) r.owner = record.owner
+  return record.owner
 }
-export function metadata(domain:string,path:string,lang:Locale,v?:Variant,approved=false){
-const publicPath=/^(|shop|ready|new|collections|care|fit|shipping|story|product\/[A-Za-z0-9-]+)$/.test(path)
-if(!approved||!publicPath)return ''
-const origin=new URL(domain);check(origin.protocol==='https:'&&origin.origin===domain)
-const route=(l:string)=>domain+'/'+l+'/'+path,here=route(lang)
-const links='<link rel="canonical" href="'+here+'">'+['ar','en'].map(l=>'<link rel="alternate" hreflang="'+l+'" href="'+route(l)+'">').join('')
-if(!v)return links
-const label=v.name[lang==='en'?0:1]
-const offers=['LYD','USD'].map(c=>({'@type':'Offer',url:here,priceCurrency:c,price:c==='LYD'?(v.price.LYD/1000).toFixed(3):(v.price.USD/100).toFixed(2),availability:'https://schema.org/'+(v.mode==='pre'&&v.incoming?'PreOrder':v.mode==='ready'&&v.available?'InStock':'OutOfStock')}))
-return links+'<script type="application/ld+json">'+JSON.stringify({'@context':'https://schema.org','@graph':[{'@type':'Product',name:label,sku:v.id,image:domain+v.media[0],offers},{'@type':'BreadcrumbList',itemListElement:[{'@type':'ListItem',position:1,name:lang==='en'?'Shop':'المتجر',item:domain+'/'+lang+'/shop'},{'@type':'ListItem',position:2,name:label,item:here}]}]}).replaceAll('<','\\u003c')+'</script>'
+export function metadata(domain: string, path: string, lang: Locale, v?: Variant, approved = false) {
+  const publicPath =
+    /^(|shop|ready|new|collections|care|fit|shipping|story|product\/[A-Za-z0-9-]+)$/.test(path)
+  if (!approved || !publicPath) return ''
+  const origin = new URL(domain)
+  check(origin.protocol === 'https:' && origin.origin === domain)
+  const route = (l: string) => domain + '/' + l + '/' + path,
+    here = route(lang)
+  const links =
+    '<link rel="canonical" href="' +
+    here +
+    '">' +
+    ['ar', 'en']
+      .map((l) => '<link rel="alternate" hreflang="' + l + '" href="' + route(l) + '">')
+      .join('')
+  if (!v) return links
+  const label = v.name[lang === 'en' ? 0 : 1]
+  const offers = ['LYD', 'USD'].map((c) => ({
+    '@type': 'Offer',
+    url: here,
+    priceCurrency: c,
+    price: c === 'LYD' ? (v.price.LYD / 1000).toFixed(3) : (v.price.USD / 100).toFixed(2),
+    availability:
+      'https://schema.org/' +
+      (v.mode === 'pre' && v.incoming
+        ? 'PreOrder'
+        : v.mode === 'ready' && v.available
+          ? 'InStock'
+          : 'OutOfStock'),
+  }))
+  return (
+    links +
+    '<script type="application/ld+json">' +
+    JSON.stringify({
+      '@context': 'https://schema.org',
+      '@graph': [
+        { '@type': 'Product', name: label, sku: v.id, image: domain + v.media[0], offers },
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            {
+              '@type': 'ListItem',
+              position: 1,
+              name: lang === 'en' ? 'Shop' : 'المتجر',
+              item: domain + '/' + lang + '/shop',
+            },
+            { '@type': 'ListItem', position: 2, name: label, item: here },
+          ],
+        },
+      ],
+    }).replaceAll('<', '\\u003c') +
+    '</script>'
+  )
 }
-export function sitemap(domain:string,paths:string[],approved=false){
-const nodes=paths.filter(p=>metadata(domain,p,'en',undefined,approved)).flatMap(p=>['en','ar'].map(l=>'<url><loc>'+domain+'/'+l+'/'+p+'</loc></url>'))
-return '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+nodes.join('')+'</urlset>'
+export function sitemap(domain: string, paths: string[], approved = false) {
+  const nodes = paths
+    .filter((p) => metadata(domain, p, 'en', undefined, approved))
+    .flatMap((p) => ['en', 'ar'].map((l) => '<url><loc>' + domain + '/' + l + '/' + p + '</loc></url>'))
+  return '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + nodes.join('') + '</urlset>'
 }
-

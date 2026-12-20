@@ -1,180 +1,480 @@
-import {join,merge} from './contracts.ts'
-import {pgAdapter} from './pg.ts'
+import { visible } from './releases.ts'
+import { payQuote, reselect, settleGift } from './service.ts'
+import { join, merge } from './contracts.ts'
+import { pgAdapter } from './pg.ts'
 import express from 'express'
 import helmet from 'helmet'
-import {rateLimit} from 'express-rate-limit'
+import { rateLimit } from 'express-rate-limit'
 import fs from 'node:fs'
 import sharp from 'sharp'
-import {z} from 'zod'
-import {Secret,TOTP} from 'otpauth'
-import {store} from './store.ts'
-import {all,check,day,hash,id,own,Problem,row} from './model.ts'
-import {add,callback,cancel,expire,hold,proof,sign,signed} from './commerce.ts'
-import {home,commerce} from './shop.ts'
-import {context,e,shell,field} from './ui.ts'
-import {extra,action} from './features.ts'
+import { z } from 'zod'
+import { Secret, TOTP } from 'otpauth'
+import { store } from './store.ts'
+import { all, check, day, hash, id, own, Problem, row } from './model.ts'
+import { add, callback, cancel, expire, hold, proof, sign, signed } from './commerce.ts'
+import { home, commerce } from './shop.ts'
+import { context, e, shell, field } from './ui.ts'
+import { extra, action } from './features.ts'
 import bwip from 'bwip-js'
-import {notify,rewards,rotate} from './operations.ts'
-import {office,operate} from './office.ts'
+import { notify, rewards, rotate } from './operations.ts'
+import { office, operate } from './office.ts'
 import QRCode from 'qrcode'
-if(process.env.NODE_ENV==='production')throw Error('Fixture environment only')
-const root=process.env.TEST_LAB==='1'?'runtime/test':'runtime/021'
-fs.mkdirSync(root,{recursive:true,mode:0o700})
-function secret(name:string,value:string){
-const f=root+'/'+name
-if(!fs.existsSync(f))fs.writeFileSync(f,value,{mode:0o600})
-return fs.readFileSync(f,'utf8').trim()
+if (process.env.NODE_ENV === 'production') throw Error('Fixture environment only')
+const root = process.env.TEST_LAB === '1' ? 'runtime/test' : 'runtime/021'
+fs.mkdirSync(root, { recursive: true, mode: 0o700 })
+function secret(name: string, value: string) {
+  const f = root + '/' + name
+  if (!fs.existsSync(f)) fs.writeFileSync(f, value, { mode: 0o600 })
+  return fs.readFileSync(f, 'utf8').trim()
 }
-const key=secret('session',id()+id()),hook=secret('provider',id()+id())
-const otp=new TOTP({issuer:'CV 021 LAB',label:'Owner',secret:secret('otp',new Secret().base32)})
-const {tx}=process.env.CV021_STAGE_URL?pgAdapter(process.env.CV021_STAGE_URL):await store(root+'/data')
-const app=express()
+const key = secret('session', id() + id()),
+  hook = secret('provider', id() + id())
+const otp = new TOTP({
+  issuer: 'CV 021 LAB',
+  label: 'Owner',
+  secret: secret('otp', new Secret().base32),
+})
+const database = process.env.CV021_STAGE_URL
+  ? pgAdapter(process.env.CV021_STAGE_URL)
+  : await store(root + '/data')
+const { tx } = database
+const app = express()
 app.disable('x-powered-by')
-app.use((req,res,next)=>{if(req.get('x-cv-brand-id')&&!['021','BR-021'].includes(req.get('x-cv-brand-id')!))return res.sendStatus(403);next()})
-app.use(helmet({contentSecurityPolicy:{directives:{'upgrade-insecure-requests':null,'img-src':["'self'","data:","blob:"],'media-src':["'self'","blob:"],'worker-src':["'self'","blob:"],'script-src':["'self'","'wasm-unsafe-eval'"]}},strictTransportSecurity:false,referrerPolicy:{policy:'no-referrer'}}))
-app.use((_req,res,next)=>{res.set('Permissions-Policy','camera=(self), microphone=(), geolocation=(self)').set('X-Robots-Tag','noindex, nofollow');next()})
-app.use(express.static('public',{maxAge:'1h',index:false}))
-app.get('/robots.txt',(_,res)=>res.type('txt').send('User-agent: *\nDisallow: /'))
-app.get('/sitemap.xml',(_,res)=>res.type('xml').send('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>'))
-app.get('/',(_,res)=>res.redirect('/en/'))
-app.use(rateLimit({limit:300,windowMs:60000}),express.urlencoded({extended:false,limit:'5mb',parameterLimit:90}))
-const schema=z.record(z.string().regex(/^[\w-]{1,50}$/),z.string().max(4200))
-const event=z.strictObject({event:z.string().min(1),reference:z.string().min(1),order:z.string(),currency:z.enum(['LYD','USD']),amount:z.number().int().positive(),status:z.enum(['paid','pending','failed'])})
-app.post('/api/v1/events',express.text({type:'application/json',limit:'16kb'}),async(req,res)=>{
- signed(req.body,req.get('x-signature')||'',hook)
- const ev=event.parse(JSON.parse(req.body));await tx(d=>callback(d,ev));res.sendStatus(204)
+app.use((req, res, next) => {
+  if (req.get('x-cv-brand-id') && !['021', 'BR-021'].includes(req.get('x-cv-brand-id')!))
+    return res.sendStatus(403)
+  next()
 })
-const roleSet=new Set(['owner','marketing','finance','warehouse','purchasing','service','fulfillment','partner'])
-const cookie='cv021'
-function session(req:express.Request,res:express.Response){
- const cookies=Object.fromEntries((req.get('cookie')||'').split(';').map(x=>x.trim().split('=')))
- const [who,mac]=(cookies[cookie]||'').split('.')
- const u=who&&mac===sign(who,key)?who:id()
- const secure=req.secure||req.get('x-forwarded-proto')==='https'
- const options={secure,httpOnly:true,sameSite:'lax' as const,path:'/'}
- if(u!==who)res.cookie(cookie,u+'.'+sign(u,key),{...options,maxAge:30*day})
- const [role,staff,exp,signature]=(cookies.cv021staff||'').split('.')
- const valid=roleSet.has(role)&&Number(exp)>Date.now()&&signature===sign([u,role,staff,exp].join(':'),key)
- res.set('Cache-Control','private, no-store')
- return {u,role:valid?role:'',staff:valid?staff:'',csrf:sign('csrf:'+u,key),options}
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        'upgrade-insecure-requests': null,
+        'img-src': ["'self'", 'data:', 'blob:'],
+        'media-src': ["'self'", 'blob:'],
+        'worker-src': ["'self'", 'blob:'],
+        'script-src': ["'self'", "'wasm-unsafe-eval'"],
+      },
+    },
+    strictTransportSecurity: false,
+    referrerPolicy: { policy: 'no-referrer' },
+  }),
+)
+app.use((_req, res, next) => {
+  res
+    .set('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(self)')
+    .set('X-Robots-Tag', 'noindex, nofollow')
+  next()
+})
+app.use(express.static('public', { maxAge: '1h', index: false }))
+app.get('/robots.txt', (_, res) => res.type('txt').send('User-agent: *\nDisallow: /'))
+app.get('/sitemap.xml', (_, res) =>
+  res.type('xml').send('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>'),
+)
+app.get('/', (_, res) => res.redirect('/en/'))
+app.use(
+  rateLimit({ limit: 300, windowMs: 60000 }),
+  express.urlencoded({ extended: false, limit: '5mb', parameterLimit: 90 }),
+)
+const schema = z.record(z.string().regex(/^[\w-]{1,50}$/), z.string().max(4200))
+const event = z.strictObject({
+  event: z.string().min(1),
+  reference: z.string().min(1),
+  order: z.string(),
+  currency: z.enum(['LYD', 'USD']),
+  amount: z.number().int().positive(),
+  status: z.enum(['paid', 'pending', 'failed']),
+})
+app.post(
+  '/api/v1/events',
+  express.text({ type: 'application/json', limit: '16kb' }),
+  async (req, res) => {
+    signed(req.body, req.get('x-signature') || '', hook)
+    const ev = event.parse(JSON.parse(req.body))
+    await tx((d) => callback(d, ev))
+    res.sendStatus(204)
+  },
+)
+const roleSet = new Set([
+  'owner',
+  'marketing',
+  'finance',
+  'warehouse',
+  'purchasing',
+  'service',
+  'fulfillment',
+  'partner',
+])
+const cookie = 'cv021'
+function session(req: express.Request, res: express.Response) {
+  const cookies = Object.fromEntries(
+    (req.get('cookie') || '').split(';').map((x) => x.trim().split('=')),
+  )
+  const [who, mac] = (cookies[cookie] || '').split('.')
+  const u = who && mac === sign(who, key) ? who : id()
+  const secure = req.secure || req.get('x-forwarded-proto') === 'https'
+  const options = { secure, httpOnly: true, sameSite: 'lax' as const, path: '/' }
+  if (u !== who) res.cookie(cookie, u + '.' + sign(u, key), { ...options, maxAge: 30 * day })
+  const [role, staff, exp, signature] = (cookies.cv021staff || '').split('.')
+  const valid =
+    roleSet.has(role) &&
+    Number(exp) > Date.now() &&
+    signature === sign([u, role, staff, exp].join(':'), key)
+  res.set('Cache-Control', 'private, no-store')
+  return { u, role: valid ? role : '', staff: valid ? staff : '', csrf: sign('csrf:' + u, key), options }
 }
-app.get('/barcode/:value',(req,res)=>{
-check(/^\d{6,18}$/.test(req.params.value))
-res.type('svg').send(bwip.toSVG({bcid:'code128',text:req.params.value,includetext:true,height:12}))
+app.get('/pack/:image', (req, res) => {
+  check(/^(single|double|triple|black|gift)\.png$/.test(req.params.image))
+  res.sendFile(req.params.image, { root: 'brand/pack' })
 })
-app.get('/community/:code',async(req,res)=>{
-const pic=await tx(d=>{const r=all(d.rows).find(r=>r.link===req.params.code&&r.kind==='submission'&&r.state==='approved'&&r.until>Date.now());check(r&&r.data.rights&&r.data.confirmed)
-const f=d.rows[r.data.media];check(f?.kind==='private'&&f.owner===r.owner&&f.until>Date.now());return f.data.body})
-res.set('Cache-Control','no-store').type('image/webp').send(Buffer.from(pic,'base64'))
+app.get('/barcode/:value', (req, res) => {
+  check(/^\d{6,18}$/.test(req.params.value))
+  res
+    .type('svg')
+    .send(bwip.toSVG({ bcid: 'code128', text: req.params.value, includetext: true, height: 12 }))
 })
-app.get('/private/:id',async(req,res)=>{
-const {u,role}=session(req,res)
-const img=await tx(d=>{const r=d.rows[req.params.id];check(r&&r.until>Date.now()&&(
- r.kind==='packing'?r.owner===u&&r.state==='published':r.kind==='private'&&(r.owner===u||role==='owner'||role===r.data.role)))
-return r.data.body})
-res.type('image/webp').send(Buffer.from(img,'base64'))
+app.get('/community/:code', async (req, res) => {
+  const pic = await tx((d) => {
+    const r = all(d.rows).find(
+      (r) =>
+        r.link === req.params.code &&
+        r.kind === 'submission' &&
+        r.state === 'approved' &&
+        r.until > Date.now(),
+    )
+    check(r && r.data.rights && r.data.confirmed)
+    const f = d.rows[r.data.media]
+    check(f?.kind === 'private' && f.owner === r.owner && f.until > Date.now())
+    return f.data.body
+  })
+  res.set('Cache-Control', 'no-store').type('image/webp').send(Buffer.from(pic, 'base64'))
 })
-app.get('/qr/:code',async(req,res)=>{
-const code=req.params.code;check(/^[A-Za-z0-9_-]{24}$/.test(code))
-res.type('png').send(await QRCode.toBuffer('/en/passport/'+code,{width:384,margin:4}))
+app.get('/private/:id', async (req, res) => {
+  const { u, role } = session(req, res)
+  const img = await tx((d) => {
+    const r = d.rows[req.params.id]
+    check(
+      r &&
+        r.until > Date.now() &&
+        (r.kind === 'packing'
+          ? r.owner === u && r.state === 'published'
+          : r.kind === 'private' && (r.owner === u || role === 'owner' || role === r.data.role)),
+    )
+    return r.data.body
+  })
+  res.type('image/webp').send(Buffer.from(img, 'base64'))
 })
-app.get('/api/v1/catalog',async(req,res)=>{
- session(req,res);check(!req.get('x-cv-brand-id')||req.get('x-cv-brand-id')==='021')
- res.json(await tx(d=>({tenant:'021',variants:all(d.variants).map(({id,name,price,media,mode,size,available})=>({id,name,price,media,mode,size,available}))})))
+app.get('/qr/:code', async (req, res) => {
+  const code = req.params.code
+  check(/^[A-Za-z0-9_-]{24}$/.test(code))
+  const base = process.env.CV021_PASSPORT_ORIGIN || ''
+  if (base) check(new URL(base).origin === base && new URL(base).protocol === 'https:')
+  res
+    .set('Cache-Control', 'no-store')
+    .type('png')
+    .send(await QRCode.toBuffer(base + '/en/passport/' + code, { width: 384, margin: 4 }))
 })
-app.get('/api/v1/orders/:id',async(req,res)=>{
- const s=session(req,res);res.json(await tx(d=>own(d.orders[req.params.id],s.u)))
+app.get('/api/v1/catalog', async (req, res) => {
+  const { u } = session(req, res)
+  check(!req.get('x-cv-brand-id') || req.get('x-cv-brand-id') === '021')
+  res.json(
+    await tx((d) => ({
+      tenant: '021',
+      variants: all(visible(d, u, 'catalog').variants).map(
+        ({ id, name, price, media, mode, size, available }) => ({
+          id,
+          name,
+          price,
+          media,
+          mode,
+          size,
+          available,
+        }),
+      ),
+    })),
+  )
 })
-app.get(/^\/(en|ar)(?:\/(.*))?$/,async(req,res)=>{
-const {u,csrf,role,staff}=session(req,res),lang=req.params[0],path=req.params[1]||'',q=schema.parse(req.query)
-const body=await tx(d=>{
-expire(d);rotate(d)
-const c=context(d,u,lang,path,q,csrf,role,staff)
-if(q.src&&/^[a-zA-Z0-9_-]{1,48}$/.test(q.src))c.p.attr=q.src
-if(!path)return home(c)
-if(path==='cv')return role?office(c):shell(c,'Center Vision · 021',c.form('staff',field('otp',c.t('Sandbox authenticator code','رمز التحقق التجريبي')),{},c.t('Continue','متابعة'))+c.form('ticket',field('ticket','CV · 021','','password'),{},c.t('Use Center Vision code','استخدم رمز سنتر فيجن')))
-const html=commerce(c)??extra(c)
-if(path.startsWith('product/')&&d.variants[path.slice(8)]&&c.p.personal)c.p.recent=[path.slice(8),...c.p.recent.filter(x=>x!==path.slice(8))].slice(0,4)
-if(html)return html
-res.status(404);return shell(c,'404',c.a('shop',c.t('Back to the gallery','ارجع للمتجر'),'btn'))
+app.get('/api/v1/orders/:id', async (req, res) => {
+  const s = session(req, res)
+  res.json(await tx((d) => own(d.orders[req.params.id], s.u)))
 })
-res.send(body)
+app.get(/^\/(en|ar)(?:\/(.*))?$/, async (req, res) => {
+  const { u, csrf, role, staff } = session(req, res),
+    lang = req.params[0],
+    path = req.params[1] || '',
+    q = schema.parse(req.query)
+  const body = await tx((d) => {
+    expire(d)
+    rotate(d)
+    const c = context(
+      path === 'cv' && role ? d : visible(d, u, path),
+      u,
+      lang,
+      path,
+      q,
+      csrf,
+      role,
+      staff,
+    )
+    if (q.src && /^[a-zA-Z0-9_-]{1,48}$/.test(q.src) && !c.p.ref && !d.rows[c.p.attr]) c.p.attr = q.src
+    if (!path) return home(c)
+    if (path === 'cv')
+      return role
+        ? office(c)
+        : shell(
+            c,
+            'Center Vision · 021',
+            c.form(
+              'staff',
+              field('otp', c.t('Sandbox authenticator code', 'رمز التحقق التجريبي')),
+              {},
+              c.t('Continue', 'متابعة'),
+            ) +
+              c.form(
+                'ticket',
+                field('ticket', 'CV · 021', '', 'password'),
+                {},
+                c.t('Use Center Vision code', 'استخدم رمز سنتر فيجن'),
+              ),
+          )
+    const html = commerce(c) ?? extra(c)
+    if (path.startsWith('product/') && c.d.variants[path.slice(8)] && c.p.personal)
+      c.p.recent = [path.slice(8), ...c.p.recent.filter((x) => x !== path.slice(8))].slice(0, 4)
+    if (html) return html
+    res.status(404)
+    return shell(c, '404', c.a('shop', c.t('Back to the gallery', 'ارجع للمتجر'), 'btn'))
+  })
+  res.send(body)
 })
-export async function safeImage(data:string){
-check(/^data:image\/(png|jpeg|webp);base64,/.test(data)&&data.length<4000000)
-const file=sharp(Buffer.from(data.split(',')[1],'base64'),{limitInputPixels:16000000,failOn:'warning'})
-const info=await file.metadata()
-check(info.format&&['jpeg','png','webp'].includes(info.format)&&!info.pages)
-return (await file.rotate().resize(1400,1400,{fit:'inside',withoutEnlargement:true}).webp().toBuffer()).toString('base64')
+export async function safeImage(data: string) {
+  check(/^data:image\/(png|jpeg|webp);base64,/.test(data) && data.length < 4000000)
+  const file = sharp(Buffer.from(data.split(',')[1], 'base64'), {
+    limitInputPixels: 16000000,
+    failOn: 'warning',
+  })
+  const info = await file.metadata()
+  check(info.format && ['jpeg', 'png', 'webp'].includes(info.format) && !info.pages)
+  return (
+    await file.rotate().resize(1400, 1400, { fit: 'inside', withoutEnlargement: true }).webp().toBuffer()
+  ).toString('base64')
 }
-app.post('/:lang/do/:action',rateLimit({limit:70,windowMs:60000}),async(req,res)=>{
-const s=session(req,res),{u,role,staff,csrf}=s,lang=String(req.params.lang),act=String(req.params.action)
-check(['ar','en'].includes(lang)&&req.body.csrf===csrf&&req.get('sec-fetch-site')!=='cross-site')
-const file=req.body.photo;delete req.body.photo
-const b=schema.parse(req.body);delete b.csrf;delete b.media
-check(!b.back||/^[a-zA-Z0-9/?_&=+%.-]*$/.test(b.back))
-const back=b.back||'';delete b.back
-if(act==='join'){
-const privateKey=await tx(d=>join(d,u))
-res.type('html').send(await tx(d=>{const c=context(d,u,lang,'account',{},csrf);return shell(c,c.t('Your private access key','رمز الدخول الخاص'),'<p>'+c.t('Save this once. Anyone with it can access your account.','احفظ الرمز توا. أي حد عنده الرمز يقدر يدخل لحسابك.')+'</p><code>'+privateKey+'</code><p>'+c.a('account',c.t('Continue','متابعة'),'btn')+'</p>')}))
-return
-}
-if(act==='logout'){res.clearCookie(cookie);res.clearCookie('cv021staff');return res.redirect(303,'/'+lang+'/')}
-if(act==='login'){
-const owner=await tx(d=>merge(d,u,b.access))
-res.cookie(cookie,owner+'.'+sign(owner,key),{...s.options,maxAge:30*day})
-res.clearCookie('cv021staff')
-return res.redirect(303,'/'+lang+'/account')
-}
-if(act==='staff'||act==='ticket'){
- let r='owner',name='lab-owner',exp=Date.now()+1800000
- if(act==='staff'){check(!process.env.CV021_STAGE_URL);check(otp.validate({token:b.otp,window:0})===0);await tx(d=>{check(d.cfg.lastOtp!==hash(b.otp));d.cfg.lastOtp=hash(b.otp)})}
- else{
- const [raw,sig]=b.ticket.split('.');signed(raw,sig,process.env.CV021_BRIDGE_SECRET||'')
- const ticket=JSON.parse(Buffer.from(raw,'base64url').toString())
- check(ticket.tenant==='021'&&ticket.exp>Date.now()&&roleSet.has(ticket.role)&&/^[\w-]+$/.test(ticket.sub))
- await tx(d=>{check(!d.cfg['used-'+ticket.nonce]);d.cfg['used-'+ticket.nonce]='1'})
- r=ticket.role;name=ticket.sub;exp=Date.now()+5*60000
- }
- res.cookie('cv021staff',[r,name,exp,sign([u,r,name,exp].join(':'),key)].join('.'),{...s.options,sameSite:'strict',maxAge:exp-Date.now()})
- return res.redirect(303,'/'+lang+'/cv')
-}
-if(act==='exit'){res.clearCookie('cv021staff');return res.redirect(303,'/'+lang+'/')}
-const body=file?await safeImage(file):''
-const dest=await tx(d=>{
-expire(d);rotate(d)
-const c=context(d,u,lang,back,{},csrf,role,staff),p=c.p
-if(body){const file=row(d,'private',u,{body,role:act==='proof'?'finance':'service'},'private',Date.now()+30*day);b.media=file.id;if(b.kind==='submission')file.data.role='marketing'}
-if(act==='cv'){operate(c,b);return back}
-if(act==='like'||act==='compare'){
-check(d.variants[b.sku]);const items=act==='like'?p.likes:p.compare
-if(items.includes(b.sku))items.splice(items.indexOf(b.sku),1);else{check(act==='like'||items.length<3);items.push(b.sku)}
-return act==='compare'?'compare':back
-}
-if(act==='add'||act==='bag'){add(d,u,b.sku,act==='add'?1:Number(b.n));return 'bag'}
-if(act==='hold'){check(b.confirmed);return 'order/'+hold(d,u,b).id}
-if(['cancel','sandbox','proof','reorder'].includes(act)){
-const o=own(d.orders[b.order],u)
-if(act==='cancel')cancel(d,o,b.index===undefined?-1:+b.index)
-if(act==='reorder'){for(const l of o.lines)if(l.phase!=='cancelled')add(d,u,l.sku,l.qty);p.address=o.address;p.phone=o.phone;return 'bag?city='+encodeURIComponent(o.route.city)}
-if(act==='proof'){check(body);proof(d,u,o.id,hash(body));d.rows[b.media].data.order=o.id}
-if(act==='sandbox'){
- check(o.method!=='cod'&&(o.method!=='bank'||o.pay==='deposit')&&(o.status==='holding'||o.pay==='deposit'))
- const ev=event.parse({event:id(),reference:o.token+'-'+o.paid,order:o.id,amount:o.status==='holding'?o.due:o.total-o.paid,currency:o.currency,status:b.fail?'failed':'paid'})
- const raw=JSON.stringify(ev);signed(raw,sign(raw,hook),hook);callback(d,ev)
-}
-return 'order/'+o.id
-}
-return action(c,act,b,back)
+app.post('/:lang/do/:action', rateLimit({ limit: 70, windowMs: 60000 }), async (req, res) => {
+  const s = session(req, res),
+    { u, role, staff, csrf } = s,
+    lang = String(req.params.lang),
+    act = String(req.params.action)
+  check(
+    ['ar', 'en'].includes(lang) && req.body.csrf === csrf && req.get('sec-fetch-site') !== 'cross-site',
+  )
+  const file = req.body.photo
+  delete req.body.photo
+  const b = schema.parse(req.body)
+  delete b.csrf
+  delete b.media
+  check(!b.back || /^[a-zA-Z0-9/?_&=+%.-]*$/.test(b.back))
+  const back = b.back || ''
+  delete b.back
+  if (act === 'join') {
+    const privateKey = await tx((d) => join(d, u))
+    res.type('html').send(
+      await tx((d) => {
+        const c = context(d, u, lang, 'account', {}, csrf)
+        return shell(
+          c,
+          c.t('Your private access key', 'رمز الدخول الخاص'),
+          '<p>' +
+            c.t(
+              'Save this once. Anyone with it can access your account.',
+              'احفظ الرمز توا. أي حد عنده الرمز يقدر يدخل لحسابك.',
+            ) +
+            '</p><code>' +
+            privateKey +
+            '</code><p>' +
+            c.a('account', c.t('Continue', 'متابعة'), 'btn') +
+            '</p>',
+        )
+      }),
+    )
+    return
+  }
+  if (act === 'logout') {
+    res.clearCookie(cookie)
+    res.clearCookie('cv021staff')
+    return res.redirect(303, '/' + lang + '/')
+  }
+  if (act === 'login') {
+    const owner = await tx((d) => merge(d, u, b.access))
+    res.cookie(cookie, owner + '.' + sign(owner, key), { ...s.options, maxAge: 30 * day })
+    res.clearCookie('cv021staff')
+    return res.redirect(303, '/' + lang + '/account')
+  }
+  if (act === 'staff' || act === 'ticket') {
+    let r = 'owner',
+      name = 'lab-owner',
+      exp = Date.now() + 1800000
+    if (act === 'staff') {
+      check(!process.env.CV021_STAGE_URL)
+      check(otp.validate({ token: b.otp, window: 0 }) === 0)
+      await tx((d) => {
+        check(d.cfg.lastOtp !== hash(b.otp))
+        d.cfg.lastOtp = hash(b.otp)
+      })
+    } else {
+      const [raw, sig] = b.ticket.split('.')
+      signed(raw, sig, process.env.CV021_BRIDGE_SECRET || '')
+      const ticket = JSON.parse(Buffer.from(raw, 'base64url').toString())
+      check(
+        ticket.tenant === '021' &&
+          ticket.exp > Date.now() &&
+          roleSet.has(ticket.role) &&
+          /^[\w-]+$/.test(ticket.sub),
+      )
+      await tx((d) => {
+        check(!d.cfg['used-' + ticket.nonce])
+        d.cfg['used-' + ticket.nonce] = '1'
+      })
+      r = ticket.role
+      name = ticket.sub
+      exp = Date.now() + 5 * 60000
+    }
+    res.cookie('cv021staff', [r, name, exp, sign([u, r, name, exp].join(':'), key)].join('.'), {
+      ...s.options,
+      sameSite: 'strict',
+      maxAge: exp - Date.now(),
+    })
+    return res.redirect(303, '/' + lang + '/cv')
+  }
+  if (act === 'exit') {
+    res.clearCookie('cv021staff')
+    return res.redirect(303, '/' + lang + '/')
+  }
+  const body = file ? await safeImage(file) : ''
+  const dest = await tx((d) => {
+    expire(d)
+    rotate(d)
+    const c = context(d, u, lang, back, {}, csrf, role, staff),
+      p = c.p
+    if (body) {
+      const file = row(
+        d,
+        'private',
+        u,
+        { body, role: act === 'proof' ? 'finance' : 'service' },
+        'private',
+        Date.now() + 30 * day,
+      )
+      b.media = file.id
+      if (b.kind === 'submission') file.data.role = 'marketing'
+    }
+    if (act === 'gift-difference') {
+      check(b.confirmed)
+      settleGift(d, u, b.key, b.amount, hook)
+      return 'gift'
+    }
+    if (act === 'payquote') {
+      check(b.confirmed)
+      payQuote(d, u, b.key, b.version, hook)
+      return 'account'
+    }
+    if (act === 'reselect') {
+      reselect(d, u, b)
+      return 'bag'
+    }
+    if (act === 'cv') {
+      operate(c, b)
+      return back
+    }
+    if (act === 'like' || act === 'compare') {
+      check(d.variants[b.sku])
+      const items = act === 'like' ? p.likes : p.compare
+      if (items.includes(b.sku)) items.splice(items.indexOf(b.sku), 1)
+      else {
+        check(act === 'like' || items.length < 3)
+        items.push(b.sku)
+      }
+      return act === 'compare' ? 'compare' : back
+    }
+    if (act === 'add' || act === 'bag') {
+      add(d, u, b.sku, act === 'add' ? 1 : Number(b.n))
+      return 'bag'
+    }
+    if (act === 'hold') {
+      check(b.confirmed)
+      return 'order/' + hold(d, u, b).id
+    }
+    if (['cancel', 'sandbox', 'proof', 'reorder'].includes(act)) {
+      const o = own(d.orders[b.order], u)
+      if (act === 'cancel') cancel(d, o, b.index === undefined ? -1 : +b.index)
+      if (act === 'reorder') {
+        for (const l of o.lines)
+          if (d.variants[l.sku]) {
+            const line = p.bag.find((i) => i.sku === l.sku)
+            if (line) line.qty += l.qty
+            else p.bag.push({ sku: l.sku, qty: l.qty })
+          }
+        p.address = o.address
+        p.phone = o.phone
+        return 'bag?city=' + encodeURIComponent(o.route.city)
+      }
+      if (act === 'proof') {
+        check(body)
+        proof(d, u, o.id, hash(body))
+        d.rows[b.media].data.order = o.id
+      }
+      if (act === 'sandbox') {
+        check(
+          o.method !== 'cod' &&
+            (o.method !== 'bank' || o.pay === 'deposit') &&
+            (o.status === 'holding' || o.pay === 'deposit'),
+        )
+        const ev = event.parse({
+          event: id(),
+          reference: o.token + '-' + o.paid,
+          order: o.id,
+          amount: o.status === 'holding' ? o.due : o.total - o.paid,
+          currency: o.currency,
+          status: b.fail ? 'failed' : 'paid',
+        })
+        const raw = JSON.stringify(ev)
+        signed(raw, sign(raw, hook), hook)
+        callback(d, ev)
+      }
+      return 'order/' + o.id
+    }
+    return action(c, act, b, back)
+  })
+  res.redirect(303, '/' + lang + '/' + dest)
 })
-res.redirect(303,'/'+lang+'/'+dest)
+app.use((err: unknown, req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  const ar = req.path.startsWith('/ar')
+  if (!(err instanceof Problem) && !(err instanceof z.ZodError))
+    console.error('021 request failure', err instanceof Error ? err.name : 'unknown')
+  res
+    .status(400)
+    .send(
+      `<!doctype html><html lang="${ar ? 'ar' : 'en'}" dir="${ar ? 'rtl' : 'ltr'}"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>021</title><link rel="stylesheet" href="/style.css"><main class="page"><h1>${ar ? 'راجع البيانات' : 'Check details'}</h1><p>${e(err instanceof Problem ? err.message : 'Please retry / عاود المحاولة')}</p><a class="btn" href="/${ar ? 'ar' : 'en'}/bag">${ar ? 'السلة' : 'Bag'}</a> <a href="/">021</a></main></html>`,
+    )
 })
-app.use((err:unknown,req:express.Request,res:express.Response,_next:express.NextFunction)=>{
-const ar=req.path.startsWith('/ar')
-if(!(err instanceof Problem)&&!(err instanceof z.ZodError))console.error('021 request failure',err instanceof Error?err.name:'unknown')
-res.status(400).send(`<!doctype html><html lang="${ar?'ar':'en'}" dir="${ar?'rtl':'ltr'}"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>021</title><link rel="stylesheet" href="/style.css"><main class="page"><h1>${ar?'راجع البيانات':'Check details'}</h1><p>${e(err instanceof Problem?err.message:'Please retry / عاود المحاولة')}</p><a class="btn" href="/${ar?'ar':'en'}/bag">${ar?'السلة':'Bag'}</a> <a href="/">021</a></main></html>`)
-})
-setInterval(()=>tx(d=>{expire(d);notify(d);rewards(d);rotate(d)}).catch(()=>console.error('021 worker failed')),30000).unref()
-await tx(d=>expire(d))
-app.listen(Number(process.env.PORT||3000),process.env.HOST||'0.0.0.0',()=>console.log('021 isolated sandbox'))
+setInterval(
+  () =>
+    tx((d) => {
+      expire(d)
+      notify(d)
+      rewards(d)
+      rotate(d)
+    }).catch(() => console.error('021 worker failed')),
+  30000,
+).unref()
+await tx((d) => expire(d))
+const server = app.listen(Number(process.env.PORT || 3000), process.env.HOST || '0.0.0.0', () =>
+  console.log('021 isolated sandbox'),
+)
 
+for (const signal of ['SIGINT', 'SIGTERM'] as const)
+  process.on(signal, () =>
+    server.close(async () => {
+      if ('db' in database) await database.db.close()
+      else await database.close()
+      process.exit(0)
+    }),
+  )

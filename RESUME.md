@@ -1,1 +1,1 @@
-Proof PDFs rendered. CV schema and isolated restore passed. Next run test/extended.mjs, check CV bridge and browser tests then finalize release matrix.
+Local checkpoint after F07, F09, F10, F29 and F36. All 36 tests passed. The next step is to rerun the browser and build checks on the latest catalog projection and finalize the documents. Staging and live actions remain disabled.

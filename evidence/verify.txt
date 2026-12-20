@@ -1,0 +1,63 @@
+
+> verify
+> npm run lint && npm run types && npm run build && npm test
+
+
+> lint
+> eslint src public/*.js
+
+
+> types
+> tsc --noEmit
+
+
+> build
+> tsc && node tools/build.mjs
+
+
+> test
+> node --test test/*.test.ts
+
+5 grounded query samples · ms 1.5864150000000166 external model calls 0
+✔ F01, F15 | chart boundary, inches, known, no chart and fit memory (12.12294ms)
+✔ F21 | dialect, natural ceiling, mixed and typo; F17 triple facets (10.066816ms)
+✔ F03 | Finder stock first, case, private quote expiry and reprice (20.202005ms)
+✔ F04 F22 F23 F24 F25 | rank, total budget, wardrobe and deletion (1.058698ms)
+✔ F05 F47 | embroidery limits, team sizes and proof approvals (1.164598ms)
+✔ F06 F09 F29 F32 F40 | fulfillment, numbered passport, scoped QR, annual share and revoke (11.834233ms)
+✔ F07 | gift size swap, private destination and expiration (1.312952ms)
+✔ F08 F11 F12 F13 | compare two matching views, like, undo, opt out (0.862632ms)
+✔ F14 F33 | moderation and removal require consent (0.48369ms)
+✔ F16 F39 | ballot dedup, revocation and expired week (0.778515ms)
+✔ F19 | target threshold, consent, dedup and quiet hours (0.557531ms)
+✔ F20 F31 | compatible two pack, real saving and Black eligibility (1.381285ms)
+✔ F26 F49 | service authorization, private packing order confirmation, expiry (1.777833ms)
+✔ F27 | permission denials, bulk count preview and drift evidence (0.807739ms)
+✔ F36 F37 F38 F41 F42 | codes, caps, self-referral, held commission and return (2.326382ms)
+✔ F43 F44 F45 F46 | material guide, prototype capacity and intake gate (1.204188ms)
+✔ CV CMS invalid links, schedule, rollback, barcode shift and close (0.515398ms)
+✔ two lots and landed costs, split advance, fulfillment, return, settlement (2.451491ms)
+✔ F18 | serializable PostgreSQL last unit and cross-tenant isolation (2157.566243ms)
+✔ stale quote, unavailable size, COD zone, duplicate tab submission, secure ownership (2.817332ms)
+✔ abandon, late signed event, duplicate and out-of-order reversal prevention (2.607685ms)
+✔ transfer review, rejected deposit, duplicate digest, cart preserved (0.846718ms)
+✔ F48 | split parcel, partial cancel, return exchange, F10 reversal, failed refund retry (2.046689ms)
+✔ COD settlement and append-only corrections (0.930635ms)
+✔ F50 | reselect, merge, secret authentication, cap quantities and preferences (4.393972ms)
+✔ F47 F05 | proposal approval and team test deposit, full settlement and production gate (13.941445ms)
+✔ F44 | trained fixture, condition quote, custody and return (0.872858ms)
+✔ F10 | margin floor for free shipping and loyalty expiry (0.730813ms)
+✔ F29 | deterministic full-set reward, seven passport numbers and one posting (6.017254ms)
+✔ F28 F31 F38 F43 F45 F46 | packaging layers, prototype assets and QR suite (1.255716ms)
+✔ F30 F33 F34 F35 F39 F40 F41 F42 | message pairs, campaign formats and portrait register (1.180812ms)
+✔ F18 payments | regional capabilities and dead letter (1.302236ms)
+✔ Weighted stock valuation and staging SEO controls (1.60967ms)
+✔ F12 F20 F22 F25 F39 F40 | personal advice, age limits, purchase review votes and recap (14.209779ms)
+ℹ tests 34
+ℹ suites 0
+ℹ pass 34
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2382.277194

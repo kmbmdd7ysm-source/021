@@ -1,153 +1,768 @@
-import {all,check,hash,row,type Dict} from './model.ts'
-import {e,field,select,shell,tick,fold,img,type Ctx} from './ui.ts'
-import {allow,audit,units,receive,balance,insight,bulk,makeProgram,ticket,publish,rotate} from './operations.ts'
-import {priceChange} from './discovery.ts'
-import {callback,progress,settle,job,receiveReturn,post,reverse,cancel} from './commerce.ts'
-const groups:Dict<string[]>={
- stock:['warehouse','stock','damage','inspection','transfer','bulk','caseStock'],receive:['purchase','receive'],price:['price'],ship:['ship'],capture:['capture'],settle:['settle'],verify:['verify'],refund:['refund','replay'],return:['return'],quote:['quote'],service:['service','address'],review:['review'],campaign:['program','approve'],content:['publish','withdraw'],cost:['cost'],period:['period'],reverse:['reverse'],admin:['config','route','chart','product'],reports:['suggest']}
-export function operate(c:Ctx,b:Dict<string>){
-const {d,role,staff}=c,{key,op,reason}=b,perm=Object.keys(groups).find(k=>groups[k].includes(op))
-check(perm&&allow(role,perm)&&reason.trim().length>=3)
-const v=d.variants[key],o=d.orders[key],r=d.rows[key],j=d.jobs[key]
-const target=()=>v||o||j||r||d.cfg[key]||d.routes[key]||b.data||'—'
-const before=structuredClone(target())
-const n=()=>units(b.n)
-let after:unknown
-switch(op){
-case 'stock':case 'damage':case 'inspection':case 'warehouse':
- check(v)
- if(op==='stock')v.available=n()
- if(op==='damage'){check(n()<=v.available);v.available-=n();v.damaged+=n()}
- if(op==='inspection'){check(n()<=v.returned);v.returned-=n();v.available+=n();post(d,key,'Inventory','Quarantine',v.cost*n())}
- if(op==='warehouse')v.threshold=n()
- if(v.available>0)for(const a of all(d.rows))if(a.kind==='reminder'&&a.data.sku===key&&a.state==='active'){a.state='triggered';row(d,'restock',a.owner,{sku:key},'queued',0,'jobs')}
- break
-case 'transfer':check(v&&b.location);v.location=b.location;break
-case 'price':check(v&&['LYD','USD'].includes(b.currency));priceChange(d,key,b.currency as 'LYD'|'USD',n());break
-case 'product':check(v&&b.en&&b.ar&&['ready','pre','soon','restock'].includes(b.mode));v.name=[b.en,b.ar];v.mode=b.mode as typeof v.mode;v.collection=b.collection;v.incoming=n();break
-case 'chart':check(v&&+b.min<=+b.max&&+b.min>0&&+b.max<100&&b.version);v.cm=[+b.min,+b.max];v.chart=b.version;break
-case 'bulk':check(b.digest===hash(JSON.stringify(bulk(d,b.data))));after=bulk(d,b.data,true);break
-case 'purchase':check(v&&n()&&b.supplier);after=row(d,'PO',staff,{sku:v.id,supplier:b.supplier,qty:b.n,left:b.n},'ordered');break
-case 'receive':check(r?.kind==='PO'&&+r.data.left>=n());receive(d,r.data.sku,n(),units(b.total),units(b.freight),units(b.customs),units(b.handling),key);r.data.left=String(+r.data.left-n());r.state=+r.data.left?'partial':'received';break
-case 'capture':{
- check(o&&o.id===b.confirm&&b.redacted&&b.media&&o.parcels.some(p=>p.stage==='packing'))
- const file=d.rows[b.media];check(file?.owner===c.u&&file.kind==='private')
- file.kind='packing';file.data.order=o.id;file.owner=o.owner;file.state='published';after={photo:file.id};break}
-case 'ship':check(o&&(!o.wrap.startsWith('gift')||all(d.rows).some(x=>x.kind==='recipient'&&x.data.order===o.id&&x.state==='ready')));progress(d,o,n(),b.stage,reason);break
-case 'verify':check(o?.method==='bank'&&o.pay==='review'&&o.receipt&&b.reference===o.receipt);if(b.reject)cancel(d,o);else callback(d,{order:key,reference:o.receipt,event:'bank-'+o.receipt,currency:o.currency,amount:o.due,status:'paid'});break
-case 'settle':settle(d,o,n());break
-case 'return':receiveReturn(d,o,n(),!!b.exchange);break
-case 'refund':check(j?.kind==='refund');job(d,j.id,!b.failed);break
-case 'replay':check(j?.state==='failed');j.state='queued';j.until=0;j.data.attempt='0';break
-case 'quote':case 'review':case 'service':case 'approve':case 'address':{
- const scope:Dict<string[]>={quote:['custom','team','finder','restore'],service:['support','exchange','recipient'],address:['support'],review:['submission','review'],approve:['campaign','hunt','partner','battle','collab','drop']}
- check(r&&scope[op].includes(r.kind))
- if(op==='address'){const order=d.orders[r.data.order];check(order?.owner===r.owner&&order.status==='confirmed'&&order.parcels.every(p=>p.stage==='received')&&r.data.confirmed&&r.data.request==='address');order.address=r.data.text}
- ticket(d,r,b);break}
-case 'program':after=makeProgram(d,b,staff);break
-case 'publish':after=publish(d,b.en,b.ar,b.link,Date.parse(b.start+'Z'),Date.parse(b.end+'Z'));rotate(d);break
-case 'withdraw':check(r?.kind==='revision');r.state='withdrawn';rotate(d);break
-case 'config':{
-const limits:Dict<number>={days:180,hold:1800,deposit:99,wrap:5000000,points:100,expiry:1000,returns:365,fx:50000,tax:9000,percent:50,standard:10000,gift:10000,black:10000}
-if(Object.hasOwn(limits,key)){const value=units(b.value,limits[key]);if(['fx','hold','expiry'].includes(key))check(value>=1)}
-else if(key==='start')check(['payment','supplier'].includes(b.value))
-else if(key==='methods')check(/^(card|bank|local|apple|google|cod)(,(card|bank|local|apple|google|cod))*$/.test(b.value))
-else if(key==='launch')check(Number.isFinite(+b.value))
-else if(key==='coupon')check(/^[A-Z0-9]{1,16}$/.test(b.value))
-else if(key==='tiers')check(/^0,\d+,\d+,\d+$/.test(b.value))
-else if(['production','trained'].includes(key))check(['off','sandbox'].includes(b.value))
-else check(false)
-d.cfg[key]=b.value;break}
-case 'route':check(/^[A-Za-z -]{2,48}$/.test(key)&&b.ar&&b.carrier&&['USD','LYD'].includes(b.currency));d.routes[key]={city:key,currency:b.currency as 'USD'|'LYD',ar:b.ar,carrier:b.carrier,days:units(b.days,120),rate:n(),active:!!b.active,cod:!!b.cod&&b.currency==='LYD'};break
-case 'period':check(+b.value>=+d.cfg.closed&&+b.value<=Date.now());d.cfg.closed=b.value;break
-case 'reverse':after=reverse(d,key);break
-case 'cost':check(['Fees','Expenses','Subsidy','Campaign','Chargeback'].includes(b.account));after=post(d,key,b.account,'Bank',n());break
-case 'suggest':check(v);after=row(d,'suggestion',staff,{sku:key,qty:b.n},'for purchasing review');break
-default:check(false)
+import { all, check, hash, row, type Dict } from './model.ts'
+import { e, field, select, shell, tick, fold, img, type Ctx } from './ui.ts'
+import {
+  allow,
+  audit,
+  units,
+  receive,
+  balance,
+  insight,
+  bulk,
+  makeProgram,
+  ticket,
+  publish,
+  rotate,
+} from './operations.ts'
+import { priceChange } from './discovery.ts'
+import { callback, progress, settle, job, receiveReturn, post, reverse, cancel } from './commerce.ts'
+const groups: Dict<string[]> = {
+  stock: ['warehouse', 'stock', 'damage', 'inspection', 'transfer', 'bulk', 'caseStock'],
+  receive: ['purchase', 'receive'],
+  price: ['price'],
+  ship: ['ship'],
+  capture: ['capture'],
+  settle: ['settle'],
+  verify: ['verify'],
+  refund: ['refund', 'replay'],
+  return: ['return'],
+  quote: ['quote'],
+  service: ['service', 'address'],
+  review: ['review'],
+  campaign: ['program', 'approve'],
+  content: ['publish', 'withdraw'],
+  cost: ['cost'],
+  period: ['period'],
+  reverse: ['reverse'],
+  admin: ['config', 'route', 'chart', 'product'],
+  reports: ['suggest'],
 }
-audit(d,staff,op,key,reason,before,after||target())
+export function operate(c: Ctx, b: Dict<string>) {
+  const { d, role, staff } = c,
+    { key, op, reason } = b,
+    perm = Object.keys(groups).find((k) => groups[k].includes(op))
+  check(perm && allow(role, perm) && reason.trim().length >= 3)
+  const v = d.variants[key],
+    o = d.orders[key],
+    r = d.rows[key],
+    j = d.jobs[key]
+  const target = () => v || o || j || r || d.cfg[key] || d.routes[key] || b.data || '—'
+  const before = structuredClone(target())
+  const n = () => units(b.n)
+  let after: unknown
+  switch (op) {
+    case 'stock':
+    case 'damage':
+    case 'inspection':
+    case 'warehouse':
+      check(v)
+      if (op === 'stock') v.available = n()
+      if (op === 'damage') {
+        check(n() <= v.available)
+        v.available -= n()
+        v.damaged += n()
+      }
+      if (op === 'inspection') {
+        check(n() <= v.returned)
+        v.returned -= n()
+        v.available += n()
+        post(d, key, 'Inventory', 'Quarantine', v.cost * n())
+      }
+      if (op === 'warehouse') v.threshold = n()
+      if (v.available > 0)
+        for (const a of all(d.rows))
+          if (a.kind === 'reminder' && a.data.sku === key && a.state === 'active') {
+            a.state = 'triggered'
+            row(d, 'restock', a.owner, { sku: key }, 'queued', 0, 'jobs')
+          }
+      break
+    case 'transfer':
+      check(v && b.location)
+      v.location = b.location
+      break
+    case 'price':
+      check(v && ['LYD', 'USD'].includes(b.currency))
+      priceChange(d, key, b.currency as 'LYD' | 'USD', n())
+      break
+    case 'product':
+      check(v && b.en && b.ar && ['ready', 'pre', 'soon', 'restock'].includes(b.mode))
+      v.name = [b.en, b.ar]
+      v.mode = b.mode as typeof v.mode
+      v.collection = b.collection
+      v.incoming = n()
+      break
+    case 'chart':
+      check(v && +b.min <= +b.max && +b.min > 0 && +b.max < 100 && b.version)
+      v.cm = [+b.min, +b.max]
+      v.chart = b.version
+      break
+    case 'bulk':
+      check(b.digest === hash(JSON.stringify(bulk(d, b.data))))
+      after = bulk(d, b.data, true)
+      break
+    case 'purchase':
+      check(v && n() && b.supplier)
+      after = row(d, 'PO', staff, { sku: v.id, supplier: b.supplier, qty: b.n, left: b.n }, 'ordered')
+      break
+    case 'receive':
+      check(r?.kind === 'PO' && +r.data.left >= n())
+      receive(
+        d,
+        r.data.sku,
+        n(),
+        units(b.total),
+        units(b.freight),
+        units(b.customs),
+        units(b.handling),
+        key,
+      )
+      r.data.left = String(+r.data.left - n())
+      r.state = +r.data.left ? 'partial' : 'received'
+      break
+    case 'capture': {
+      check(
+        o && o.id === b.confirm && b.redacted && b.media && o.parcels.some((p) => p.stage === 'packing'),
+      )
+      const file = d.rows[b.media]
+      check(file?.owner === c.u && file.kind === 'private')
+      file.kind = 'packing'
+      file.data.order = o.id
+      file.owner = o.owner
+      file.state = 'published'
+      after = { photo: file.id }
+      break
+    }
+    case 'ship':
+      check(
+        o &&
+          (!o.wrap.startsWith('gift') ||
+            all(d.rows).some(
+              (x) => x.kind === 'recipient' && x.data.order === o.id && x.state === 'ready',
+            )),
+      )
+      progress(d, o, n(), b.stage, reason)
+      break
+    case 'verify':
+      check(o?.method === 'bank' && o.pay === 'review' && o.receipt && b.reference === o.receipt)
+      if (b.reject) cancel(d, o)
+      else
+        callback(d, {
+          order: key,
+          reference: o.receipt,
+          event: 'bank-' + o.receipt,
+          currency: o.currency,
+          amount: o.due,
+          status: 'paid',
+        })
+      break
+    case 'settle':
+      settle(d, o, n())
+      break
+    case 'return':
+      receiveReturn(d, o, n(), !!b.exchange)
+      break
+    case 'refund':
+      check(j?.kind === 'refund')
+      job(d, j.id, !b.failed)
+      break
+    case 'replay':
+      check(j?.state === 'failed')
+      j.state = 'queued'
+      j.until = 0
+      j.data.attempt = '0'
+      break
+    case 'quote':
+    case 'review':
+    case 'service':
+    case 'approve':
+    case 'address': {
+      const scope: Dict<string[]> = {
+        quote: ['custom', 'team', 'finder', 'restore'],
+        service: ['support', 'exchange', 'recipient'],
+        address: ['support'],
+        review: ['submission', 'review'],
+        approve: ['campaign', 'hunt', 'partner', 'battle', 'collab', 'drop'],
+      }
+      check(r && scope[op].includes(r.kind))
+      if (op === 'address') {
+        const order = d.orders[r.data.order]
+        check(
+          order?.owner === r.owner &&
+            order.status === 'confirmed' &&
+            order.parcels.every((p) => p.stage === 'received') &&
+            r.data.confirmed &&
+            r.data.request === 'address',
+        )
+        order.address = r.data.text
+      }
+      ticket(d, r, b)
+      break
+    }
+    case 'program':
+      after = makeProgram(d, b, staff)
+      break
+    case 'publish':
+      after = publish(d, b.en, b.ar, b.link, Date.parse(b.start + 'Z'), Date.parse(b.end + 'Z'))
+      rotate(d)
+      break
+    case 'withdraw':
+      check(r?.kind === 'revision')
+      r.state = 'withdrawn'
+      rotate(d)
+      break
+    case 'config': {
+      const limits: Dict<number> = {
+        freeShipTier: 4,
+        perkMargin: 10000000,
+        days: 180,
+        hold: 1800,
+        deposit: 99,
+        wrap: 5000000,
+        points: 100,
+        expiry: 1000,
+        returns: 365,
+        fx: 50000,
+        tax: 9000,
+        percent: 50,
+        standard: 10000,
+        gift: 10000,
+        black: 10000,
+      }
+      if (Object.hasOwn(limits, key)) {
+        const value = units(b.value, limits[key])
+        if (['fx', 'hold', 'expiry'].includes(key)) check(value >= 1)
+      } else if (key === 'valuation')
+        check(['FIFO', 'WEIGHTED'].includes(b.value) && !all(d.rows).some((r) => r.kind === 'lot'))
+      else if (key === 'start') check(['payment', 'supplier'].includes(b.value))
+      else if (key === 'methods')
+        check(/^(card|bank|local|apple|google|cod)(,(card|bank|local|apple|google|cod))*$/.test(b.value))
+      else if (key === 'launch') check(Number.isFinite(+b.value))
+      else if (key === 'coupon') check(/^[A-Z0-9]{1,16}$/.test(b.value))
+      else if (key === 'tiers') check(/^0,\d+,\d+,\d+$/.test(b.value))
+      else if (['production', 'trained'].includes(key)) check(['off', 'sandbox'].includes(b.value))
+      else check(false)
+      d.cfg[key] = b.value
+      break
+    }
+    case 'route':
+      check(/^[A-Za-z -]{2,48}$/.test(key) && b.ar && b.carrier && ['USD', 'LYD'].includes(b.currency))
+      d.routes[key] = {
+        city: key,
+        currency: b.currency as 'USD' | 'LYD',
+        ar: b.ar,
+        carrier: b.carrier,
+        days: units(b.days, 120),
+        rate: n(),
+        active: !!b.active,
+        cod: !!b.cod && b.currency === 'LYD',
+      }
+      break
+    case 'period':
+      check(+b.value >= +d.cfg.closed && +b.value <= Date.now())
+      d.cfg.closed = b.value
+      break
+    case 'reverse':
+      after = reverse(d, key)
+      break
+    case 'cost':
+      check(['Fees', 'Expenses', 'Subsidy', 'Campaign', 'Chargeback'].includes(b.account))
+      after = post(d, key, b.account, 'Bank', n())
+      break
+    case 'suggest':
+      check(v)
+      after = row(d, 'suggestion', staff, { sku: key, qty: b.n }, 'for purchasing review')
+      break
+    default:
+      check(false)
+  }
+  audit(d, staff, op, key, reason, before, after || target())
 }
-export function office(c:Ctx){
-const {d,q,staff,role,form,t,a}=c,can=(op:string)=>allow(role,op)
-check(role&&staff)
-const title=t('021 Operations','عمليات 021')
-const action=(op:string,key:string,fields:string,label:string)=>fold(label,form('cv',fields+field('reason',t('Reason','السبب'),'','text','minlength="3" required'),key?{op,key}:{op},t('Confirm','تأكيد')))
-const opt=(name:string,label:string,val='')=>field(name,label,val,'text','')
-const count=(label:string,val='0',k='n')=>field(k,label,val,'number','required min="0"')
-const amount=count(t('Minor units','بالوحدة الصغرى')),currency=select('currency',t('Currency','العملة'),['LYD','USD'])
-const dual=field('en','English')+field('ar','العربية'),qty=count(t('Quantity','العدد'),'1')
-const sku=select('sku','SKU',Object.keys(d.variants)),named=(x:string)=>e(x).slice(0,100)
-const actions:string[]=[]
-let items:{title:string,body:string,id:string}[]=[]
-const collect=(key:string,title:string,body:string)=>items.push({title,id:key,body})
-const tabs:Dict<string>={dashboard:t('Overview','نظرة عامة')}
-if(can('stock')||can('price')||can('receive')||can('inventory'))tabs.stock=t('Catalog & stock','الكتالوج والمخزون')
-if(can('ship')||can('verify')||can('service'))tabs.orders=t('Orders & parcels','الطلبات والشحنات')
-if(can('quote')||can('service')||can('review')||can('receive')||can('campaign'))tabs.queue=t('Cases & approvals','المعاملات والموافقات')
-if(can('cost'))tabs.finance=t('Finance','المالية')
-if(can('reports'))tabs.analytics=t('Demand','الطلب')
-if(can('content'))tabs.content=t('Publishing','المحتوى')
-if(can('admin')){tabs.config=t('Configuration','الإعدادات');tabs.history=t('Audit','التدقيق');tabs.people=t('Customers & loyalty','العملاء والنقاط')}
-if(can('partner'))tabs.partner=t('My links','روابطي')
-const tab=q.tab||'dashboard';check(Object.hasOwn(tabs,tab))
-const code=(v:unknown)=>'<pre dir="auto">'+e(JSON.stringify(v,null,2))+'</pre>'
-const metrics=insight(d)
-if(tab==='dashboard')actions.push(code({[t('Orders','الطلبات')]:metrics.orders,[t('Complete','اكتملت')]:metrics.completed,[t('Waiting jobs','الطابور')]:metrics.queue,[t('Stock drift','فروقات المخزون')]:metrics.drift,[t('Late deliveries','تأخير')]:can('ship')?metrics.stuck:metrics.stuck.length}))
-if(tab==='stock'){
- if(can('stock')){actions.push(`<form class="stack">${field('data','SKU,count',q.data||'C1-56,5')}<input type="hidden" name="tab" value="stock"><button>${t('Preview counts','معاينة الجرد')}</button></form>`)
- if(q.data){const plan=bulk(d,q.data);actions.push(code(plan)+action('bulk','counts',`<input type="hidden" name="data" value="${e(q.data)}"><input type="hidden" name="digest" value="${hash(JSON.stringify(plan))}">`,t('Apply batch','تطبيق الجرد')))}}
- for(const v of c.variants){
- const k=v.id
- collect(k,[k,v.barcode,v.name[c.L],v.location,'×'+v.available].join(' · '),code(v)+`<img class="barcode" alt="${v.barcode}" src="/barcode/${v.barcode}"><button data-print>${t('Print','طباعة')}</button>`+
- (can('stock')?['stock','damage','inspection','warehouse'].map((op,i)=>action(op,k,qty,[t('Count','الجرد'),t('Damage','تالف'),t('Inspected return','مرتجع مفحوص'),t('Threshold','حد المخزون')][i])).join('')+action('transfer',k,field('location',t('Bin','الموقع')),t('Transfer lot','تحويل الدفعة')):'')+
- (can('price')?action('price',k,currency+amount,t('Set price','تعديل السعر'))+action('purchase',k,qty+field('supplier',t('Supplier','المورّد')),t('Purchase order','طلب شراء')):'')+
- (can('admin')?action('chart',k,field('version',t('Chart','الجدول'))+count('Min cm',String(v.cm[0]),'min')+count('Max cm',String(v.cm[1]),'max'),t('Fit chart','جدول المقاس'))+action('product',k,dual+field('collection',t('Collection','التشكيلة'),v.collection)+select('mode',t('State','الحالة'),['ready','pre','soon','restock'],v.mode)+count(t('Incoming','وارد'),String(v.incoming)),t('Edit variant','تعديل النوع')):''))
- }}
-if(tab==='orders')for(const o of all(d.orders)){
- const k=o.id,recipient=all(d.rows).find(x=>x.kind==='recipient'&&x.data.order===k)
- const proof=all(d.rows).find(x=>x.kind==='private'&&x.data.order===k)
- collect(k,[k,o.status,o.pay,o.route.city,o.method].join(' · '),code({lines:o.lines,route:o.route,total:o.total,currency:o.currency,paid:o.paid,refund:o.refunded,parcels:o.parcels,expires:o.expires,return:o.returnState,...can('ship')?{delivery:recipient?.data||{address:o.address,phone:o.phone}}:{}})+
- (can('ship')?action('ship',k,count(t('Parcel index from 0','رقم الشحنة من صفر'))+select('stage',t('Event','الحركة'),['supplier','warehouse','inbound','arrived','packing','courier','delivered','delay']),t('Record scan','تسجيل حركة'))+action('capture',k,field('confirm',t('Rescan order ID','أعد مسح رقم الطلب'))+field('photo',t('Label-free photo','صورة بدون بيانات'),'','file','required accept="image/*" capture="environment"')+tick('redacted',t('All labels removed','الملصقات محذوفة'),false,true),t('Packing photo','صورة التغليف')):'')+
- (can('return')?action('return',k,count(t('Line index from 0','رقم القطعة من صفر'))+tick('exchange',t('Exchange','تبديل')),t('Receive return','استلام مرتجع')):'')+
- (can('verify')&&o.pay==='review'&&proof?img('/private/'+proof.id,'Receipt')+action('verify',k,field('reference',t('Receipt digest','مرجع الإيصال'),o.receipt)+tick('reject',t('Reject','رفض')),t('Verify transfer','اعتماد الحوالة')):'')+
- (can('settle')&&o.method==='cod'?action('settle',k,count(t('Fee','العمولة')),t('Settle COD','تسوية التحصيل')):'')+'<button data-print>'+t('Print slip','طباعة')+'</button>')
+export function office(c: Ctx) {
+  const { d, q, staff, role, form, t, a } = c,
+    can = (op: string) => allow(role, op)
+  check(role && staff)
+  const title = t('021 Operations', 'عمليات 021')
+  const action = (op: string, key: string, fields: string, label: string) =>
+    fold(
+      label,
+      form(
+        'cv',
+        fields + field('reason', t('Reason', 'السبب'), '', 'text', 'minlength="3" required'),
+        key ? { op, key } : { op },
+        t('Confirm', 'تأكيد'),
+      ),
+    )
+  const opt = (name: string, label: string, val = '') => field(name, label, val, 'text', '')
+  const count = (label: string, val = '0', k = 'n') => field(k, label, val, 'number', 'required min="0"')
+  const amount = count(t('Minor units', 'بالوحدة الصغرى')),
+    currency = select('currency', t('Currency', 'العملة'), ['LYD', 'USD'])
+  const dual = field('en', 'English') + field('ar', 'العربية'),
+    qty = count(t('Quantity', 'العدد'), '1')
+  const sku = select('sku', 'SKU', Object.keys(d.variants)),
+    named = (x: string) => e(x).slice(0, 100)
+  const actions: string[] = []
+  let items: { title: string; body: string; id: string }[] = []
+  const collect = (key: string, title: string, body: string) => items.push({ title, id: key, body })
+  const tabs: Dict<string> = { dashboard: t('Overview', 'نظرة عامة') }
+  if (can('stock') || can('price') || can('receive') || can('inventory'))
+    tabs.stock = t('Catalog & stock', 'الكتالوج والمخزون')
+  if (can('ship') || can('verify') || can('service'))
+    tabs.orders = t('Orders & parcels', 'الطلبات والشحنات')
+  if (can('quote') || can('service') || can('review') || can('receive') || can('campaign'))
+    tabs.queue = t('Cases & approvals', 'المعاملات والموافقات')
+  if (can('cost')) tabs.finance = t('Finance', 'المالية')
+  if (can('reports')) tabs.analytics = t('Demand', 'الطلب')
+  if (can('content')) tabs.content = t('Publishing', 'المحتوى')
+  if (can('admin')) {
+    tabs.config = t('Configuration', 'الإعدادات')
+    tabs.history = t('Audit', 'التدقيق')
+    tabs.people = t('Customers & loyalty', 'العملاء والنقاط')
+  }
+  if (can('partner')) tabs.partner = t('My links', 'روابطي')
+  const tab = q.tab || 'dashboard'
+  check(Object.hasOwn(tabs, tab))
+  const code = (v: unknown) => '<pre dir="auto">' + e(JSON.stringify(v, null, 2)) + '</pre>'
+  const metrics = insight(d)
+  if (tab === 'dashboard')
+    actions.push(
+      code({
+        [t('Orders', 'الطلبات')]: metrics.orders,
+        [t('Complete', 'اكتملت')]: metrics.completed,
+        [t('Waiting jobs', 'الطابور')]: metrics.queue,
+        [t('Stock drift', 'فروقات المخزون')]: metrics.drift,
+        [t('Late deliveries', 'تأخير')]: can('ship') ? metrics.stuck : metrics.stuck.length,
+      }),
+    )
+  if (tab === 'stock') {
+    if (can('stock')) {
+      actions.push(
+        `<form class="stack">${'<label>SKU,count<textarea name="data" rows="4">' + e(q.data || 'C1-56,5') + '</textarea></label>'}<input type="hidden" name="tab" value="stock"><button>${t('Preview counts', 'معاينة الجرد')}</button></form>`,
+      )
+      if (q.data) {
+        const plan = bulk(d, q.data)
+        actions.push(
+          code(plan) +
+            action(
+              'bulk',
+              'counts',
+              `<input type="hidden" name="data" value="${e(q.data)}"><input type="hidden" name="digest" value="${hash(JSON.stringify(plan))}">`,
+              t('Apply batch', 'تطبيق الجرد'),
+            ),
+        )
+      }
+    }
+    for (const v of c.variants) {
+      const k = v.id
+      collect(
+        k,
+        [k, v.barcode, v.name[c.L], v.location, '×' + v.available].join(' · '),
+        code(v) +
+          `<img class="barcode" alt="${v.barcode}" src="/barcode/${v.barcode}"><button data-print>${t('Print', 'طباعة')}</button>` +
+          (can('stock')
+            ? ['stock', 'damage', 'inspection', 'warehouse']
+                .map((op, i) =>
+                  action(
+                    op,
+                    k,
+                    qty,
+                    [
+                      t('Count', 'الجرد'),
+                      t('Damage', 'تالف'),
+                      t('Inspected return', 'مرتجع مفحوص'),
+                      t('Threshold', 'حد المخزون'),
+                    ][i],
+                  ),
+                )
+                .join('') +
+              action(
+                'transfer',
+                k,
+                field('location', t('Bin', 'الموقع')),
+                t('Transfer lot', 'تحويل الدفعة'),
+              )
+            : '') +
+          (can('price')
+            ? action('price', k, currency + amount, t('Set price', 'تعديل السعر')) +
+              action(
+                'purchase',
+                k,
+                qty + field('supplier', t('Supplier', 'المورّد')),
+                t('Purchase order', 'طلب شراء'),
+              )
+            : '') +
+          (can('admin')
+            ? action(
+                'chart',
+                k,
+                field('version', t('Chart', 'الجدول')) +
+                  count('Min cm', String(v.cm[0]), 'min') +
+                  count('Max cm', String(v.cm[1]), 'max'),
+                t('Fit chart', 'جدول المقاس'),
+              ) +
+              action(
+                'product',
+                k,
+                dual +
+                  field('collection', t('Collection', 'التشكيلة'), v.collection) +
+                  select('mode', t('State', 'الحالة'), ['ready', 'pre', 'soon', 'restock'], v.mode) +
+                  count(t('Incoming', 'وارد'), String(v.incoming)),
+                t('Edit variant', 'تعديل النوع'),
+              )
+            : ''),
+      )
+    }
+  }
+  if (tab === 'orders')
+    for (const o of all(d.orders)) {
+      const k = o.id,
+        recipient = all(d.rows).find((x) => x.kind === 'recipient' && x.data.order === k)
+      const proof = all(d.rows).find((x) => x.kind === 'private' && x.data.order === k)
+      collect(
+        k,
+        [k, o.status, o.pay, o.route.city, o.method].join(' · '),
+        code({
+          lines: o.lines,
+          route: o.route,
+          total: o.total,
+          currency: o.currency,
+          paid: o.paid,
+          refund: o.refunded,
+          parcels: o.parcels,
+          expires: o.expires,
+          return: o.returnState,
+          ...(can('ship')
+            ? { delivery: recipient?.data || { address: o.address, phone: o.phone } }
+            : {}),
+        }) +
+          (can('ship')
+            ? action(
+                'ship',
+                k,
+                count(t('Parcel index from 0', 'رقم الشحنة من صفر')) +
+                  select('stage', t('Event', 'الحركة'), [
+                    'supplier',
+                    'warehouse',
+                    'inbound',
+                    'arrived',
+                    'packing',
+                    'courier',
+                    'delivered',
+                    'delay',
+                  ]),
+                t('Record scan', 'تسجيل حركة'),
+              ) +
+              action(
+                'capture',
+                k,
+                field('confirm', t('Rescan order ID', 'أعد مسح رقم الطلب')) +
+                  field(
+                    'photo',
+                    t('Label-free photo', 'صورة بدون بيانات'),
+                    '',
+                    'file',
+                    'required accept="image/*" capture="environment"',
+                  ) +
+                  tick('redacted', t('All labels removed', 'الملصقات محذوفة'), false, true),
+                t('Packing photo', 'صورة التغليف'),
+              )
+            : '') +
+          (can('return')
+            ? action(
+                'return',
+                k,
+                count(t('Line index from 0', 'رقم القطعة من صفر')) +
+                  tick('exchange', t('Exchange', 'تبديل')),
+                t('Receive return', 'استلام مرتجع'),
+              )
+            : '') +
+          (can('verify') && o.pay === 'review' && proof
+            ? img('/private/' + proof.id, 'Receipt') +
+              action(
+                'verify',
+                k,
+                field('reference', t('Receipt digest', 'مرجع الإيصال'), o.receipt) +
+                  tick('reject', t('Reject', 'رفض')),
+                t('Verify transfer', 'اعتماد الحوالة'),
+              )
+            : '') +
+          (can('settle') && o.method === 'cod'
+            ? action('settle', k, count(t('Fee', 'العمولة')), t('Settle COD', 'تسوية التحصيل'))
+            : '') +
+          '<button data-print>' +
+          t('Print slip', 'طباعة') +
+          '</button>',
+      )
+    }
+  if (tab === 'queue')
+    for (const r of all(d.rows)) {
+      const k = r.id,
+        op = ['PO', 'lot'].includes(r.kind)
+          ? 'receive'
+          : ['finder', 'custom', 'team', 'restore'].includes(r.kind)
+            ? 'quote'
+            : ['review', 'submission'].includes(r.kind)
+              ? 'review'
+              : ['campaign', 'drop', 'hunt', 'partner', 'collab', 'battle'].includes(r.kind)
+                ? 'approve'
+                : ['support', 'exchange'].includes(r.kind)
+                  ? 'service'
+                  : ''
+      if (!op || !can(op === 'approve' ? 'campaign' : op)) continue
+      const fields =
+        select('next', t('Next state', 'الحالة التالية'), [
+          'approved',
+          'rejected',
+          'condition',
+          'intake',
+          'cleaning',
+          'reshaped',
+          'returning',
+          'quoted',
+          'proof',
+          'production',
+          'shipped',
+          'resolved',
+          'ready',
+          'closed',
+        ]) +
+        opt('response', t('Reply, sizes & ETA', 'الرد والمقاس والموعد')) +
+        sku +
+        count('LYD', '0', 'amount')
+      collect(
+        k,
+        r.kind + ' · ' + r.state + ' · ' + named(r.data.text || r.data.sku || ''),
+        code(r.data) +
+          (op === 'approve' ? '<code>' + r.link + '</code>' : '') +
+          (r.data.media ? img('/private/' + r.data.media, 'Review') : '') +
+          (op === 'receive'
+            ? r.kind === 'PO'
+              ? action(
+                  'receive',
+                  k,
+                  qty +
+                    ['total', 'freight', 'customs', 'handling'].map((x) => count(x, '0', x)).join(''),
+                  t('Receive PO', 'استلام شراء'),
+                )
+              : ''
+            : action(op, k, fields, t('Review', 'مراجعة'))) +
+          (r.data.request === 'address'
+            ? action(
+                'address',
+                k,
+                '<input type="hidden" name="next" value="resolved">' + opt('response', 'Reply'),
+                t('Approve address', 'اعتماد العنوان'),
+              )
+            : ''),
+      )
+    }
+  if (tab === 'finance') {
+    actions.push(
+      code(balance(d)),
+      action(
+        'cost',
+        '',
+        field('key', 'Reference / campaign', 'operations') +
+          amount +
+          select('account', t('Cost', 'التكلفة'), [
+            'Fees',
+            'Expenses',
+            'Subsidy',
+            'Campaign',
+            'Chargeback',
+          ]),
+        t('Post cost', 'قيد تكلفة'),
+      ),
+      action('period', 'closed', field('value', 'UTC ms'), t('Close through', 'إقفال الفترة')),
+    )
+    for (const r of all(d.jobs))
+      collect(
+        r.id,
+        r.kind + ' · ' + r.state + ' ' + (r.data.order || ''),
+        code(r.data) +
+          (r.state === 'failed'
+            ? action('replay', r.id, '', t('Retry', 'إعادة'))
+            : r.kind === 'refund' && r.state === 'queued'
+              ? action(
+                  'refund',
+                  r.id,
+                  tick('failed', t('Simulate failure', 'تجربة فشل')),
+                  t('Settle refund', 'رد المبلغ'),
+                )
+              : ''),
+      )
+    for (const p of all(d.posts))
+      collect(
+        p.id,
+        p.doc + ' · ' + p.ref + ' · ' + p.debit + ' / ' + p.credit,
+        code(p) + action('reverse', p.id, '', t('Reverse', 'عكس القيد')),
+      )
+  }
+  if (tab === 'analytics') {
+    const { replenishment, ...summary } = metrics
+    summary.requests = {}
+    actions.push(code(summary))
+    for (const r of replenishment)
+      collect(
+        r.sku,
+        r.sku + ' · ' + r.buy,
+        code(r) +
+          action(
+            'suggest',
+            r.sku,
+            count('Units', String(r.buy)),
+            t('Request purchase review', 'إحالة للمشتريات'),
+          ),
+      )
+  }
+  if (tab === 'content') {
+    const start = field('start', 'UTC', '', 'datetime-local')
+    actions.push(
+      action(
+        'publish',
+        'hero',
+        dual +
+          select('link', t('Link', 'رابط'), [
+            'shop',
+            'new',
+            'discover',
+            'collections',
+            'ready',
+            'teams',
+            'drops',
+            'community',
+          ]) +
+          start +
+          field('end', 'UTC end', '', 'datetime-local'),
+        t('Schedule hero', 'جدولة الغلاف'),
+      ),
+      action(
+        'program',
+        'campaign',
+        select('program', t('Type', 'النوع'), [
+          'campaign',
+          'hunt',
+          'partner',
+          'drop',
+          'battle',
+          'collab',
+        ]) +
+          dual +
+          field('slug', t('Page', 'الصفحة')) +
+          start +
+          sku +
+          select('other', 'SKU 2', Object.keys(d.variants)) +
+          count('Limit', '1', 'limit') +
+          count('%', '0', 'percent') +
+          tick('member', t('Members', 'الأعضاء')) +
+          select('minimum', t('Minimum tier for drops', 'الدرجة المطلوبة للإصدار'), {
+            '0': 'Member',
+            '1': 'Insider',
+            '2': 'VIP',
+            '3': '021 Black',
+          }) +
+          select(
+            'earlyTier',
+            t('Early access from', 'الدخول المبكر من'),
+            { '4': t('Off', 'مغلق'), '0': 'Member', '1': 'Insider', '2': 'VIP', '3': '021 Black' },
+            '4',
+          ) +
+          count(t('Early minutes', 'دقائق التبكير'), '21', 'minutes') +
+          field('rights', t('Rights reference', 'مرجع الإذن')),
+        t('Create draft', 'إنشاء مسودة'),
+      ),
+    )
+    for (const r of all(d.rows).filter((x) => x.kind === 'revision'))
+      collect(
+        r.id,
+        r.state + ' · ' + r.data.en,
+        code(r.data) + action('withdraw', r.id, '', t('Roll back', 'تراجع')),
+      )
+  }
+  if (tab === 'config') {
+    for (const k of [
+      'days',
+      'start',
+      'freeShipTier',
+      'perkMargin',
+      'valuation',
+      'hold',
+      'deposit',
+      'methods',
+      'wrap',
+      'expiry',
+      'returns',
+      'tax',
+      'tiers',
+      'percent',
+      'coupon',
+      'fx',
+      'standard',
+      'gift',
+      'black',
+      'launch',
+      'production',
+      'trained',
+    ])
+      collect(
+        k,
+        k + ' · ' + (d.cfg[k] || '—'),
+        action('config', k, field('value', k, d.cfg[k]), t('Update', 'تعديل')),
+      )
+    actions.push(
+      action(
+        'route',
+        '',
+        field('key', t('City', 'المدينة')) +
+          field('ar', 'العربية') +
+          field('carrier', t('Carrier', 'الناقل')) +
+          currency +
+          amount +
+          count(t('Days', 'أيام'), '2', 'days') +
+          tick('active', t('Active', 'تفعيل')) +
+          tick('cod', 'COD'),
+        t('Create or revise route', 'إضافة أو تعديل منطقة'),
+      ),
+    )
+    for (const r of all(d.routes)) collect(r.city, r.city + ' · ' + r.carrier, code(r))
+  }
+  if (tab === 'history')
+    for (const r of all(d.audit))
+      collect(r.id, r.owner + ' · ' + r.kind + ' · ' + r.data.reason, code(r))
+  if (tab === 'people')
+    for (const [k, p] of Object.entries(d.profiles))
+      if (p.member || p.cm)
+        collect(
+          k,
+          hash(k).slice(0, 10),
+          code({
+            member: p.member,
+            cm: p.cm,
+            feedback: p.feedback,
+            consent: p.consent,
+            ledger: all(d.rows)
+              .filter((r) => r.owner === k && r.kind === 'points')
+              .map((r) => r.data),
+          }),
+        )
+  if (tab === 'partner')
+    for (const r of all(d.rows).filter((x) => x.owner === staff && x.kind === 'partner'))
+      collect(r.id, r.state, e(r.link))
+  items = items.filter((r) => r.title.toLowerCase().includes((q.filter || '').toLowerCase()))
+  const at = Math.max(0, +q.at || 0)
+  const params = (at: number) =>
+    'cv?' + new URLSearchParams({ tab, filter: q.filter || '', at: String(at) })
+  return shell(
+    c,
+    title,
+    `<div data-office><div class="between"><b>${e(staff)} · ${e(role)}</b>${form('exit', '', {}, t('Sign out', 'خروج'), 'chip')}</div>
+<div class="row">${Object.entries(tabs)
+      .map(([k, v]) => a('cv?tab=' + k, v, k === tab ? 'chip active' : 'chip'))
+      .join('')}</div>
+<form class="row"><input type="hidden" name="tab" value="${e(tab)}">${opt('filter', t('Search or scan', 'بحث أو مسح'), q.filter)}<button>${t('Filter', 'تصفية')}</button><button type="button" id="save">${t('Save view', 'حفظ العرض')}</button><a id="view"></a></form>
+${actions.join('')}<div id="results">${items
+      .slice(at, at + 12)
+      .map((r) => fold(r.title, r.body))
+      .join(
+        '',
+      )}</div><div class="row">${at ? a(params(at - 12), t('Previous', 'السابق')) : ''} ${at + 12 < items.length ? a(params(at + 12), t('Next', 'التالي')) : ''}${can('export') ? '<button id="export">' + t('Export visible summaries', 'تصدير الملخصات') + '</button>' : ''}</div></div>`,
+  )
 }
-if(tab==='queue')for(const r of all(d.rows)){
-const k=r.id,op=['PO','lot'].includes(r.kind)?'receive':['finder','custom','team','restore'].includes(r.kind)?'quote':['review','submission'].includes(r.kind)?'review':['campaign','drop','hunt','partner','collab','battle'].includes(r.kind)?'approve':['support','recipient','exchange'].includes(r.kind)?'service':''
-if(!op||!can(op==='approve'?'campaign':op))continue
-const fields=select('next',t('Next state','الحالة التالية'),['approved','rejected','condition','intake','cleaning','reshaped','returning','quoted','proof','production','shipped','resolved','ready','closed'])+opt('response',t('Reply, sizes & ETA','الرد والمقاس والموعد'))+sku+count('LYD','0','amount')
-collect(k,r.kind+' · '+r.state+' · '+named(r.data.text||r.data.sku||''),code(r.data)+(op==='approve'?'<code>'+r.link+'</code>':'')+(r.data.media?img('/private/'+r.data.media,'Review'):'')+(op==='receive'?r.kind==='PO'?action('receive',k,qty+['total','freight','customs','handling'].map(x=>count(x,'0',x)).join(''),t('Receive PO','استلام شراء')):'':action(op,k,fields,t('Review','مراجعة')))+(r.data.request==='address'?action('address',k,'<input type="hidden" name="next" value="resolved">'+opt('response','Reply'),t('Approve address','اعتماد العنوان')):''))
-}
-if(tab==='finance'){
-actions.push(code(balance(d)),action('cost','operations',amount+select('account',t('Cost','التكلفة'),['Fees','Expenses','Subsidy','Campaign','Chargeback']),t('Post cost','قيد تكلفة')),action('period','closed',field('value','UTC ms'),t('Close through','إقفال الفترة')))
-for(const r of all(d.jobs))collect(r.id,r.kind+' · '+r.state+' '+(r.data.order||''),code(r.data)+(r.state==='failed'?action('replay',r.id,'',t('Retry','إعادة')):r.kind==='refund'&&r.state==='queued'?action('refund',r.id,tick('failed',t('Simulate failure','تجربة فشل')),t('Settle refund','رد المبلغ')):''))
-for(const p of all(d.posts))collect(p.id,p.doc+' · '+p.ref+' · '+p.debit+' / '+p.credit,code(p)+action('reverse',p.id,'',t('Reverse','عكس القيد')))
-}
-if(tab==='analytics'){
-const {replenishment,...summary}=metrics;summary.requests={}
-actions.push(code(summary))
-for(const r of replenishment)collect(r.sku,r.sku+' · '+r.buy,code(r)+action('suggest',r.sku,count('Units',String(r.buy)),t('Request purchase review','إحالة للمشتريات')))
-}
-if(tab==='content'){
-const start=field('start','UTC','','datetime-local')
-actions.push(action('publish','hero',dual+select('link',t('Link','رابط'),['shop','new','discover','collections','ready','teams','drops','community'])+start+field('end','UTC end','','datetime-local'),t('Schedule hero','جدولة الغلاف')),
-action('program','campaign',select('program',t('Type','النوع'),['campaign','hunt','partner','drop','battle','collab'])+dual+field('slug',t('Page','الصفحة'))+start+sku+select('other','SKU 2',Object.keys(d.variants))+count('Limit','1','limit')+count('%','0','percent')+tick('member',t('Members','الأعضاء'))+field('rights',t('Rights reference','مرجع الإذن')),t('Create draft','إنشاء مسودة')))
-for(const r of all(d.rows).filter(x=>x.kind==='revision'))collect(r.id,r.state+' · '+r.data.en,code(r.data)+action('withdraw',r.id,'',t('Roll back','تراجع')))
-}
-if(tab==='config'){
-for(const k of ['days','start','hold','deposit','methods','wrap','expiry','returns','tax','tiers','percent','coupon','fx','standard','gift','black','launch','production','trained'])collect(k,k+' · '+(d.cfg[k]||'—'),action('config',k,field('value',k,d.cfg[k]),t('Update','تعديل')))
-actions.push(action('route','',field('key',t('City','المدينة'))+field('ar','العربية')+field('carrier',t('Carrier','الناقل'))+currency+amount+count(t('Days','أيام'),'2','days')+tick('active',t('Active','تفعيل'))+tick('cod','COD'),t('Create or revise route','إضافة أو تعديل منطقة')))
-for(const r of all(d.routes))collect(r.city,r.city+' · '+r.carrier,code(r))
-}
-if(tab==='history')for(const r of all(d.audit))collect(r.id,r.owner+' · '+r.kind+' · '+r.data.reason,code(r))
-if(tab==='people')for(const [k,p] of Object.entries(d.profiles))if(p.member||p.cm)collect(k,hash(k).slice(0,10),code({member:p.member,cm:p.cm,feedback:p.feedback,consent:p.consent,ledger:all(d.rows).filter(r=>r.owner===k&&r.kind==='points').map(r=>r.data)}))
-if(tab==='partner')for(const r of all(d.rows).filter(x=>x.owner===staff&&x.kind==='partner'))collect(r.id,r.state,e(r.link))
-items=items.filter(r=>r.title.toLowerCase().includes((q.filter||'').toLowerCase()))
-const at=Math.max(0,+q.at||0)
-const params=(at:number)=>'cv?'+new URLSearchParams({tab,filter:q.filter||'',at:String(at)})
-return shell(c,title,`<div data-office><div class="between"><b>${e(staff)} · ${e(role)}</b>${form('exit','',{},t('Sign out','خروج'),'chip')}</div>
-<div class="row">${Object.entries(tabs).map(([k,v])=>a('cv?tab='+k,v,k===tab?'chip active':'chip')).join('')}</div>
-<form class="row"><input type="hidden" name="tab" value="${e(tab)}">${opt('filter',t('Search or scan','بحث أو مسح'),q.filter)}<button>${t('Filter','تصفية')}</button><button type="button" id="save">${t('Save view','حفظ العرض')}</button><a id="view"></a></form>
-${actions.join('')}<div id="results">${items.slice(at,at+12).map(r=>fold(r.title,r.body)).join('')}</div><div class="row">${at?a(params(at-12),t('Previous','السابق')):''} ${at+12<items.length?a(params(at+12),t('Next','التالي')):''}${can('export')?'<button id="export">'+t('Export visible summaries','تصدير الملخصات')+'</button>':''}</div></div>`)
-}
-

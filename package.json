@@ -1,1 +1,59 @@
-{"name":"@center-vision/021","type":"module","private":true,"engines":{"node":">=24"},"scripts":{"dev":"node --watch src/server.ts","start":"node src/server.ts","types":"tsc --noEmit","build":"tsc && node tools/build.mjs","test":"node --test test/*.test.ts","lint":"eslint src public/*.js","verify":"npm run lint && npm run types && npm run build && npm test"},"dependencies":{"@electric-sql/pglite":"^0.6.3","@fontsource-variable/bodoni-moda":"^5.3.1","@fontsource-variable/dm-sans":"^5.3.1","@fontsource-variable/noto-sans-arabic":"^5.3.1","@mediapipe/tasks-vision":"^1.5.0","bwip-js":"^4.11.4","express":"^5.3.0","express-rate-limit":"^8.7.6","helmet":"^9.0.0","otpauth":"^9.6.0","pg":"^8.23.1","qrcode":"^1.5.4","sharp":"^0.35.6","three":"^0.187.0","zod":"^4.6.7"},"devDependencies":{"@axe-core/playwright":"^4.14.1","@eslint/js":"^9.39.5","@types/express":"^5.0.6","@types/node":"^24.19.5","@types/pg":"^8.23.1","@types/qrcode":"^1.5.6","esbuild":"^0.28.2","eslint":"^9.39.5","jsqr":"^1.4.0","lighthouse":"^13.9.1","playwright":"^1.66.1","prettier":"^3.10.3","typescript":"5.9","typescript-eslint":"^8.76.0"}}
+{
+  "name": "@center-vision/021",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "node --watch src/server.ts",
+    "start": "node src/server.ts",
+    "types": "tsc --noEmit",
+    "build": "tsc && node tools/build.mjs",
+    "test": "node --test test/*.test.ts",
+    "lint": "eslint src public/*.js",
+    "verify": "npm run lint && npm run types && npm run build && npm test",
+    "lab": "TEST_LAB=1 HOST=127.0.0.1 PORT=3102 node src/server.ts",
+    "seed": "node tools/lab.ts seed",
+    "cleanup": "node tools/lab.ts cleanup",
+    "backup": "node tools/lab.ts backup",
+    "restore": "node tools/lab.ts restore",
+    "kit": "node tools/identity.mjs && node tools/media.mjs && node tools/pack.mjs && node tools/print.mjs && node tools/campaign-data.mjs && node tools/check-kit.mjs",
+    "browser": "node test/flow.mjs && node test/extended.mjs && node test/viewer.mjs && node test/mirror.mjs && node test/screens.mjs",
+    "performance": "node test/lab.mjs",
+    "format": "prettier --write --single-quote --no-semi --print-width 105 \"src/*.ts\" \"test/*.{ts,mjs}\" \"tools/*.{mjs,ts}\" \"public/*.js\" \"public/*.css\""
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@fontsource-variable/bodoni-moda": "^5.3.1",
+    "@fontsource-variable/dm-sans": "^5.3.1",
+    "@fontsource-variable/noto-sans-arabic": "^5.3.1",
+    "@mediapipe/tasks-vision": "^1.5.0",
+    "bwip-js": "^4.11.4",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0",
+    "otpauth": "^9.6.0",
+    "pg": "^8.23.1",
+    "qrcode": "^1.5.4",
+    "sharp": "^0.35.6",
+    "three": "^0.187.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@eslint/js": "^9.39.5",
+    "@types/express": "^5.0.6",
+    "@types/node": "^24.19.5",
+    "@types/pg": "^8.23.1",
+    "@types/qrcode": "^1.5.6",
+    "esbuild": "^0.28.2",
+    "eslint": "^9.39.5",
+    "jsqr": "^1.4.0",
+    "lighthouse": "^13.9.1",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
+    "typescript": "5.9",
+    "typescript-eslint": "^8.76.0"
+  }
+}
