@@ -2,6 +2,16 @@
 
 **Scope** — private 021 evaluation using fictional records. The private Vercel and Supabase checks are recorded separately. No live commerce has been verified. [The feature matrix](../MATRIX.html) links each covered capability to its evidence. “Verified local” means the described fixture workflow passed the specified tests. It does not imply every device, supplier, payment provider or release condition was exercised.
 
+## Prelaunch and connected acceptance
+
+The published bilingual prelaunch returned connected health through the original Center Vision API and Neon. The closed storefront, brand image and protected staff redirects were checked independently of the catalog preview. No business fixture entered production.
+
+A separate empty database on the same Neon compute held only 021 staging data and the necessary identity tables. The local Center Vision AuthService enrolled a synthetic account, revoked its initial session and validated a fresh TOTP. Only the verified test subject and session references were mirrored into the disposable database. The Center Vision Prisma client checked the remote session, profile and exact scope. A local instance of the merged API handler signed the staff handoff and served database operations against Neon. The browser exercise used the Center Vision page bundle and in-process routing with that isolated issuer.
+
+The [connected results](../evidence/operations.txt) cover duplicate submission, a controlled transfer receipt, invoice, inventory and reversal. The staging account and database were removed after reconciliation. A human sign-in on the deployed system remains a separate acceptance step. Never run the commerce fixture in production.
+
+Run `node test/prelaunch-private.mjs` to exercise the production router with an isolated local gateway. It verifies that anonymous media, export and incorrectly routed requests stop before a database call. Use the disposable PostgreSQL test below to repeat the full signed flow locally.
+
 ## Git connection and Mirror
 
 The first publication to the dedicated public repository used a separate history with private emails replaced, CV source patches omitted and the Cloud lab address removed. The full working history remains in the owner bundle. The first automatic main build stopped at the production restriction. Subsequent commits disable that trigger. Only the preview branch should be deployed during evaluation.

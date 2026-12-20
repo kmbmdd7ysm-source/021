@@ -295,7 +295,7 @@
     "test": "test/remote.mjs, test/edge-flow.mjs, test/edge-worker.mjs trial, npm run worker:test, npm test",
     "evidence": "remote.txt, edge-flow.txt, worker.txt, worker.json, verify-assets.txt, operations.txt",
     "state": "verified staging",
-    "blocker": "Remote tests used isolated fixtures. Sustained production load, live PSP and hosted POST have not been exercised.",
+    "blocker": "Isolated Supabase reservation race and duplicate checkout through Center Vision against temporary Neon passed. Sustained production load and payment-provider activation remain.",
     "acceptance": "VERIFIED CONNECTED STAGING"
   },
   "F19": {
@@ -719,13 +719,13 @@
     "path": "src/center.ts, src/office.ts, src/desk.ts, src/locations.ts, src/server.ts, docs/INTEGRATION.md",
     "entry": "/cv and CV /[locale]/app/021",
     "owner": "CV engineering",
-    "controls": "PRs 101 and 102 connect the existing 021 scope to the Center Vision API. Neon migration and restricted service permissions verified. Authenticated order lifecycle verified on a disposable clone.",
+    "controls": "VERIFIED PRODUCTION for signed prelaunch health and empty catalog through Center Vision and Neon. Verified order lifecycle against separate Neon staging with a local CV API, isolated MFA subject and two-language browser handoff.",
     "dependency": "Master section 06",
-    "test": "See docs/VERIFICATION.md",
+    "test": "test/connected.mjs, test/handoff.mjs, test/prelaunch-private.mjs, docs/VERIFICATION.md",
     "evidence": "ci.txt, connected.txt, isolated.json, db-migration.txt, operations.txt",
-    "state": "incomplete",
-    "blocker": "Human MFA, private owner walkthrough and controlled external acceptance remain.",
-    "acceptance": "INCOMPLETE"
+    "state": "verified staging",
+    "blocker": "Pending owner MFA, live account walkthrough and commercial approval. No production sales.",
+    "acceptance": "VERIFIED CONNECTED STAGING"
   },
   "07": {
     "requirement": "07  /  Produce the brand, packaging and launch kit",

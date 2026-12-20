@@ -1,13 +1,13 @@
 import { build } from 'esbuild'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
-export async function handoff({ root, base, issuer }) {
+export async function handoff({ root, base, scope, issuer }) {
   const cv = 'https://cv.example.invalid',
     shop = 'https://shop.example.invalid'
   assert.equal(base, 'http://127.0.0.1:3166')
   const bundle = await build({
     stdin: {
-      contents: `import {createRoot} from 'react-dom/client';import Page from './app/[locale]/app/021/page.tsx';localStorage.setItem('cv.scope',JSON.stringify({brandPublicId:'BR-021'}));createRoot(document.getElementById('root')).render(<Page />)`,
+      contents: `import {createRoot} from 'react-dom/client';import Page from './app/[locale]/app/021/page.tsx';localStorage.setItem('cv.scope',JSON.stringify(${JSON.stringify(scope)}));createRoot(document.getElementById('root')).render(<Page />)`,
       resolveDir: root + '/apps/web',
       loader: 'tsx',
     },
@@ -84,6 +84,9 @@ export async function handoff({ root, base, issuer }) {
           assert.equal(req.method(), 'POST')
           assert.equal(req.headers()['authorization'], 'Bearer local-fixture')
           assert.equal(req.headers()['x-cv-brand-id'], 'BR-021')
+          assert.equal(req.headers()['x-cv-legal-entity-id'], scope.legalEntityPublicId)
+          assert.equal(req.headers()['x-cv-business-unit-id'], scope.businessUnitPublicId)
+          assert.equal(req.headers()['x-cv-location-id'], undefined)
           invoked++
           return r.fulfill({ json: await issuer(req.postDataJSON().challenge) })
         }

@@ -113,7 +113,7 @@ else {
     const browsing =
       connected &&
       req.method === 'GET' &&
-      req.get('cookie')?.includes('cv021grant=') &&
+      hasGrant(req) &&
       /^\/(ar|en)\/(?:shop|product\/[\w-]+|styles|new|collections|edit|ready|care|contact|story|policies|shipping|brands|teams|search)?\/?$/.test(
         url,
       )
@@ -140,18 +140,21 @@ else {
       if (['GET', 'HEAD'].includes(req.method) && /^\/(?:ar|en)?\/?$/.test(url))
         return res.send(launchPage(url.startsWith('/ar') || url === '/'))
       if (url === '/robots.txt') return res.type('txt').send('User-agent: *\nDisallow: /')
-      if (
-        !connected ||
-        !(
-          /^\/(en|ar)\/(cv(?:\/(start|finish|products\.json|label\/[\w-]+\/\d+))?|do\/(ticket|exit|cv))\/?$/.test(
-            url,
-          ) ||
-          /^\/(catalog|private|barcode|code|qr)\//.test(url) ||
-          url === '/api/v1/health' ||
-          url === '/robots.txt'
-        )
-      )
-        return res.sendStatus(404)
+      if (!connected) return res.sendStatus(404)
+      const read = req.method === 'GET' || req.method === 'HEAD'
+      if (read && /^\/(ar|en)\/cv\/$/.test(url)) return res.redirect(303, url.slice(0, -1))
+      const open = read
+        ? /^\/(en|ar)\/cv(?:\/(start|finish))?$/.test(url) || url === '/api/v1/health'
+        : req.method === 'POST' && /^\/(en|ar)\/do\/(ticket|exit)$/.test(url)
+      if (!open) {
+        const restricted = read
+          ? /^\/(catalog|private|barcode|code|qr)\//.test(url) ||
+            /^\/(en|ar)\/cv\/(products\.json|label\/[\w-]+\/\d+)$/.test(url)
+          : req.method === 'POST' && /^\/(en|ar)\/do\/cv$/.test(url)
+        // Reject anonymous media and exports before rate accounting or any metadata read.
+        if (!restricted || !hasGrant(req)) return res.sendStatus(404)
+        res.locals.staffOnly = true
+      }
     }
     next()
   })
@@ -254,6 +257,17 @@ const roleSet = new Set([
 ])
 const pending = new WeakMap<express.Request, { role: string; staff: string }>()
 const cookie = 'cv021'
+function hasGrant(req: express.Request) {
+  const raw = req.get('cookie') || ''
+  const pair = raw.match(/(?:^|;\s*)cv021grant=([\w-]+)\.([a-f0-9]{64})(?:;|$)/)
+  if (!pair || !/(?:^|;\s*)cv021staff=/.test(raw)) return false
+  try {
+    signed(pair[1], pair[2], key)
+    return true
+  } catch {
+    return false
+  }
+}
 function session(req: express.Request, res: express.Response) {
   const cookies = Object.fromEntries(
     (req.get('cookie') || '').split(';').map((x) => x.trim().split('=')),
@@ -293,6 +307,7 @@ app.use(async (req, res, next) => {
       res.clearCookie('cv021grant')
     }
   }
+  if (res.locals.staffOnly && !session(req, res).role) return res.sendStatus(404)
   next()
 })
 app.get('/:lang/cv/label/:order/:parcel', async (req, res) => {
@@ -907,6 +922,14 @@ app.use((err: unknown, req: express.Request, res: express.Response, _next: expre
   const ar = req.path.startsWith('/ar')
   if (!(err instanceof Problem) && !(err instanceof z.ZodError))
     console.error('021 request failure', err instanceof Error ? err.name : 'unknown')
+  if (prelaunch && /\/(?:do|cv)\//.test(req.path)) {
+    const lang = ar ? 'ar' : 'en'
+    return res
+      .status(400)
+      .send(
+        `<!doctype html><html lang="${lang}" dir="${ar ? 'rtl' : 'ltr'}"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>021</title><link rel="stylesheet" href="/style.css"><main class="page"><h1>${ar ? 'تعذّر إكمال الطلب' : 'Could not complete this request'}</h1>${res.locals.staffOnly && err instanceof Problem ? '<p>' + e(err.message) + '</p>' : ''}<a class="btn" href="/${lang}/cv">${ar ? 'العودة إلى إدارة 021' : 'Return to 021 operations'}</a></main></html>`,
+      )
+  }
   if (req.get('accept') === 'application/json' && req.path.endsWith('/do/hold'))
     return res.status(400).json({
       message:
