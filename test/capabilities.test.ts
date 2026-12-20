@@ -1,3 +1,5 @@
+import { verifyPart } from '../src/payments.ts'
+import { proof } from '../src/commerce.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -56,6 +58,7 @@ function buy(d: Data, wrap = 'standard', pre = false) {
   if (pre) {
     add(d, u, 'C3-OS', 1)
     d.cfg.deposit = '50'
+    d.cfg.shippingTiming = 'now'
   }
   const v = {
     key: id(),
@@ -65,7 +68,9 @@ function buy(d: Data, wrap = 'standard', pre = false) {
     address: 'LAB street',
     wrap,
     plan: 'split',
-    deposit: pre ? 'yes' : 'no',
+    schedule: pre ? 'split' : 'full',
+    readyMethod: 'card',
+    second: 'card',
   }
   const q = prices(d, v, get(d, u).bag, u)
   const o = hold(d, u, { ...v, quote: fingerprint(q) })
@@ -74,6 +79,7 @@ function buy(d: Data, wrap = 'standard', pre = false) {
     reference: id(),
     order: o.id,
     amount: o.due,
+    installment: o.installments?.[0].id,
     currency: 'LYD',
     status: 'paid',
   })
@@ -356,16 +362,17 @@ test('two lots and landed costs, split advance, fulfillment, return, settlement'
   assert.equal(o.pay, 'deposit')
   assert.equal(balance(d).accounts.Revenue, undefined)
   for (const stage of ['packing', 'courier', 'delivered']) progress(d, o, 0, stage)
+  for (const stage of ['supplier', 'warehouse', 'inbound', 'arrived']) progress(d, o, 1, stage)
   callback(d, {
     event: id(),
     reference: id(),
     order: o.id,
     amount: o.total - o.paid,
+    installment: o.installments![1].id,
     currency: 'LYD',
     status: 'paid',
   })
-  for (const stage of ['supplier', 'warehouse', 'inbound', 'arrived', 'packing', 'courier', 'delivered'])
-    progress(d, o, 1, stage)
+  for (const stage of ['packing', 'courier', 'delivered']) progress(d, o, 1, stage)
   post(d, o.id, 'Bank', 'Processor', o.total - 5000)
   post(d, o.id, 'Fees', 'Processor', 5000)
   receiveReturn(d, o, 0)
@@ -443,7 +450,19 @@ test('Statement matching | bank, carrier COD and refund settlement with no dupli
     add(d, u, s, 1)
     const v = { method, city: 'Tripoli', address: 'LAB street', phone: '0911234567', key: id() }
     const o = hold(d, u, { ...v, quote: fingerprint(prices(d, v, get(d, u).bag, u)) })
-    if (method !== 'cod')
+    const part = o.installments![0]
+    const collect = () =>
+      verifyPart(
+        d,
+        o,
+        { installment: part.id, reference: id(), n: String(part.amount), digest: 'transfer' },
+        'finance',
+      )
+    if (method === 'bank') {
+      proof(d, u, o.id, 'transfer')
+      collect()
+    }
+    if (method === 'card')
       callback(d, {
         event: id(),
         reference: id(),
@@ -455,6 +474,10 @@ test('Statement matching | bank, carrier COD and refund settlement with no dupli
     for (const stage of ['packing', 'courier', 'delivered']) progress(d, o, 0, stage)
     const record = (kind: string, n: number) =>
       reconcile(d, o, { kind, reference: id(), amount: String(n), currency: 'LYD', fee: '0' }, 'f')
+    if (method === 'cod') {
+      assert.throws(() => record(method, o.total))
+      collect()
+    }
     record(method, o.total)
     assert.throws(() => record(method, o.total))
     if (method === 'card') {

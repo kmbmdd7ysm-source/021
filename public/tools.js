@@ -72,7 +72,7 @@ if (local) {
     w = Math.min(w, cn.width - x)
     h = Math.min(h, cn.height - y)
     if (w < 1 || h < 1) return
-    nearest(vector(cn, x, y, w, h))
+    if (document.body.dataset.page === 'visual') nearest(vector(cn, x, y, w, h))
     const pixels = ctx.getImageData(x, y, w, h).data,
       counts = {}
     const refs = Object.entries(colors).map(([name, h]) => [
@@ -272,9 +272,23 @@ if ($('#design')) {
     }
     ctx.fillStyle = colors[v.thread]
     ctx.textAlign = 'center'
+    ctx.save()
+    ctx.globalAlpha = 0.28
+    ctx.setLineDash([2, 3])
+    ctx.strokeStyle = colors[v.thread]
+    ctx.strokeRect(v.placement === 'side' ? 76 : 144, 98, v.placement === 'side' ? 130 : 192, 86)
+    ctx.restore()
     ctx.font = 'bold 26px DM,Noto'
     ctx.fillText(v.text, v.placement === 'side' ? 140 : 240, 138, 210)
     ctx.fillText(v.number, 240, 177)
+    if (v.roster !== undefined) {
+      const counts = v.roster.split(',').map((line) => /^\s*[\w./ -]+\s*=\s*(\d+)\s*$/.exec(line)?.[1])
+      const qty = counts.every(Boolean) ? counts.reduce((n, x) => n + Number(x), 0) : 0
+      $('#estimate').textContent =
+        (qty ? qty + (ar ? ' قطعة · ' : ' units · ') : '') +
+        (ar ? 'التسعير بعد مراجعة الفريق' : 'Pricing follows a team quote')
+      return
+    }
     $('#estimate').textContent =
       (base[v.sku] +
         12000 +

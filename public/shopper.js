@@ -15,6 +15,12 @@
   }
   const storage = (k, val) => {
     try {
+      if (k === 'destination' && val !== undefined)
+        document.cookie =
+          'city021=' +
+          encodeURIComponent(val || '') +
+          '; Path=/; SameSite=Lax; Secure; Max-Age=' +
+          (val ? 2592000 : 0)
       if (val !== undefined) sessionStorage.setItem('021:' + k, JSON.stringify(val))
       else return JSON.parse(sessionStorage.getItem('021:' + k) || 'null')
     } catch {
@@ -475,6 +481,24 @@
     renderHistory()
   })
   const refine = $('.refine')
+  if (document.body.dataset.page === 'shop' && refine) {
+    const query = new URLSearchParams(location.search)
+    const allowed = [...$$('input[name]', refine).map((x) => x.name), 'sort']
+    storage(
+      'shopFilters',
+      new URLSearchParams(
+        [...query].filter(([k, v]) => allowed.includes(k) && k !== 'q' && !!v),
+      ).toString(),
+    )
+  } else if (storage('shopFilters')) {
+    for (const a of $$('header a, #drawer a, footer a, a[data-smart-back]')) {
+      const target = new URL(a.href)
+      if (target.pathname === path + 'shop' && !target.search) {
+        target.search = storage('shopFilters')
+        a.href = target.href
+      }
+    }
+  }
   if (refine) {
     const results = $('[data-results]'),
       count = $('[data-count]').dataset.count
@@ -584,7 +608,7 @@
       const full = el('a', 'under', t('Product details', 'تفاصيل المنتج'))
       full.href = url
       full.append(sym('next'))
-      spot.replaceChildren(...[hero, info, picks, buy, full].filter(Boolean))
+      spot.replaceChildren(...[hero, info, picks, $('.estimate', item), buy, full].filter(Boolean))
       if (button?.closest?.('#inspect') || !button?.isConnected)
         $(button?.closest('.sizes') ? '.sizes .active' : '.swatchLink.selected', spot)?.focus({
           preventScroll: true,
@@ -647,9 +671,73 @@
     }).observe(primary)
     $('[data-buy]').onclick = () => primary.requestSubmit()
   }
+  const gifts = $('[data-gift-options]')
+  if (gifts) {
+    const catalog = JSON.parse(gifts.dataset.giftOptions)
+    const { model, sku, wrap, message: note } = $('form', gifts).elements
+    const summary = () => {
+      const item = catalog.find((v) => v.id === sku.value)
+      if (!item) return
+      const gift = wrap.value === 'gift'
+      note.closest('label').hidden = !gift
+      $('[data-gift-delivery]').hidden = !gift
+      $('[data-standard-delivery]').hidden = gift
+      const image = $('.giftCap', gifts),
+        box = $('.giftPack', gifts)
+      image.src = item.src
+      image.alt = item.label
+      if (box) box.src = gift ? '/pack/gift.png' : '/pack/single.png'
+      $('[data-review-item]').textContent = [
+        item.label,
+        item.size,
+        wrap.selectedOptions[0].textContent,
+      ].join(' · ')
+      $('[data-review-message]').textContent = gift ? note.value : ''
+    }
+    const sizes = () => {
+      const selected = sku.value
+      sku.replaceChildren(
+        ...catalog
+          .filter((x) => x.model === model.value)
+          .map((x) => new Option(x.size, x.id, false, x.id === selected)),
+      )
+      sku.dispatchEvent(new Event('change', { bubbles: true }))
+    }
+    model.addEventListener('change', sizes)
+    gifts.addEventListener('change', summary)
+    note.addEventListener('input', summary)
+    if ($('[data-browse-only]')) note.removeAttribute('name')
+    sizes()
+  }
+  const shareBag = $('[data-share-bag]')
+  if (shareBag) {
+    const picked = () => $$('[data-share-item]:checked').map((input) => input.value)
+    for (const item of $$('[data-share-item]'))
+      item.onchange = () => {
+        shareBag.disabled = !picked().length
+      }
+    shareBag.onclick = async () => {
+      const url = new URL(path + 'shared', location.origin)
+      url.searchParams.set('items', picked().join(','))
+      try {
+        if (navigator.share) await navigator.share({ url: url.href, title: '021' })
+        else {
+          await navigator.clipboard.writeText(url.href)
+          message(t('Link copied', 'تم نسخ الرابط'))
+        }
+      } catch (err) {
+        if (err.name !== 'AbortError') message(url.href)
+      }
+    }
+  }
   const city = $('.destination select')
+  const alias = new URLSearchParams(location.search).get('city')
+  if (alias && [city, $('.checkoutOptions [name=city]')].some((s) => s && s.value === alias))
+    storage('destination', alias)
   if (storage('destination')) {
-    for (const a of $$('main a[href*="/product/"]')) {
+    for (const a of $$(
+      'a[href*="/product/"],a[href$="/bag"],a[href$="/checkout"],a[href$="/shop"],a[href*="/shop?"],a[href$="/new"],a[href$="/ready"]',
+    )) {
       const product = new URL(a.href)
       if (!product.searchParams.has('city')) {
         product.searchParams.set('city', storage('destination'))
@@ -720,6 +808,8 @@
     if (f.matches('form[action$="/do/logout"],form[action$="/do/reset"]') && !ev.defaultPrevented) {
       storage('searches', [])
       storage('destination', null)
+      storage('shopFilters', null)
+      storage('bagTerms', null)
     }
     if (f.matches('form[action$="/do/add"]')) storage('justAdded', true)
     if (
@@ -728,6 +818,7 @@
     )
       storage('removed', { sku: f.elements.sku.value, n: -Number(f.elements.n.value) })
   })
+  if (document.body.dataset.page === 'bag' && !$('.cartLine')) storage('bagTerms', null)
   if (document.body.dataset.page === 'bag') {
     if (storage('justAdded')) {
       message(t('Added to bag', 'انضاف للسلة'))
@@ -765,7 +856,9 @@
     open(mini, bag)
     try {
       const destination = storage('destination')
-      const doc = await load(bag.href + (destination ? '?city=' + encodeURIComponent(destination) : ''))
+      const doc = await load(
+        path + 'bag' + (destination ? '?city=' + encodeURIComponent(destination) : ''),
+      )
       lines.replaceChildren()
       for (const line of $$('.cartLine', doc)) {
         const row = el('div', 'miniLine')
@@ -786,6 +879,20 @@
   const options = $('.checkoutOptions'),
     confirm = $('#confirmOrder')
   if (options && $('[data-totals]')) {
+    const saved = storage('bagTerms')
+    if (!location.search && saved && Object.keys(saved).length && document.body.dataset.page === 'bag') {
+      const restore = new URLSearchParams(saved)
+      if (storage('destination')) restore.set('city', storage('destination'))
+      location.replace(location.pathname + '?' + restore)
+      return
+    }
+    if (
+      !location.search &&
+      storage('destination') &&
+      options.elements.city.value !== storage('destination') &&
+      ![...options.elements.city.options].some((x) => x.value === storage('destination'))
+    )
+      storage('destination', options.elements.city.value)
     const submit = confirm && $('button:last-child', confirm)
     let serial = 0
     const update = async (cityChange = false) => {
@@ -795,39 +902,23 @@
       if (submit) submit.disabled = true
       options.setAttribute('aria-busy', 'true')
       try {
-        let doc = await load(next)
+        const doc = await load(next)
         if (id !== serial) return
-        if (cityChange && !$('[data-totals]', doc) && $('.checkoutOptions [name=method]', doc)) {
-          const available = $('.checkoutOptions [name=method]', doc)
-          if (![...available.options].some((o) => o.value === params.get('method')) && available.value) {
-            params.set('method', available.value)
-            next = location.pathname + '?' + params
-            doc = await load(next)
-            if (id !== serial) return
-            message(
-              t(
-                'Choose a payment method for this destination.',
-                'اختار طريقة الدفع المتاحة للوجهة هذي.',
-              ),
-            )
-          }
-        }
         if (!$('[data-totals]', doc)) {
           message(
             $('[role=alert]', doc)?.textContent || t('Review your preferences.', 'راجع اختياراتك.'),
           )
           return
         }
-        for (const selector of ['[data-totals]', '.routeLabel']) {
+        const focused = document.activeElement?.name
+        for (const selector of ['[data-totals]', '.routeLabel', '.paymentFields']) {
           const node = $(selector, doc)
           if (node && $(selector)) $(selector).replaceWith(node)
         }
+        if (['schedule', 'method', 'second', 'readyMethod'].includes(focused))
+          $('input[name="' + focused + '"]:checked', options)?.focus({ preventScroll: true })
+        next = location.pathname + '?' + new URLSearchParams(new FormData(options))
         if (cityChange) {
-          const payment = $('select[name=method]', options),
-            fresh = $('.checkoutOptions select[name=method]', doc)
-          const selected = fresh.value
-          payment.replaceChildren(...fresh.options)
-          payment.value = selected
           const phone = $('[name=phone]')
           if (phone) phone.dataset.local = $('[name=phone]', doc)?.dataset.local
           $$('a[href*="addressId="]').forEach((link) => link.closest('details')?.remove())
@@ -842,6 +933,14 @@
           if ($('[name=confirmed]', confirm)) $('[name=confirmed]', confirm).checked = false
           submit.disabled = confirm.hasAttribute('data-preview-only')
         }
+        storage(
+          'bagTerms',
+          Object.fromEntries(
+            [...new FormData(options)].filter(([k]) =>
+              ['method', 'schedule', 'second', 'readyMethod', 'plan'].includes(k),
+            ),
+          ),
+        )
         history.replaceState(null, '', next)
         if (!cityChange) message(t('Total updated', 'تحدّث المجموع'))
       } catch {
@@ -857,7 +956,6 @@
     const destination = storage('destination')
     const chosen = options.elements.city
     if (
-      !confirm &&
       !new URLSearchParams(location.search).has('city') &&
       destination &&
       chosen.value !== destination &&

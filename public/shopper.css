@@ -2439,3 +2439,290 @@ body:has(.buyRail) footer {
     margin: auto 0 0;
   }
 }
+
+/* Checkout and verified installment history */
+.paymentFields,
+.methodGroup,
+.dueList,
+.shareItems,
+.paymentHistory {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.store .methodGroup {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-inline-size: 0;
+}
+.methodGroup legend {
+  font-weight: 550;
+  font-size: 0.93rem;
+  margin-bottom: 10px;
+  padding: 0;
+}
+.methodGroup > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.methodGroup.schedule > div {
+  grid-template-columns: 1fr;
+}
+.store .methodGroup label,
+.shareItems label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 49px;
+  padding: 10px 12px;
+  line-height: 1.55;
+  font-size: 0.89rem;
+  cursor: pointer;
+}
+.methodGroup label {
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: transparent;
+}
+.methodGroup label:has(:checked) {
+  border-color: var(--navy);
+  background: rgb(20 29 54 / 0.043);
+  box-shadow: inset 0 0 0 0.5px var(--navy);
+}
+.methodGroup label:focus-within {
+  outline: 2px solid var(--navy);
+  outline-offset: 2px;
+}
+.store .methodGroup input,
+.shareItems input {
+  flex: none;
+  appearance: auto;
+  accent-color: var(--navy);
+  width: 17px;
+  height: 17px;
+  padding: 0;
+  min-height: 17px;
+  margin: 0;
+}
+.payHint,
+.dueLine small,
+.reserveHint,
+.dueList small {
+  line-height: 1.75;
+  color: var(--muted);
+  font-size: 0.87rem;
+}
+.store .dueList {
+  padding: 17px 0;
+  border-top: 1px solid var(--rule);
+  margin-block: 12px;
+}
+.dueLine > .between {
+  font-weight: 580;
+  gap: 12px;
+}
+.dueLine small:empty {
+  display: none;
+}
+.statement {
+  max-width: 680px;
+  margin: 0 auto 22px;
+  width: 100%;
+  border: 1px solid var(--rule);
+  border-radius: 18px;
+  padding: clamp(16px, 3vw, 34px);
+}
+.statement h2 {
+  margin: 0 0 14px;
+}
+.payEntry {
+  border-top: 1px solid var(--rule);
+  margin: 17px 0;
+  padding: 16px 0 0;
+}
+.payEntry p,
+.reserveHint {
+  margin: 6px 0;
+}
+.payEntry .stack {
+  margin: 14px 0;
+}
+.store .swatchLink img {
+  width: 44px;
+  height: 44px;
+  object-fit: cover;
+  border: 1px solid transparent;
+  border-radius: 50%;
+}
+.store .swatchLink.selected img {
+  border-color: var(--navy);
+  padding: 3px;
+}
+.swatches {
+  gap: 9px;
+}
+.savedLine {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-block: 10px;
+}
+.savedLine img {
+  width: 74px;
+  height: 86px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+.store .cartActions .under {
+  font-size: 0.83rem;
+  min-height: 44px;
+}
+.store .cartActions:has(details[open]) {
+  display: block;
+}
+.store .cartActions > details:not([open]) {
+  width: auto;
+}
+.store .checkoutOptions[aria-busy='true'] + * {
+  cursor: progress;
+}
+.checkout:has([aria-busy='true']) [data-totals] {
+  opacity: 0.58;
+}
+@media (max-width: 470px) {
+  .store .methodGroup:not(.schedule) label {
+    font-size: 0.82rem;
+    padding: 9px;
+    gap: 6px;
+  }
+  .store .methodGroup:not(.schedule) label span {
+    overflow-wrap: anywhere;
+  }
+}
+
+.store .availabilityTabs {
+  display: flex;
+  align-items: center;
+  gap: clamp(18px, 3.2vw, 38px);
+  margin: -8px 0 17px;
+}
+.availabilityTabs a {
+  display: flex;
+  align-items: center;
+  min-height: 45px;
+  line-height: 1.4;
+  font-size: 0.92rem;
+  color: var(--muted);
+  border-bottom: 1px solid transparent;
+}
+.availabilityTabs [aria-current='true'] {
+  font-weight: 590;
+  color: var(--navy);
+  border-color: var(--navy);
+}
+.store [data-stock-eta] {
+  font-size: 0.76rem;
+  line-height: 1.5;
+  margin-top: 2px;
+  color: var(--muted);
+}
+.store .guestHome {
+  max-width: 530px;
+  margin: 0 auto 42px;
+}
+.guestHome .accountLink,
+.activeOrder {
+  min-height: 58px;
+}
+.closet {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+  gap: 12px;
+}
+.closet article,
+.giftReview {
+  padding: 18px;
+  border-radius: 14px;
+  border: 1px solid var(--rule);
+  overflow-wrap: anywhere;
+}
+.closet article .tone {
+  display: block;
+  width: 45px;
+  height: 45px;
+}
+.closet h3 {
+  margin-block: 12px 3px;
+}
+.store .giftImages {
+  display: grid;
+  align-items: end;
+  grid-template-columns: 1fr minmax(30%, 0.7fr);
+  gap: 9px;
+}
+.giftImages img {
+  width: 100%;
+  object-fit: contain;
+  aspect-ratio: 1/1.1;
+}
+.giftReview p {
+  margin: 7px 0;
+}
+.giftReview small {
+  display: block;
+}
+.giftReview [data-review-message]:not(:empty) {
+  margin-bottom: 12px;
+  font-style: italic;
+}
+.store .customView {
+  min-width: 0;
+  text-align: center;
+  align-self: start;
+}
+.store .customView canvas {
+  max-width: 100%;
+  height: auto;
+}
+@media (min-width: 781px) {
+  .customView,
+  .giftImages {
+    position: sticky;
+    top: 115px;
+  }
+}
+@media (max-width: 780px) {
+  .store .bespoke .customView {
+    grid-row: 1;
+  }
+  .store .customView h2 {
+    font-size: 1.42rem;
+    margin: 0;
+  }
+  .store .customView canvas {
+    max-height: 206px;
+    width: auto;
+    object-fit: contain;
+  }
+  .store .giftImages img {
+    max-height: 172px;
+  }
+  .store .availabilityTabs a {
+    font-size: 0.85rem;
+  }
+}
+
+.store .customView canvas,
+.store .customView output {
+  display: block;
+  margin-inline: auto;
+}
+.store input[type='url'],
+.store input[name='roster'] {
+  direction: ltr;
+}
+.store .methodGroup label:only-child {
+  grid-column: 1/-1;
+}

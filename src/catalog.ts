@@ -115,6 +115,7 @@ export function register(d: Data, b: Dict<string>, staff: string) {
     limited: !!b.limited,
     media: draft ? [] : ['/p/' + b.front, '/p/' + b.rear],
     publication: draft ? 'draft' : 'published',
+    ...(!draft ? { publishedAt: Date.now() } : {}),
     cost: amount(b.cost),
     price: { LYD: amount(b.lyd), USD: amount(b.usd) },
     equipment,

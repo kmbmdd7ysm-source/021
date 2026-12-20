@@ -1,3 +1,4 @@
+import { options as paymentOptions } from './payments.ts'
 import { venues, visiblePhoto } from './field.ts'
 import { equipmentShelf } from './catalog.ts'
 import { copy as content } from './content.ts'
@@ -58,7 +59,26 @@ export function stories(c: Ctx, upload: string) {
       return show(
         t(en, ar),
         intro +
-          `<div class="deliveryList">${routes.length ? routes.map((r) => `<div class="between">${icon('location')}<span>${e(c.ar ? r.ar : r.city)}<small>${days(c, r.days)}</small></span>${c.money(r.rate, r.currency)}</div>`).join('') : emptyState('delivery', t('Delivery is unavailable.', 'التوصيل غير متاح حالياً.'))}</div>` +
+          '<p>' +
+          t(
+            'Ready items use local delivery times. Pre-orders add ' +
+              d.cfg.days +
+              ' supplier days from ' +
+              (d.cfg.start === 'supplier' ? 'supplier confirmation' : 'verified payment') +
+              '. Choose one delivery, or ship ready items first with a separate fee for each parcel.',
+            'الجاهز يوصل حسب مدتك المحلية. الحجز يزيد ' +
+              d.cfg.days +
+              ' يوم توريد من ' +
+              (d.cfg.start === 'supplier' ? 'تأكيد المورّد' : 'تأكيد الدفع') +
+              '. تقدر تجمع الطلب، أو تشحن الجاهز أولاً وتحسب تكلفة كل شحنة بروحها.',
+          ) +
+          '</p><p>' +
+          t(
+            'Cash on delivery depends on your city and carrier. A cash deposit needs a verified collection point or approved courier.',
+            'الكاش عند الاستلام حسب المدينة والمندوب. العربون النقدي يحتاج نقطة تحصيل أو مندوب معتمد وتأكيد الاستلام.',
+          ) +
+          '</p>' +
+          `<div class="deliveryList">${routes.length ? routes.map((r) => `<div class="between">${icon('location')}<span>${e(c.ar ? r.ar : r.city)}<small>${t('Ready', 'جاهز')} · ${days(c, r.days)}<br>${t('Pre-order', 'بالحجز')} · ${days(c, r.days + Number(d.cfg.days))}${paymentOptions(d, r, 'ready').includes('cod') ? '<br>' + t('Cash on delivery', 'كاش عند الاستلام') : ''}</small></span>${c.money(r.rate, r.currency)}</div>`).join('') : emptyState('delivery', t('Delivery is unavailable.', 'التوصيل غير متاح حالياً.'))}</div>` +
           help,
       )
     }
@@ -127,10 +147,21 @@ export function stories(c: Ctx, upload: string) {
         ? t('Contact 021', 'تواصل مع 021')
         : t('How can we help?', 'كيف نقدروا نساعدوك؟')
     const methods = e(content(d, 'contact', lang, '', c.preview))
-    const terms = t(
-      `Keep the box and tags. Request a return within ${d.cfg.returns} days of delivery.`,
-      `احتفظ بالعلبة والبطاقات وقدّم طلب الإرجاع خلال ${d.cfg.returns} يوم من الاستلام.`,
-    )
+    const terms = !Number(d.cfg.returns)
+      ? t(
+          'Contact us to check your order’s return eligibility.',
+          'تواصل معانا لمراجعة إمكانية إرجاع طلبك.',
+        )
+      : (d.cfg.authority !== 'center'
+          ? t(
+              'Preview example only. Final policy is pending. ',
+              'شروط تجريبية للمعاينة. السياسة النهائية ما زالت قيد الاعتماد. ',
+            )
+          : '') +
+        t(
+          `Keep the box and tags. Request a return within ${d.cfg.returns} days of delivery.`,
+          `احتفظ بالعلبة والبطاقات وقدّم طلب الإرجاع خلال ${d.cfg.returns} يوم من الاستلام.`,
+        )
     const nav = (url: string, key: string, label: string) =>
       a(url, icon(key) + label + icon('forward'), 'linkRow')
     const answer = order

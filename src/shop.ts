@@ -1,9 +1,18 @@
+import {
+  estimate,
+  paymentFields,
+  breakdown,
+  orderETA,
+  historyPanel,
+  myPayments,
+} from './payment-view.ts'
+import { depositRate, schedules, outstanding, options as availablePayments } from './payments.ts'
 import { styleStrip, labelFor } from './listing.ts'
 import { asset } from './studio.ts'
 import { silhouettes } from './silhouette.ts'
-import { balances, wallet, choice } from './credit.ts'
+import { balances, choice } from './credit.ts'
 import { layout } from './content.ts'
-import { shades, all, check, id, own, stock, type Dict, type Order, type Quote } from './model.ts'
+import { roundedRatio, all, check, id, own, stock, type Dict, type Order, type Quote } from './model.ts'
 import { prices, fingerprint, tier } from './commerce.ts'
 import {
   days,
@@ -66,11 +75,13 @@ export function home(c: Ctx) {
   const heroItem = poster?.showcase ? d.variants[poster.showcase] : undefined
   const heroVideo = asset(heroItem, 'film')
   const line = ar ? d.cfg.hero_ar : d.cfg.hero
-  const arrivals = picks('arrivals', [1, 2, 3, 0])
+  const arrivals = picks('arrivals', [1, 2, 3, 0]).filter((v) => stock(v) > 0)
   const looks = slot('styles')?.sequence ? picks('styles', []) : models
   const edit = slot('edit')?.sequence
     ? picks('edit', [])
-    : models.filter((v) => !arrivals.some((x) => v.model === x.model) && !v.equipment).slice(0, 2)
+    : models
+        .filter((v) => !arrivals.some((x) => v.model === x.model) && !v.equipment && stock(v) > 0)
+        .slice(0, 2)
   const feature = models.find((x) => !!x.collection)
   return shell(
     c,
@@ -168,6 +179,34 @@ export function commerce(c: Ctx) {
     city,
   )
   const bag = p.bag
+  if (page === 'shared' && q.items) {
+    const skus = [...new Set((q.items || '').split(','))].slice(0, 12)
+    const chosen = variants.filter((v) => skus.includes(v.id))
+    return display(
+      t('Shared picks', 'اختيارات مشتركة'),
+      chosen.length
+        ? grid(chosen)
+        : emptyState(
+            'bag',
+            t('These items are no longer listed.', 'القطع هذي مش متاحة توا.'),
+            a('shop', t('Shop', 'تسوّق'), 'under'),
+          ),
+    )
+  }
+  const later = (p.later || [])
+    .map((i) => {
+      const v = d.variants[i.sku]
+      return `<div class="savedLine">${v ? a('product/' + i.sku, img(v.media[0], name(v))) : ''}<div>${v ? name(v) + ' · ' + labelFor(c, v.size) + ' × ' + i.qty : ''}<div class="row">${v && stock(v) >= i.qty ? form('restore-item', '', { sku: i.sku }, t('Move to bag', 'رجّع للسلة'), 'under') : t('Unavailable', 'غير متاح')}${form('restore-item', '', { sku: i.sku, remove: '1' }, icon('remove', t('Remove', 'حذف')), 'plain')}</div></div></div>`
+    })
+    .join('')
+  const savedPanel = later ? fold(t('Saved for later', 'محفوظة لبعدين'), later, true) : ''
+  const shareBag =
+    page === 'bag' && bag.length
+      ? fold(
+          t('Share selected items', 'شارك قطع من السلة'),
+          `<div class="shareItems">${bag.map((i) => `<label><input type="checkbox" data-share-item value="${e(i.sku)}">${name(d.variants[i.sku])} · ${labelFor(c, d.variants[i.sku].size)}</label>`).join('')}<small>${t('Only the selected variants are shared.', 'نشاركوا القطع والمقاسات اللي تختارها بس.')}</small><button type="button" class="chip" data-share-bag disabled>${icon('share')}${t('Share', 'مشاركة')}</button></div>`,
+        )
+      : ''
   const cart = bag
     .map((i) => {
       const b = d.variants[i.sku]
@@ -198,7 +237,7 @@ export function commerce(c: Ctx) {
               ),
             )
           : ''
-      return `<div class="line cartLine" data-qty="${i.qty}">${a('product/' + i.sku, img(b.media[0], name(b)))}<div><div class="between"><b>${name(b)}</b>${money(i.qty * b.price[route?.currency || 'LYD'], route?.currency)}</div><small>${color(b.crown)} · ${labelFor(c, b.size)} · ${state(b)}</small><div class="quantity"><div>${form('bag', '', { sku: i.sku, n: '-1' }, icon('minus', t('Decrease', 'نقص الكمية')), '')}<bdi>${i.qty}</bdi>${form('bag', '', { sku: i.sku, n: '1' }, icon('plus', t('Increase', 'زيد الكمية')), '')}</div>${form('bag', '', { sku: i.sku, n: String(-i.qty) }, icon('remove', t('Remove', 'احذف')), '')}</div>${edit}</div></div>`
+      return `<div class="line cartLine" data-qty="${i.qty}">${a('product/' + i.sku, img(b.media[0], name(b)))}<div><div class="between"><b>${name(b)}</b>${money(i.qty * b.price[route?.currency || 'LYD'], route?.currency)}</div><small>${color(b.crown)} · ${labelFor(c, b.size)} · ${state(b)}</small><div class="quantity"><div>${form('bag', '', { sku: i.sku, n: '-1' }, icon('minus', t('Decrease', 'نقص الكمية')), '')}<bdi>${i.qty}</bdi>${form('bag', '', { sku: i.sku, n: '1' }, icon('plus', t('Increase', 'زيد الكمية')), '')}</div>${form('bag', '', { sku: i.sku, n: String(-i.qty) }, icon('remove', t('Remove', 'احذف')), '')}</div><div class="between cartActions">${edit}${page === 'bag' ? form('later', '', { sku: i.sku }, t('Save for later', 'احفظ لبعدين'), 'under') : ''}</div></div></div>`
     })
     .join('')
   if (page === 'product') {
@@ -213,7 +252,21 @@ export function commerce(c: Ctx) {
       )
     const available = served(route, key),
       currency = route?.currency || 'LYD'
-    const eta = (route?.days || 0) + (v.mode === 'pre' ? +d.cfg.days : 0)
+    const reservable =
+      available &&
+      v.mode === 'pre' &&
+      stock(v) > 0 &&
+      currency === 'LYD' &&
+      schedules(d).split &&
+      availablePayments(d, route, 'initial').length &&
+      availablePayments(d, route, 'balance').length
+    const advance = reservable
+      ? money(roundedRatio(v.price[currency], depositRate(d), 100), currency)
+      : ''
+    const promise = reservable
+      ? `<p class="reserveHint">${t('Reserve for ', 'احجزها توا بـ ')}${advance}${t(' and pay the rest on arrival.', ' والباقي عند الاستلام.')}</p>`
+      : ''
+    const deliveryInfo = available && stock(v) ? estimate(c, route, v.mode === 'pre') : state(v)
     const gallery = v.media
       .map(
         (src, i) =>
@@ -233,20 +286,41 @@ export function commerce(c: Ctx) {
     const itemLink = (id: string) => 'product/' + id + '?city=' + encodeURIComponent(city)
     const guide = t('Fit guide', 'دليل المقاس')
     const summary = `<div class="quickInfo"><div class="kicker">${[v.brand === 'Studio sample' ? '021' : e(v.brand), e(v.team), labelFor(c, v.style)].filter(Boolean).join(' · ')}</div>
-    <h1>${name(v)}</h1><div class="between"><strong class="price">${money(v.price[currency], currency)}</strong><small>${state(v)}</small></div></div>`
+    <h1>${name(v)}</h1><div class="between"><strong class="price">${money(v.price[currency], currency)}</strong><small>${state(v)}</small></div>${promise}</div>`
     const options = `<div class="picksInfo">
     <div class="between"><span>${t('Color', 'اللون')} · ${color(v.crown)}</span><div class="swatches">${colors
       .map((x) => {
         const target = variants.find((b) => b.model === x.model && b.size === v.size) || x
-        return `<a aria-label="${color(x.crown)}" aria-current="${x.model === v.model}" href="${e(c.url(itemLink(target.id)))}" class="swatchLink ${x.model === v.model ? 'selected' : ''}"><i class="tone s${Object.keys(shades).indexOf(x.crown)}"></i></a>`
+        return `<a aria-label="${color(x.crown)}" aria-current="${x.model === v.model}" href="${e(c.url(itemLink(target.id)))}" class="swatchLink ${x.model === v.model ? 'selected' : ''}">${img(target.media[0], color(x.crown))}</a>`
       })
       .join('')}</div></div>
     <div class="between"><span>${t('Size', 'المقاس')}</span>${v.equipment ? '' : `<button class="under" data-open="measure">${icon('fit')}${guide}</button>`}</div>
     <div class="row sizes">${sizes.map((b) => a(itemLink(b.id), '<bdi>' + e(b.size === 'OS' ? b.fit : b.size + (b.chart.startsWith('Studio sample') ? ' cm' : '')) + '</bdi>' + (!stock(b) ? '<small>' + state(b) + '</small>' : ''), b.id === key ? 'chip active' : 'chip')).join('')}</div></div>`
+    const reminder = all(d.rows).find(
+      (r) =>
+        r.owner === u &&
+        r.kind === 'reminder' &&
+        r.data.sku === key &&
+        r.state === 'active' &&
+        r.until > Date.now(),
+    )
     const add = available
       ? stock(v)
         ? form('add', '', { sku: key }, t('Add to bag', 'أضف للسلة') + icon('bag'))
-        : form('remind', '', { sku: key }, icon('bell') + t('Notify me', 'نبّهني لما يتوفر'))
+        : reminder
+          ? form(
+              'remove',
+              '',
+              { key: reminder.id },
+              icon('check') + t('Size alert saved · remove', 'حفظنا تنبيه المقاس · إلغاء'),
+              'chip',
+            )
+          : form(
+              'remind',
+              '',
+              { sku: key },
+              icon('bell') + t('Notify me for ', 'نبّهني لما يتوفر مقاس ') + labelFor(c, v.size),
+            )
       : emptyState(
           'delivery',
           t('Delivery is unavailable for this item.', 'التوصيل مش متاح للمنتج هذا.'),
@@ -264,7 +338,7 @@ export function commerce(c: Ctx) {
         ...models.filter((x) => x.model !== v.model && stock(x) > 0),
       ]),
     ]
-      .filter((x) => x.model !== v.model)
+      .filter((x) => x.model !== v.model && stock(x) > 0)
       .slice(0, 4)
     const material = [v.material, v.height, v.closure, v.curve]
       .filter((k) => k && k !== '—')
@@ -278,7 +352,7 @@ export function commerce(c: Ctx) {
       sizes
         .map(
           (b) =>
-            `<div class="between sizeLine"><bdi>${labelFor(c, b.size)}</bdi><bdi>${e(b.fit)}</bdi></div>`,
+            `<div class="between sizeLine"><bdi>${labelFor(c, b.size)}</bdi><bdi>${b.chart && b.cm.length === 2 ? e(b.cm.join('–') + ' cm') : e(b.fit)}</bdi></div>`,
         )
         .join('') +
       a(
@@ -286,6 +360,42 @@ export function commerce(c: Ctx) {
         icon('measure') + t('Find my size', 'اعرف مقاسي'),
         'btn',
       )
+    const fitFacts = [
+      [t('Fit', 'القصّة'), v.style],
+      [t('Crown', 'ارتفاع التاج'), v.height],
+      [t('Brim', 'انحناء الحافة'), v.curve],
+      [t('Closure', 'الإغلاق'), v.closure],
+      [t('Head circumference', 'محيط الرأس'), v.cm.length ? v.cm.join('–') + ' cm' : v.fit],
+    ]
+      .filter(([, x]) => x && x !== '—')
+      .map(([k, x]) => `<div class="between sizeLine">${k}<bdi>${labelFor(c, x)}</bdi></div>`)
+      .join('')
+    const faq = fold(
+      t('Questions about this cap', 'أسئلة على الكاب'),
+      (!v.equipment
+        ? fold(
+            t('How do I find my size?', 'كيف نعرف مقاسي؟'),
+            `<button class="under" data-open="measure">${guide}</button>`,
+          )
+        : '') +
+        (available && stock(v) ? fold(t('When will it arrive?', 'امتى يوصل؟'), deliveryInfo) : '') +
+        (reservable
+          ? fold(
+              t('Can I pay ' + depositRate(d) + '% now?', 'نقدر ندفع ' + depositRate(d) + '% توا؟'),
+              promise +
+                t(
+                  'Calculated after discounts. Confirmation follows verified payment. Delivery is separate.',
+                  'نحسبوا العربون بعد الخصم. الحجز يتأكد بعد التحقق من الدفع والتوصيل بروحه.',
+                ),
+            )
+          : '') +
+        (!v.equipment
+          ? fold(
+              t('Can I exchange my size?', 'نقدر نبدّل المقاس؟'),
+              a('returns', t('Check the current exchange policy', 'راجع شروط التبديل الحالية'), 'under'),
+            )
+          : ''),
+    )
     return shell(
       c,
       v.name[c.L],
@@ -300,16 +410,16 @@ export function commerce(c: Ctx) {
     ${
       available
         ? `<form class="destination">${routes}<noscript><button>${t('Update', 'تحديث')}</button></noscript>
-    <small class="estimate">${stock(v) ? days(c, eta) + ' · ' + money(route.rate, route.currency) : state(v)}</small></form>`
+    <small class="estimate">${stock(v) ? deliveryInfo + ' · ' + money(route.rate, route.currency) : state(v)}</small></form>`
         : ''
     }
     <div class="purchase">${add}</div>
     ${v.description ? fold(t('Description', 'الوصف'), '<p>' + e(v.description[c.L]) + '</p>') : ''}
     ${material || v.equipment ? fold(t('Materials & details', 'الخامة والتفاصيل'), specs(c, v) + '<p>' + material + '</p>') : ''}
-    ${!v.equipment ? fold(t('Fit & sizing', 'المقاس والقصّة'), '<bdi>' + e(v.fit) + '</bdi> · ' + a('fit?model=' + v.model, guide, 'under')) : ''}
+    ${!v.equipment ? fold(t('Fit & sizing', 'المقاس والقصّة'), fitFacts + guideBody + (v.size !== 'OS' ? form('prefer-size', '', { sku: key }, p.preferredSize === v.size ? t('Preferred size saved', 'مقاسك محفوظ') : t('Save this size', 'احفظ مقاسي'), 'under') : '')) : ''}
     ${v.care[c.L] ? fold(t('Care', 'العناية'), e(v.care[c.L])) : ''}
     ${fold(t('Shipping & returns', 'التوصيل والإرجاع'), shipping)}
-    ${fold(t('Verified reviews', 'تقييمات المشترين'), reviews.map((r) => '<p>' + e(r.data.text) + '</p>').join('') || t('No reviews yet.', 'ما فيش تقييمات حالياً.'))}
+    ${faq}${reviews.length ? fold(t('Verified reviews', 'تقييمات المشترين'), reviews.map((r) => '<p>' + e(r.data.text) + '</p>').join('')) : ''}
     ${!v.equipment ? fold(t('Style it', 'نسّق مع لبستك'), a('match', icon('match') + t('Style Match', 'نسّق مع لبستك'), 'linkRow') + a('equipment?base=' + key, icon('box') + t('Compatible accessories', 'إكسسوارات مناسبة'), 'linkRow')) : ''}
     </div></div>${!v.equipment ? panel(c, 'measure', guide, guideBody) : ''}
     ${related.length ? fold(t('More to explore', 'اختيارات ثانية'), grid(related), true) : ''}
@@ -321,18 +431,29 @@ export function commerce(c: Ctx) {
   function totals(x: Quote, receipt = false) {
     const m = (n: number) => money(n, x.currency)
     return `<dl>${[
-      [t('Items', 'المنتجات'), x.lines.reduce((n, l) => n + l.price * l.qty, 0)],
+      [
+        t('Items', 'المنتجات'),
+        x.lines
+          .filter((l) => l.phase !== 'cancelled' && !l.undelivered)
+          .reduce((n, l) => n + l.price * l.qty, 0),
+      ],
       [t('Discount', 'الخصم'), -x.discount],
       [t('Shipping', 'الشحن'), x.shipping],
       [t('Wrapping', 'التغليف'), x.pack],
       [t('Known tax', 'الضريبة المعروفة'), x.tax],
       [t('Total', 'المجموع'), x.total],
       [receipt ? t('Collected', 'المقبوض') : t('Due now', 'المطلوب توا'), x.due],
-      [t('Balance', 'الباقي'), x.total - x.due],
+      [t('Balance', 'الباقي'), receipt ? outstanding(x as Order) : x.total - x.due],
     ]
       .filter(
         ([, v], i) =>
-          i === 0 || i === 2 || i === 5 || (i === 6 ? receipt || x.due !== x.total : Number(v) !== 0),
+          i === 0 ||
+          i === 5 ||
+          (i >= 6 && x.schedule && !receipt
+            ? false
+            : i === 6
+              ? receipt || x.due !== x.total
+              : Number(v) !== 0),
       )
       .map(
         ([k, v]) =>
@@ -345,6 +466,41 @@ export function commerce(c: Ctx) {
           '</dd></div>',
       )
       .join('')}</dl>`
+  }
+  if (page === 'payments') {
+    const active = myPayments(c)
+    if (active)
+      return display(t('My payments', 'مدفوعاتي'), '<div class="paymentHistory">' + active + '</div>')
+    if (d.cfg.authority === 'demo' && bag.length && route) {
+      q.city = city
+      paymentFields(
+        c,
+        route,
+        bag.some((i) => d.variants[i.sku].mode === 'pre'),
+        bag.some((i) => d.variants[i.sku].mode === 'ready') &&
+          bag.some((i) => d.variants[i.sku].mode === 'pre'),
+      )
+      try {
+        const x = prices(d, q, bag, u)
+        return display(
+          t('My payments', 'مدفوعاتي'),
+          `<section class="statement summary"><h2>${t('Your bag · payment preview', 'سلتك · معاينة الدفعات')}</h2><p>${t('No order or payment has been made.', 'ما تسجّلش طلب ولا دفعة.')}</p>${totals(x)}${breakdown(c, x)}${a('checkout?' + new URLSearchParams(q), t('Edit your choices', 'عدّل اختياراتك'), 'btn')}</section>`,
+        )
+      } catch {
+        return display(t('My payments', 'مدفوعاتي'), a('bag', t('Review bag', 'راجع سلّتك'), 'btn'))
+      }
+    }
+    return display(
+      t('My payments', 'مدفوعاتي'),
+      emptyState(
+        'wallet',
+        t(
+          'Your balances, receipts and refunds will appear here.',
+          'تلقى هنا الدفعات والإيصالات والمبالغ المستردة.',
+        ),
+        a('orders', t('Track an order', 'تتبّع طلب'), 'under'),
+      ),
+    )
   }
   if (page === 'bag' || page === 'checkout') {
     const bagTitle = t('Your bag', 'سلّتك')
@@ -361,32 +517,16 @@ export function commerce(c: Ctx) {
           'bag',
           t('Your bag is empty.', 'سلتك فاضية.'),
           a('shop', t('Shop now', 'تسوّق توا'), 'btn'),
-        ) + `<input type="hidden" data-bag-token value="${e(c.csrf)}">`,
+        ) +
+          `<input type="hidden" data-bag-token value="${e(c.csrf)}">` +
+          savedPanel,
       )
     check(route?.active)
     const pre = bag.some((x) => d.variants[x.sku].mode === 'pre'),
       mixed = pre && bag.some((x) => d.variants[x.sku].mode === 'ready')
-    const methods: Dict<string> = {
-      card: 'Visa / Mastercard',
-      ...(p.member && wallet(d, u, route.currency) > 0
-        ? { credit: t('Store credit · full amount', 'رصيد المتجر · المبلغ كامل') }
-        : {}),
-      ...(route.currency === 'LYD'
-        ? {
-            local: t('Libyan card', 'بطاقة محلية'),
-            bank: t('Bank transfer', 'تحويل مصرفي'),
-            ...(route.cod && !pre ? { cod: t('Cash on delivery', 'الدفع عند الاستلام') } : {}),
-          }
-        : { apple: 'Apple Pay', google: 'Google Pay' }),
-    }
-    for (const option in methods)
-      if (
-        option !== 'credit' &&
-        (!d.cfg.methods.split(',').includes(option) ||
-          (d.cfg.authority === 'center' && !['bank', 'cod'].includes(option)))
-      )
-        delete methods[option]
-    if (!Object.keys(methods).length)
+    q.city = city
+    const paymentControls = paymentFields(c, route, pre, mixed)
+    if (!paymentControls)
       return display(
         bagTitle,
         cart +
@@ -398,7 +538,6 @@ export function commerce(c: Ctx) {
           '</p>' +
           a('support', t('Contact us', 'تواصل معنا')),
       )
-    if (!q.method) q.method = Object.keys(methods)[0]
     const count = bag.reduce((n, i) => n + i.qty, 0)
     const packs = {
       standard: t('Signature', 'عادي'),
@@ -428,7 +567,10 @@ export function commerce(c: Ctx) {
           '<span class="routeLabel">' +
           (route.carrier.endsWith(' lab') ? t('Standard delivery', 'توصيل عادي') : e(route.carrier)) +
           ' · ' +
-          days(c, route.days) +
+          (mixed && q.plan === 'split'
+            ? t('Ready', 'الجاهز') + ' · ' + days(c, route.days) + ' / '
+            : '') +
+          estimate(c, route, pre) +
           '</span>' +
           (mixed
             ? select(
@@ -441,16 +583,7 @@ export function commerce(c: Ctx) {
         !atCheckout,
       )
     const payment = (n: number) =>
-      step(
-        n,
-        'wallet',
-        t('Payment method', 'طريقة الدفع'),
-        select('method', t('Pay with', 'الدفع عن طريق'), methods, q.method) +
-          (pre && +d.cfg.deposit
-            ? tick('deposit', d.cfg.deposit + t('% advance', '٪ عربون'), !!q.deposit)
-            : ''),
-        atCheckout,
-      )
+      step(n, 'wallet', t('Payment method', 'طريقة الدفع'), paymentControls, atCheckout)
     const packageSize = ['single', 'double', 'triple'][Math.min(3, count) - 1]
     const wrapping = fold(
       t('The 021 Box & gifts', 'علبة 021 والهدايا'),
@@ -513,28 +646,19 @@ export function commerce(c: Ctx) {
               grid(suggested),
           )
         : ''
-    const review = `<p>${icon('delivery')} ${x.parcelDays.map((n) => days(c, n)).join(' / ')}${x.route.carrier.endsWith(' lab') ? '' : ' · ' + e(x.route.carrier)}</p>
-${
-  mixed
-    ? ['all', 'split']
-        .map((plan, i) => {
-          const r = prices(d, { ...q, plan, wrap: 'standard' }, bag, u)
-          return (
-            '<p>' +
-            [t('Together', 'مع بعض'), t('Ready first', 'الجاهز أولاً')][i] +
-            ' · ' +
-            money(r.shipping, r.currency) +
-            ' · ' +
-            r.parcelDays
-              .map((n) => new Date(Date.now() + 86400000 * n).toLocaleDateString(lang))
-              .join(' / ') +
-            '</p>'
-          )
-        })
-        .join('')
-    : ''
-}
-${totals(x)}<small>${x.currency === 'USD' ? t('Import charges may apply.', 'قد تنطبق رسوم جمركية.') : ''} ${pre ? d.cfg.days + t(' supplier days from ', ' يوم توريد من ') + (x.start === 'payment' ? t('payment', 'الدفع') : t('supplier confirmation', 'تأكيد المورّد')) + ' + ' + route.days + t(' local days. Balance before dispatch. If sourcing fails, full refund.', ' يوم للتوصيل. الباقي قبل الشحن. لو التوريد فشل نرجعوا المبلغ كامل.') : ''}</small>`
+    const review = `<div class="deliveryEstimate">${x.parcelDays
+      .map(
+        (_, i) =>
+          `<p>${icon('delivery')} ${mixed && x.parcelDays.length > 1 ? (i ? t('Pre-order', 'الحجز') : t('Ready', 'الجاهز')) + ' · ' : ''}${estimate(
+            c,
+            route,
+            x.lines.some((l) => l.pre && l.parcel === i),
+          )}</p>`,
+      )
+      .join('')}</div>
+    ${totals(x)}${breakdown(c, x)}${x.currency === 'USD' ? '<small>' + t('Import charges may apply.', 'قد تنطبق رسوم جمركية.') + '</small>' : ''}
+    ${pre ? '<small>' + t('A full refund applies if sourcing fails.', 'لو التوريد فشل نرجعوا المبلغ كامل.') + '</small>' : ''}
+    ${preview && atCheckout ? a('payments?' + new URLSearchParams(Object.fromEntries(Object.entries(q).filter(([k]) => ['city', 'wrap', 'plan', 'schedule', 'method', 'second', 'readyMethod', 'coupon'].includes(k)))), icon('wallet') + t('Preview my payments', 'عاين مدفوعاتي'), 'linkRow') : ''}`
     const saved = addressPanel(c, city)
     const attr = ' form="confirmOrder" ' + (preview ? 'disabled ' : '')
     const phone = field(
@@ -600,7 +724,7 @@ ${totals(x)}<small>${x.currency === 'USD' ? t('Import charges may apply.', 'قد
     ).replace('<form ', '<form id="confirmOrder" ')
     return display(
       atCheckout ? t('Checkout', 'تأكيد الطلب') : bagTitle,
-      `<div class="duo start checkout"><div>${atCheckout ? contact : '<div class="cartLines">' + cart + '</div>' + pair + a('gift', icon('gift') + t('Let them choose their size', 'خلّيهم يختاروا المقاس'), 'under')}${options}</div>
+      `<div class="duo start checkout"><div>${atCheckout ? contact : '<div class="cartLines">' + cart + '</div>' + shareBag + savedPanel + pair + (d.cfg.showGifts !== 'off' && !pre && count === 1 ? a('gift', icon('gift') + t('Let them choose their size', 'خلّيهم يختاروا المقاس'), 'under') : '')}${options}</div>
       <aside class="summary"><h2>${atCheckout ? '<span class="stepNo">5</span> ' + t('Order review', 'مراجعة الطلب') : t('Order summary', 'ملخص الطلب')}</h2>
       ${atCheckout ? fold(t('Your bag', 'سلّتك'), '<div class="cartLines">' + cart + '</div>', true) : ''}
       <div data-totals>${balances(c)}${review}</div>${atCheckout ? final : ''}</aside></div>`,
@@ -610,7 +734,10 @@ ${totals(x)}<small>${x.currency === 'USD' ? t('Import charges may apply.', 'قد
   if (page === 'orders') {
     return display(
       t('Your orders', 'طلباتك'),
-      `<form action="/${lang}/track" class="row trackForm">${icon('tracking')}${field('code', t('Private tracking code', 'رمز التتبّع الخاص'))}<button class="btn">${t('Track', 'تتبّع')}</button></form>` +
+      (all(d.orders).some((o) => o.owner === u)
+        ? a('payments', icon('wallet') + t('My payments', 'مدفوعاتي'), 'linkRow')
+        : '') +
+        `<form action="/${lang}/track" class="row trackForm">${icon('tracking')}${field('code', t('Private tracking code', 'رمز التتبّع الخاص'))}<button class="btn">${t('Track', 'تتبّع')}</button></form>` +
         (!all(d.orders).some((o) => o.owner === u)
           ? emptyState(
               'box',
@@ -620,7 +747,35 @@ ${totals(x)}<small>${x.currency === 'USD' ? t('Import charges may apply.', 'قد
           : '') +
         all(d.orders)
           .filter((o) => o.owner === u)
-          .map((o) => a('order/' + o.id, o.id + ' · ' + e(o.status), 'line'))
+          .sort((a, b) => Number(!!outstanding(b)) - Number(!!outstanding(a)) || b.at - a.at)
+          .map((o) =>
+            a(
+              'order/' + o.id,
+              '<div><bdi>' +
+                e(o.id) +
+                '</bdi> · ' +
+                (ar
+                  ? {
+                      holding: 'بانتظار الدفع',
+                      confirmed: 'مؤكد',
+                      complete: 'مكتمل',
+                      cancelled: 'ملغي',
+                      expired: 'منتهي',
+                    }[o.status]
+                  : e(o.status)) +
+                (outstanding(o)
+                  ? ' · ' + t('Remaining ', 'الباقي ') + money(outstanding(o), o.currency)
+                  : '') +
+                '<small>' +
+                o.parcels
+                  .map((_, i) => orderETA(c, o, i))
+                  .filter(Boolean)
+                  .join(' / ') +
+                '</small></div>' +
+                icon('next'),
+              'linkRow',
+            ),
+          )
           .join(''),
     )
   }
@@ -633,22 +788,30 @@ ${totals(x)}<small>${x.currency === 'USD' ? t('Import charges may apply.', 'قد
     } else o = own(d.orders[key], u)
     const labels: Dict<string> = {
       received: 'استلمنا الطلب',
+      'partial cancellation': 'إلغاء جزئي',
       packing: 'التجهيز',
       inbound: 'في الطريق لليبيا',
       arrived: 'وصل ليبيا',
-      supplier: 'تأكيد المورد',
-      warehouse: 'المخزن',
+      supplier: 'تأكد توفر القطعة عند المورّد',
+      awaiting: 'بانتظار العربون',
+      preconfirmed: 'تأكيد الحجز',
+      balance: 'تقدر تسدد الباقي توا',
+      warehouse: 'المورّد يجهّز القطعة',
       courier: 'مع المندوب',
       delivered: 'تم التوصيل',
       paid: 'مدفوع',
       confirmed: 'مؤكد',
       holding: 'محجوز',
       pending: 'بانتظار الدفع',
+      void: 'ملغاة',
+      refunded: 'مسترد',
+      'refund pending': 'بانتظار الاسترداد',
+      settled: 'تمت التسوية',
       expired: 'انتهى',
       cancelled: 'ملغي',
       cod: 'عند الاستلام',
       complete: 'مكتمل',
-      deposit: 'عربون',
+      deposit: 'تأكيد العربون',
       review: 'قيد المراجعة',
       delay: 'تأخير',
       tracking: 'تتبّع',
@@ -657,7 +820,22 @@ ${totals(x)}<small>${x.currency === 'USD' ? t('Import charges may apply.', 'قد
       returning: 'راجع للمخزن',
       returned: 'استلام المرتجع',
     }
-    const tr = (s: string) => e(ar ? labels[s] || s : s)
+    const english: Dict<string> = {
+      received: 'Order received',
+      awaiting: 'Awaiting deposit',
+      deposit: 'Deposit confirmed',
+      preconfirmed: 'Pre-order confirmed',
+      supplier: 'Product secured',
+      warehouse: 'Supplier processing',
+      inbound: 'In transit',
+      arrived: 'Arrived in Libya',
+      packing: 'Preparing for delivery',
+      balance: 'Balance available for payment',
+      courier: 'Out for delivery',
+      delivered: 'Delivered',
+      cod: 'Cash on delivery',
+    }
+    const tr = (s: string) => e((ar ? labels : english)[s] || s)
     const timeline = o.parcels
       .map(
         (x, i) =>
@@ -665,7 +843,8 @@ ${totals(x)}<small>${x.currency === 'USD' ? t('Import charges may apply.', 'قد
           t('Parcel ', 'شحنة ') +
           (i + 1) +
           ' · ' +
-          new Date(x.eta).toLocaleDateString(lang) +
+          (orderETA(c, o, i) || tr(x.stage)) +
+          (x.tracking ? ' · ' + e(x.tracking) : '') +
           '</h3><ol class="timeline">' +
           x.history
             .map(
@@ -682,16 +861,30 @@ ${totals(x)}<small>${x.currency === 'USD' ? t('Import charges may apply.', 'قد
           '</ol>',
       )
       .join('')
-    if (page === 'track') return display(o.id, tr(o.status) + timeline)
+    if (page === 'track')
+      return display(
+        o.id,
+        tr(o.status) +
+          (o.owner === u
+            ? '<p>' +
+              t('Remaining ', 'الباقي ') +
+              money(outstanding(o), o.currency) +
+              '</p>' +
+              a('order/' + o.id, t('Payments and actions', 'الدفعات والإجراءات'), 'linkRow')
+            : '') +
+          timeline,
+      )
     const bank = o.method === 'bank',
-      pay = o.status === 'holding' || (o.status === 'confirmed' && ['deposit', 'review'].includes(o.pay))
+      pay =
+        !o.installments &&
+        (o.status === 'holding' || (o.status === 'confirmed' && ['deposit', 'review'].includes(o.pay)))
     const details = { order: o.id }
     return display(
       t('Order receipt', 'إيصال الطلب'),
       `<div class="duo start"><div><bdi>${o.id}</bdi> · ${tr(o.status)} · ${tr(o.pay)}
 ${o.lines.map((l, i) => '<p>' + name(d.variants[l.sku]) + ' · ' + color(d.variants[l.sku].crown) + ' · ' + labelFor(c, d.variants[l.sku].size) + ' × ' + l.qty + ' · ' + (l.parcel + 1) + '</p>' + (o.status === 'confirmed' && l.phase === 'allocated' && o.lines.length > 1 ? form('cancel', '', { ...details, index: String(i) }, t('Cancel line', 'ألغِ القطعة'), 'chip') : '')).join('')}
 ${totals({ ...o, due: Math.max(0, o.paid - o.refunded) }, true)}
-${bank && pay && o.transfer ? '<section class="transfer"><h2>' + t('Bank transfer', 'تحويل مصرفي') + '</h2><p>' + e(o.transfer.bank) + ' · ' + e(o.transfer.holder) + '</p><bdi>' + e(o.transfer.account) + '</bdi><p>' + money(o.status === 'holding' ? o.due : o.total - o.paid, o.currency) + '</p></section>' : ''}
+${historyPanel(c, o)}${bank && pay && o.transfer ? '<section class="transfer"><h2>' + t('Bank transfer', 'تحويل مصرفي') + '</h2><p>' + e(o.transfer.bank) + ' · ' + e(o.transfer.holder) + '</p><bdi>' + e(o.transfer.account) + '</bdi><p>' + money(o.status === 'holding' ? o.due : o.total - o.paid, o.currency) + '</p></section>' : ''}
 ${pay ? (hostedPayment(o) ? form('hosted', '', details, t('Open Stripe test checkout', 'الدفع التجريبي عبر Stripe')) : bank ? (o.receipt ? t('Under review', 'قيد المراجعة') : form('proof', field('photo', t('Private receipt · JPEG or PNG', 'إيصال خاص'), '', 'file', 'required accept="image/jpeg,image/png"'), details, t('Submit for review', 'أرسل للمراجعة'))) : `<p>${e(o.method)} · ${t('Sandbox', 'تجريبي')} · ${money(o.status === 'holding' ? o.due : o.total - o.paid, o.currency)}</p>${form('sandbox', '', details, t('Approve test payment', 'وافق على الدفع التجريبي'))} ${o.status === 'holding' ? form('sandbox', '', { ...details, fail: '1' }, t('Test decline', 'جرّب الرفض'), 'chip') : ''}`) : ''}
 ${o.status === 'holding' ? '<p data-time="' + o.expires + '"></p>' : ''}
 ${['holding', 'confirmed'].includes(o.status) && o.parcels.every((x) => x.stage === 'received') ? form('cancel', '', details, t('Cancel order', 'إلغاء الطلب'), 'chip') : ''}

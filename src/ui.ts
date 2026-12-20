@@ -1,3 +1,4 @@
+import { visiblePhoto } from './field.ts'
 import { browseActions } from './environment.ts'
 import { restricted, listed } from './releases.ts'
 import { metadata, publicOrigin } from './contracts.ts'
@@ -56,7 +57,7 @@ export const panel = (c: Ctx, id: string, label: string, content: string, cls = 
   `<dialog class="sheet ${cls}" id="${id}" aria-labelledby="${id}-title"><div class="panelTop"><strong id="${id}-title">${e(label)}</strong>${dismiss(c)}</div>${content}</dialog>`
 export const emptyState = (key: string, msg: string, action = '') =>
   `<div class="emptyState">${icon(key)}<p>${msg}</p>${action}</div>`
-export function days(c: Ctx, n: number) {
+export function days(c: Pick<Ctx, 't'>, n: number) {
   return c.t(
     `About ${n} ${n === 1 ? 'day' : 'days'}`,
     n === 1
@@ -139,6 +140,14 @@ export function context(
     )
   const card = (v: Variant, index = 9) => {
     const alt = v.media[1] && v.media[1] !== v.media[0]
+    const route =
+      Object.hasOwn(d.routes, q.city) && d.routes[q.city].active
+        ? d.routes[q.city]
+        : d.routes.Tripoli || all(d.routes).find((r) => r.active)
+    const eta =
+      route && stock(v) && ['shop', 'new', 'ready', 'search', 'styles', 'collections'].includes(path)
+        ? `<small data-stock-eta="${v.mode === 'pre' ? e(d.cfg.days) : 0}">${v.mode === 'pre' ? d.cfg.days + ' + ' + route.days + ' · ' : ''}${days({ t }, route.days + (v.mode === 'pre' ? +d.cfg.days : 0))}</small>`
+        : ''
     const label = t('Quick view', 'نظرة سريعة') + ' · ' + name(v)
     const image = v.media[0]
       ? img(
@@ -148,7 +157,7 @@ export function context(
           index < 2 && ['shop', 'new', 'search', 'styles', 'ready'].includes(path),
         )
       : icon('cap')
-    return `<article class="card" data-product="${e(v.id)}"><div class="save">${heart(v)}</div>${a('product/' + v.id, `<div class="images">${image}${alt ? img(v.media[1], '', 'alt') : ''}</div><div class="between"><b>${name(v)}</b>${money(v.price.LYD)}</div><small><i aria-hidden="true" class="tone s${Object.keys(shades).indexOf(v.crown)}"></i>${color(v.crown)}</small><small class="availability">${state(v)}</small>`)}${alt ? `<button type="button" class="flip" aria-pressed="false" aria-label="${t('Another angle', 'زاوية ثانية')} ${name(v)}">${icon('angles')}</button>` : ''}<button type="button" data-quick aria-label="${label}" title="${label}">${icon('eye')}</button></article>`
+    return `<article class="card" data-product="${e(v.id)}"><div class="save">${heart(v)}</div>${a('product/' + v.id, `<div class="images">${image}${alt ? img(v.media[1], '', 'alt') : ''}</div><div class="between"><b>${name(v)}</b>${money(v.price.LYD)}</div><small><i aria-hidden="true" class="tone s${Object.keys(shades).indexOf(v.crown)}"></i>${color(v.crown)}</small><small class="availability">${state(v)}</small>${eta}`)}${alt ? `<button type="button" class="flip" aria-pressed="false" aria-label="${t('Another angle', 'زاوية ثانية')} ${name(v)}">${icon('angles')}</button>` : ''}<button type="button" data-quick aria-label="${label}" title="${label}">${icon('eye')}</button></article>`
   }
   const grid = (vs: Variant[]) =>
     vs.filter(Boolean).length
@@ -187,6 +196,60 @@ export function context(
   }
 }
 export type Ctx = ReturnType<typeof context>
+export function visibleSection(c: Ctx, path: string) {
+  const { d, p } = c
+  const current = (kind: string) =>
+    all(d.rows).some(
+      (r) =>
+        r.kind === kind &&
+        r.state === 'approved' &&
+        r.until > Date.now() &&
+        (kind === 'drop' || r.at <= Date.now()),
+    )
+  switch (path) {
+    case 'community':
+      return d.cfg.showCommunity !== 'off' && all(d.rows).some((r) => visiblePhoto(d, r))
+    case 'drops':
+      return (
+        d.cfg.showDrops !== 'off' &&
+        (+d.cfg.launch > Date.now() ||
+          all(d.rows).some(
+            (r) =>
+              r.kind === 'drop' &&
+              r.state === 'approved' &&
+              r.until > Date.now() &&
+              !r.data.invite &&
+              (!r.data.member || p.member),
+          ))
+      )
+    case 'battle':
+      return d.cfg.showVoting !== 'off' && current('battle')
+    case 'partner':
+    case 'partners':
+      return d.cfg.showPartners !== 'off' && current('partner')
+    case 'hunt':
+      return current('hunt')
+    case 'compare':
+      return !!p.compare.length
+    case 'wardrobe':
+      return d.cfg.showWardrobe !== 'off' && p.member
+    case 'custom':
+    case 'team-orders':
+      return d.cfg.showCustom !== 'off' && c.models.some(stock)
+    case 'gift':
+      return (
+        d.cfg.showGifts !== 'off' &&
+        +d.cfg.gift > 0 &&
+        c.models.some((v) => v.mode === 'ready' && stock(v) && !v.equipment)
+      )
+    case 'finder':
+      return d.cfg.showFinder !== 'off'
+    case 'payments':
+      return p.member || all(d.orders).some((o) => o.owner === c.u)
+    default:
+      return true
+  }
+}
 export function shell(c: Ctx, title: string, html: string, home = false) {
   const { path, t, ar, a, lang, p, q } = c
   const customer = path !== 'cv' && !path.startsWith('cv/')
@@ -226,7 +289,11 @@ export function shell(c: Ctx, title: string, html: string, home = false) {
     ['contact', 'Contact', 'تواصل معنا'],
     ['story', 'Our story', 'عنّا'],
   ]
-  const links = (items: string[][]) => items.map(([k, en, arabic]) => a(k, t(en, arabic))).join('')
+  const links = (items: string[][]) =>
+    items
+      .filter(([href]) => visibleSection(c, href))
+      .map(([k, en, arabic]) => a(k, t(en, arabic)))
+      .join('')
   const group = (title: string, items: string[][]) =>
     '<details class="footGroup" open><summary>' +
     title +
@@ -253,7 +320,7 @@ export function shell(c: Ctx, title: string, html: string, home = false) {
       primary[4],
       ...more.filter((x) => ['account', 'favorites', 'orders', 'finder', 'compare'].includes(x[0])),
     ]) +
-    group(t('Community', 'المجتمع'), [
+    group(visibleSection(c, 'community') ? t('Community', 'المجتمع') : t('Explore', 'استكشف'), [
       ...more.filter((x) => x[0] === 'community'),
       ['edit', 'The 021 Edit', 'اختيارات 021'],
     ])
@@ -344,6 +411,7 @@ function navigation(c: Ctx, langLink: string, close: string) {
         ['account', 'account', 'My account', 'حسابي'],
         ['favorites', 'heart', 'Favorites', 'المفضلة'],
         ['orders', 'box', 'Orders & tracking', 'طلباتي والتتبّع'],
+        ['payments', 'wallet', 'My payments', 'مدفوعاتي'],
         ['compare', 'compare', 'Compare', 'المقارنة'],
         ['club', 'club', '021 Club', 'نادي 021'],
         ['wardrobe', 'match', 'Wardrobe', 'خزانتي'],
@@ -368,7 +436,15 @@ function navigation(c: Ctx, langLink: string, close: string) {
   ] as const
   const menu = `<dialog id="drawer" aria-label="${t('Menu', 'القائمة')}"><div class="panelTop"><img src="/logo.png" width="88" height="24" alt="021">${close}</div>
  <div data-menu-root>${groups.map(([key, en, arabic], i) => `<button class="linkRow" data-section="${i}" aria-controls="section-${i}" aria-expanded="false">${icon(key)}${t(en, arabic)}${icon('forward')}</button>`).join('')}</div>
- ${groups.map(([, en, arabic, items], i) => `<div hidden id="section-${i}" data-level><button data-menu-back>${icon('back')}${t(en, arabic)}</button>${items.map(([href, key, x, y]) => a(href, icon(key) + t(x, y), 'linkRow')).join('')}</div>`).join('')}
+ ${groups
+   .map(
+     ([, en, arabic, items], i) =>
+       `<div hidden id="section-${i}" data-level><button data-menu-back>${icon('back')}${t(en, arabic)}</button>${items
+         .filter(([href]) => visibleSection(c, href))
+         .map(([href, key, x, y]) => a(href, icon(key) + t(x, y), 'linkRow'))
+         .join('')}</div>`,
+   )
+   .join('')}
  <div class="drawerFoot">${langLink}${a('account', icon('account') + t('Account', 'حسابي'), 'row')}</div></dialog>`
   const recent = p.personal
     ? p.recent
@@ -386,7 +462,7 @@ function navigation(c: Ctx, langLink: string, close: string) {
  ]
    .map(([href, en, arabic]) => a(href, t(en, arabic), 'chip'))
    .join('')}</div>
-   ${d.cfg.authority === 'center' ? '' : `<h3>${t('By special request', 'حسب الطلب')}</h3><div class="row sourcing">${[...taxonomy.brands, ...taxonomy.teams.slice(0, 2)].map((k) => a('finder?q=' + encodeURIComponent(k), '<bdi>' + e(k) + '</bdi>' + icon('forward'), 'under')).join('')}</div>`}</div>`
+   ${d.cfg.authority === 'center' || !visibleSection(c, 'finder') ? '' : `<h3>${t('By special request', 'حسب الطلب')}</h3><div class="row sourcing">${[...taxonomy.brands, ...taxonomy.teams.slice(0, 2)].map((k) => a('finder?q=' + encodeURIComponent(k), '<bdi>' + e(k) + '</bdi>' + icon('forward'), 'under')).join('')}</div>`}</div>`
   return (
     menu +
     panel(

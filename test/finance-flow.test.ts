@@ -31,8 +31,16 @@ function make(options: Record<string, string> = {}, sku = k, d = seed()) {
     phone: '0911234567',
     address: 'test street',
   })
-  const cmd = (op: string, key: string, b: Record<string, string> = {}, role = 'owner') =>
-    operate(context(d, u, 'en', 'cv', {}, '', role, 'trial'), { op, key, reason: 'testing', ...b })
+  const cmd = (op: string, key: string, b: Record<string, string> = {}, role = 'owner') => {
+    const inst = op === 'verify' ? o.installments?.find((x) => x.digest === b.reference) : undefined
+    operate(context(d, u, 'en', 'cv', {}, '', role, 'trial'), {
+      op: inst ? 'collectPart' : op,
+      key,
+      reason: 'testing',
+      ...b,
+      ...(inst ? { installment: inst.id, digest: b.reference, n: String(inst.amount) } : {}),
+    })
+  }
   const paid = () =>
     callback(d, {
       order: o.id,
@@ -136,6 +144,8 @@ test('LYD bank | each instalment requires individual matched proof and finance r
   assert.equal(o.pay, 'deposit')
   assert.equal(o.paid, o.due)
   assert.throws(() => proof(d, u, o.id, 'proof-1'))
+  assert.throws(() => proof(d, u, o.id, 'proof-2'))
+  for (const stage of ['supplier', 'warehouse', 'inbound', 'arrived']) progress(d, o, 0, stage)
   proof(d, u, o.id, 'proof-2')
   assert.throws(() => cmd('verify', o.id, { reference: 'proof-1' }))
   cmd('verify', o.id, { reference: 'proof-2', reject: 'yes' })
@@ -219,6 +229,7 @@ test('Mixed order · two costs, landed foreign PO, bank deposit, discount, two s
   Object.assign(data.cfg, {
     authority: 'center',
     deposit: '40',
+    shippingTiming: 'now',
     bankName: 'Trial',
     bankAccount: 'TEST',
     bankHolder: 'Example',
@@ -232,7 +243,15 @@ test('Mixed order · two costs, landed foreign PO, bank deposit, discount, two s
   receive(data, k, 1, 90002, 0, 0, 0, 'B')
   add(data, u, k, 2)
   const { d, o, cmd } = make(
-    { city: 'Tripoli', plan: 'split', method: 'bank', coupon: 'PAIR', deposit: 'yes' },
+    {
+      city: 'Tripoli',
+      plan: 'split',
+      method: 'bank',
+      readyMethod: 'bank',
+      second: 'bank',
+      coupon: 'PAIR',
+      schedule: 'split',
+    },
     pre,
     data,
   )
@@ -273,8 +292,7 @@ test('Mixed order · two costs, landed foreign PO, bank deposit, discount, two s
   )
   assert.equal(openStatement(d, o).bankToMatch, 0)
   receiveReturn(d, o, 1)
-  const refund = all(d.jobs).find((x) => x.kind === 'refund')!
-  job(d, refund.id, true)
+  for (const refund of all(d.jobs).filter((x) => x.kind === 'refund')) job(d, refund.id, true)
   cmd('inspection', pre, { n: '1' })
   assert.equal(d.variants[pre].available, 1)
   for (const p of all(d.posts).filter((x) =>

@@ -1,3 +1,5 @@
+import { verifyPart } from '../src/payments.ts'
+import { reconcile } from '../src/reconciliation.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { seed, day, id, get, own, type Data } from '../src/model.ts'
@@ -104,7 +106,16 @@ test('transfer review, rejected deposit, duplicate digest, cart preserved', () =
   proof(d, u, o.id, 'scan')
   assert.equal(o.pay, 'review')
   assert.ok(o.total > o.due)
-  callback(d, { ...paid(o), status: 'failed' })
+  assert.throws(() => callback(d, { ...paid(o), status: 'failed' }))
+  const first = o.installments![0]
+  verifyPart(
+    d,
+    o,
+    { installment: first.id, n: String(first.amount), reject: 'yes', digest: 'scan' },
+    'finance',
+  )
+  assert.equal(first.status, 'failed')
+  cancel(d, o)
   assert.equal(o.status, 'cancelled')
   const b = order(d, 'bank')
   assert.throws(() => proof(d, u, b.id, 'scan'))
@@ -133,7 +144,16 @@ test('COD settlement and append-only corrections', () => {
   const d = seed(),
     o = order(d, 'cod')
   for (const st of ['packing', 'courier', 'delivered']) progress(d, o, 0, st)
-  settle(d, o, 500)
+  assert.throws(() => settle(d, o, 500))
+  const cash = o.installments![0]
+  verifyPart(d, o, { installment: cash.id, n: String(cash.amount), reference: id() }, 'finance')
+  reconcile(
+    d,
+    o,
+    { kind: 'cod', currency: o.currency, fee: '500', amount: String(cash.amount), reference: id() },
+    'finance',
+  )
+  assert.ok(cash.settlement)
   assert.throws(() => settle(d, o))
   const p = post(d, 'misc', 'Expense', 'Cash', 5)!
   reverse(d, p.id)

@@ -31,6 +31,8 @@ export type Variant = {
   studio?: { film: string; mesh: string; rights: string }
   publication?: 'draft' | 'published' | 'archived'
   sequence?: number
+  publishedAt?: number
+  unitsSold?: number
   description?: Label
   related?: string[]
   id: string
@@ -116,6 +118,9 @@ export type Profile = {
   compare: string[]
   recent: string[]
   saved: string[]
+  later?: Item[]
+  preferredSize?: string
+  giftDraft?: { sku: string; message: string }
   cm: number
   fitChoice?: number
   feedback: Dict<number>
@@ -157,7 +162,41 @@ export type Parcel = {
   eta: number
   history: { at: number; stage: string; note: string }[]
 }
+export type Portion = {
+  when: 'now' | 'delivery'
+  parcel: number
+  method: string
+  amount: number
+  allocation: Dict<number>
+}
+export type Installment = Portion & {
+  id: string
+  order: string
+  currency: Currency
+  created: number
+  confirmed?: number
+  reference?: string
+  staff?: string
+  receipt?: string
+  digest?: string
+  settlement?: string
+  reviewed?: { staff: string; reference: string; at: number }
+  revision: number
+  status: 'pending' | 'review' | 'paid' | 'failed' | 'cancelled'
+  refunds: { at: number; amount: number; job: string }[]
+}
 export type Quote = {
+  schedule?: {
+    percent: number
+    shippingNow: boolean
+    parts: Portion[]
+    collection: string
+    cashMode: string
+    expiry: number
+    depositChecks: string
+    bankChecks: string
+    balanceWindow: string
+  }
   transfer?: { bank: string; holder: string; account: string }
   lines: Line[]
   route: Route
@@ -178,6 +217,7 @@ export type Quote = {
   start: string
 }
 export type Order = Quote & {
+  installments?: Installment[]
   id: string
   owner: string
   track: string
@@ -259,7 +299,9 @@ export function seed(): Data {
     cfg: {
       days: '15',
       start: 'payment',
-      deposit: '0',
+      deposit: '50',
+      cashMode: 'point',
+      cashInstructions: 'Demo only · نقطة تجريبية فقط',
       coupon: 'PAIR',
       percent: '5',
       fx: '5000',
@@ -367,7 +409,7 @@ export function seed(): Data {
       currency: ly ? 'LYD' : 'USD',
       days: i === 0 ? 2 : ly ? 4 : 8,
       rate: i === 0 ? 12000 : ly ? 20000 : 2500,
-      cod: i < 3,
+      cod: ly,
       active: true,
     }
   }
@@ -389,7 +431,7 @@ export function format(n: number, c: Currency, ar = false) {
   return (
     (n < 0 ? '-' : '') +
     raw.slice(0, -scale) +
-    (fraction ? '.' + fraction : '') +
+    (fraction ? '.' + fraction.padEnd(2, '0') : '') +
     ' ' +
     (ar && c === 'LYD' ? 'د.ل' : c)
   )

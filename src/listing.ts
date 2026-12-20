@@ -35,11 +35,16 @@ export function labelFor(c: Ctx, x: string) {
 export function matches(c: Ctx, page: string) {
   const { d, p, q } = c
   const keys = ['height', 'material', 'closure'] as const
-  const variants = keys.some((k) => q[k])
-    ? Object.fromEntries(
-        Object.entries(d.variants).filter(([, v]) => keys.every((k) => !q[k] || q[k] === v[k])),
-      )
-    : d.variants
+  const variants =
+    q.metric || keys.some((k) => q[k])
+      ? Object.fromEntries(
+          Object.entries(d.variants).filter(
+            ([, v]) =>
+              (!q.metric || (v.chart && v.cm.join('–') === q.metric)) &&
+              keys.every((k) => !q[k] || q[k] === v[k]),
+          ),
+        )
+      : d.variants
   return search({ ...d, variants }, p, {
     sort: page === 'new' ? 'new' : '',
     ...q,
@@ -69,10 +74,11 @@ export function directory(c: Ctx, teams: boolean) {
   } else {
     for (const brand of [...brands, ...taxonomy.brands]) add(t('Brands', 'الماركات'), brand)
   }
+  const listed = (x: string) => models.some((v) => (teams ? v.team === x : v.brand === x))
   const entries = Object.entries(groups)
     .map(
       ([key, list]) =>
-        `<section>${teams ? '<h2>' + e(key) + '</h2>' : ''}${list
+        `<section>${teams ? '<h2>' + e(key) + '</h2>' : ''}${!list.some(listed) ? '<small>' + t('Available by special request', 'متوفرة بطلب خاص') + '</small>' : ''}${list
           .map((x) => {
             const v = models.find((v) => (teams ? v.team === x : v.brand === x))
             const query = encodeURIComponent(x)
@@ -83,7 +89,9 @@ export function directory(c: Ctx, teams: boolean) {
                   '<span><bdi>' +
                   e(x) +
                   '</bdi>' +
-                  (!v ? '<small>' + t('Special request', 'طلب خاص') + '</small>' : '') +
+                  (!v && list.some(listed)
+                    ? '<small>' + t('Special request', 'طلب خاص') + '</small>'
+                    : '') +
                   '</span>' +
                   icon('forward'),
                 'linkRow',
@@ -180,6 +188,9 @@ export function toolbar(c: Ctx, page: string, count: number) {
   const amount = (key: string, name: string, val: number) =>
     `<label>${name}<input type="number" min="0" step=".001" inputmode="decimal" name="${key}" value="${e(q[key])}" placeholder="${val}"><input type="range" aria-label="${name}" min="0" max="${ceil}" data-price="${key}" value="${e(q[key] || val)}"></label>`
   const sort = {
+    '': t('021 Selection', 'اختيارات 021'),
+    ...(variants.some((v) => v.unitsSold) ? { sales: t('Best sellers', 'الأكثر مبيعاً') } : {}),
+    stock: t('Ready stock first', 'الجاهز أولاً'),
     new: t('Newest', 'الأحدث'),
     low: t('Price, low to high', 'السعر من الأقل للأعلى'),
     high: t('Price, high to low', 'السعر من الأعلى للأقل'),
@@ -187,19 +198,39 @@ export function toolbar(c: Ctx, page: string, count: number) {
   const sorted = Object.entries(sort)
     .map(([k, label]) =>
       a(
-        page + '?' + new URLSearchParams({ ...base, sort: k }),
-        label + ((q.sort || (page === 'new' ? 'new' : '')) === k ? icon('check') : ''),
+        page + '?' + new URLSearchParams({ ...base, sort: k || 'selection' }),
+        label +
+          ((q.sort || (page === 'new' ? 'new' : 'selection')) === (k || 'selection')
+            ? icon('check')
+            : ''),
         'linkRow',
       ),
     )
     .join('')
+  const metric = [
+    ...new Set(
+      variants.filter((v) => v.chart && v.cm.length === 2 && !v.equipment).map((v) => v.cm.join('–')),
+    ),
+  ]
+  if (q.metric) clear(['metric'], 'cm', e(q.metric) + ' cm')
   if (q.q) clear(['q'], '', e(q.q))
   if (q.min || q.max) clear(['min', 'max'], 'LYD', e(q.min || 0) + ' – ' + e(q.max || ceil) + ' LYD')
   const fields =
     facet('style', t('Style', 'النوع'), 'shape', !q.crown && page !== 'color') +
     facet('crown', t('Color', 'اللون'), 'swatch', page === 'color' || !!q.crown) +
-    facet('size', t('Size', 'المقاس')) +
-    (p.cm
+    facet(
+      'size',
+      variants.some((v) => v.chart && /^US\s/i.test(v.size))
+        ? t('Size · US', 'المقاس · أمريكي')
+        : t('Size', 'المقاس'),
+    ) +
+    (metric.length
+      ? group(
+          t('Head circumference · cm', 'محيط الرأس · سم'),
+          metric.map((x) => choice('metric', x, '<bdi>' + e(x) + ' cm</bdi>')).join(''),
+        )
+      : '') +
+    (p.cm || p.preferredSize
       ? `<label class="row"><input type="checkbox" name="fit" value="yes" ${q.fit ? 'checked' : ''}>${t('My size', 'مقاسي')}</label>`
       : '') +
     group(
@@ -229,7 +260,24 @@ export function toolbar(c: Ctx, page: string, count: number) {
     facet('height', t('Crown height', 'ارتفاع التاج'), 'height') +
     facet('closure', t('Closure', 'الإغلاق')) +
     facet('brand', t('Brand', 'الماركة')) +
+    facet('league', t('League', 'الدوري')) +
+    facet('curve', t('Brim shape', 'انحناء الحافة')) +
+    group(
+      t('Model', 'الموديل'),
+      c.models
+        .filter((v) => !v.equipment)
+        .map((v) => choice('model', v.model, c.name(v) + ' · ' + c.color(v.crown)))
+        .join(''),
+    ) +
     facet('team', t('Team', 'الفريق'))
+  if (q.model)
+    clear(
+      ['model'],
+      '',
+      c.models.find((v) => v.model === q.model)?.name[c.L]
+        ? c.name(c.models.find((v) => v.model === q.model)!)
+        : e(q.model),
+    )
   if (q.fit) clear(['fit'], '', t('My size', 'مقاسي'))
   const text = t('Filters', 'تصفية'),
     order = t('Sort', 'ترتيب')
@@ -246,5 +294,23 @@ export function toolbar(c: Ctx, page: string, count: number) {
         `<button data-layout="${i}" aria-label="${x}" title="${x}" aria-pressed="${i === 1}">${icon(['gallery', 'grid', 'compact'][i])}</button>`,
     )
     .join('')
-  return `<div data-tools class="shopbar"><span data-count="${count}">${count} ${t(count === 1 ? 'style' : 'styles', '')}${c.ar ? (count === 2 ? 'موديلان' : count >= 3 && count <= 10 ? 'موديلات' : 'موديل') : ''}</span><button data-open="filters" aria-label="${text}">${icon('filter')}<span>${text}</span>${chips.length ? '<b>' + chips.length + '</b>' : ''}</button><button data-open="sort" aria-label="${order}">${icon('sort')}<span>${order}</span></button><div class="viewModes">${modes}</div></div>${chips.length ? '<div class="row applied">' + chips.join('') + a(page, t('Clear all', 'مسح الكل'), 'under') + '</div>' : ''}${filter}${panel(c, 'sort', order, `<div data-sort-menu>${sorted}</div>`, 'compactSheet')}`
+  const availability =
+    page === 'shop'
+      ? '<nav class="availabilityTabs">' +
+        [
+          ['', t('All', 'الكل')],
+          ['ready', t('Ready to ship', 'جاهز للتسليم')],
+          ['pre', t('Pre-order', 'بالحجز')],
+        ]
+          .map(([k, label]) => {
+            const next = { ...base }
+            delete next.ready
+            delete next.pre
+            if (k) next[k] = 'yes'
+            return `<a href="${e(c.url('shop?' + new URLSearchParams(next)))}" aria-current="${(q.ready ? 'ready' : q.pre ? 'pre' : '') === k}">${label}</a>`
+          })
+          .join('') +
+        '</nav>'
+      : ''
+  return `${availability}<div data-tools class="shopbar"><span data-count="${count}">${count} ${t(count === 1 ? 'style' : 'styles', '')}${c.ar ? (count === 2 ? 'موديلان' : count >= 3 && count <= 10 ? 'موديلات' : 'موديل') : ''}</span><button data-open="filters" aria-label="${text}">${icon('filter')}<span>${text}</span>${chips.length ? '<b>' + chips.length + '</b>' : ''}</button><button data-open="sort" aria-label="${order}">${icon('sort')}<span>${order}</span></button><div class="viewModes">${modes}</div></div>${chips.length ? '<div class="row applied">' + chips.join('') + a(page, t('Clear all', 'مسح الكل'), 'under') + '</div>' : ''}${filter}${panel(c, 'sort', order, `<div data-sort-menu>${sorted}</div>`, 'compactSheet')}`
 }

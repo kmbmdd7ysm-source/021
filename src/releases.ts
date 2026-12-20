@@ -100,7 +100,10 @@ export function visible(d: Data, u: string, path: string) {
     Object.entries(d.variants).filter(
       ([key]) =>
         authorized(d, u, key) ||
-        ((path.startsWith('order/') || path === 'account' || path.startsWith('passport/')) &&
+        ((path.startsWith('order/') ||
+          path === 'account' ||
+          path === 'payments' ||
+          path.startsWith('passport/')) &&
           owned.has(key)),
     ),
   )

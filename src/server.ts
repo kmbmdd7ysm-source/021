@@ -1,3 +1,4 @@
+import { switchMethod, part, collectable, outstanding, payable } from './payments.ts'
 import { browseRoute, browseVisit } from './browse.ts'
 import { mediaOrigin } from './studio.ts'
 import { hostedPayment, stripe, testAccount } from './stripe.ts'
@@ -208,6 +209,9 @@ app.use(
 )
 const schema = z.record(z.string().regex(/^[\w-]{1,50}$/), z.string().max(4200))
 const event = z.strictObject({
+  installment: z.string().optional(),
+  revision: z.number().int().nonnegative().optional(),
+  method: z.enum(['card', 'local']).optional(),
   event: z.string().min(1),
   reference: z.string().min(1),
   order: z.string(),
@@ -368,7 +372,7 @@ app.get('/:lang/cv/label/:order/:parcel', async (req, res) => {
       dest.address,
       dest.phone,
       p.tracking || '',
-      o.method === 'cod' ? 'COD · ' + format(o.total, o.currency, ar) : '',
+      collectable(o, i) ? 'COD · ' + format(collectable(o, i), o.currency, ar) : '',
     ]
       .filter(Boolean)
       .map((x) => '<p dir="auto">' + e(x) + '</p>')
@@ -395,6 +399,20 @@ app.get('/:lang/account/export.json', async (req, res) => {
         currency: o.currency,
         paid: o.paid,
         refunded: o.refunded,
+        outstanding: outstanding(o),
+        installments: o.installments?.map(
+          ({ id, amount, method, status, when, parcel, confirmed, receipt, refunds }) => ({
+            id,
+            amount,
+            method,
+            status,
+            when,
+            parcel,
+            confirmed,
+            receipt,
+            refunds: refunds.map(({ amount, at }) => ({ amount, at })),
+          }),
+        ),
         items: o.lines.map((l) => ({ sku: l.sku, qty: l.qty, price: l.price })),
       })),
   }))
@@ -527,13 +545,11 @@ app.get('/api/v1/health', async (_req, res) => {
   res.set('Cache-Control', 'private, no-store')
   try {
     const ready = gateway ? await gateway.health() : await tx((d) => Object.keys(d.cfg).length > 0)
-    res
-      .status(ready ? 200 : 503)
-      .json({
-        ready,
-        ...(production ? { mode: live ? 'live' : 'prelaunch', connected: ready } : {}),
-        ...(showcase ? { storefront: 'browse', commerce: false } : {}),
-      })
+    res.status(ready ? 200 : 503).json({
+      ready,
+      ...(production ? { mode: live ? 'live' : 'prelaunch', connected: ready } : {}),
+      ...(showcase ? { storefront: 'browse', commerce: false } : {}),
+    })
   } catch {
     console.error('021 health check failed')
     res.status(503).json({ ready: false })
@@ -558,6 +574,20 @@ app.get('/api/v1/orders/:id', async (req, res) => {
       total: o.total,
       paid: o.paid,
       refunded: o.refunded,
+      outstanding: outstanding(o),
+      installments: o.installments?.map(
+        ({ id, amount, method, status, when, parcel, confirmed, receipt, refunds }) => ({
+          id,
+          amount,
+          method,
+          status,
+          when,
+          parcel,
+          confirmed,
+          receipt,
+          refunds: refunds.map(({ amount, at }) => ({ amount, at })),
+        }),
+      ),
       items: o.lines.map(({ sku, qty, price, phase, parcel }) => ({ sku, qty, price, phase, parcel })),
       parcels: o.parcels.map(({ stage, eta, history, tracking, exception }) => ({
         tracking,
@@ -588,12 +618,25 @@ app.get(/^\/(en|ar)(?:\/(.*))?$/, async (req, res) => {
     !role &&
     !q.src &&
     /^(|shop|new|styles|collections|ready|search|brands|teams)$/.test(path)
+  const memory = req
+    .get('cookie')
+    ?.match(/(?:^|;\s*)city021=([A-Za-z%0-9-]{1,144})(?:;|$)/)?.[1]
+    ?.replaceAll('%20', ' ')
   const render = (d: Data) => {
+    if (
+      !q.city &&
+      memory &&
+      d.routes[memory]?.active &&
+      /^(product\/|shop$|ready$|new$|styles$|search$|bag$|checkout$|payments$)/.test(path)
+    )
+      q.city = memory
     if (
       !role &&
       d.cfg.displayMode &&
       d.cfg.displayMode !== 'normal' &&
-      !/^(cv|account|orders?|track|support|returns|policies|contact|pay|invoice)(\/|$)/.test(path)
+      !/^(cv|account|orders?|track|support|returns|policies|contact|pay|payments|invoice)(\/|$)/.test(
+        path,
+      )
     ) {
       if (d.cfg.displayMode === 'maintenance') res.status(503).set('Retry-After', '900')
       return launchPage(lang === 'ar', d.cfg.displayMode === 'maintenance')
@@ -926,6 +969,51 @@ app.post('/:lang/do/:action', rateLimit({ limit: 70, windowMs: 60000 }), async (
       }
       return act === 'compare' ? 'compare' : back
     }
+    if (act === 'gift-bag') {
+      const v = d.variants[b.sku]
+      check(
+        d.cfg.showGifts !== 'off' &&
+          v?.mode === 'ready' &&
+          !v.equipment &&
+          ['gift', 'standard'].includes(b.wrap) &&
+          Number(d.cfg[b.wrap]) > 0,
+      )
+      if (p.bag.length && (p.bag.length !== 1 || p.bag[0].sku !== b.sku || p.bag[0].qty !== 1)) {
+        check(b.save === 'yes')
+        const saved = new Map((p.later || []).map((x) => [x.sku, x.qty]))
+        for (const item of p.bag) saved.set(item.sku, (saved.get(item.sku) || 0) + item.qty)
+        check(saved.size <= 12 && [...saved.values()].every((n) => n <= 12))
+        p.later = [...saved].map(([sku, qty]) => ({ sku, qty }))
+        p.bag = []
+      }
+      if (!p.bag.length) add(d, u, b.sku, 1)
+      if (!visit && b.message && b.wrap === 'gift')
+        p.giftDraft = { sku: b.sku, message: b.message.trim().slice(0, 200) }
+      else delete p.giftDraft
+      return 'checkout?wrap=' + b.wrap
+    }
+    if (act === 'later' || act === 'restore-item') {
+      p.later ??= []
+      if (act === 'later') {
+        const item = p.bag.find((x) => x.sku === b.sku)
+        check(item)
+        p.later = [{ ...item }, ...p.later.filter((x) => x.sku !== b.sku)].slice(0, 12)
+        add(d, u, b.sku, -item.qty)
+      } else {
+        const item = p.later.find((x) => x.sku === b.sku)
+        check(item)
+        if (!b.remove) add(d, u, item.sku, item.qty)
+        p.later = p.later.filter((x) => x.sku !== b.sku)
+      }
+      return 'bag'
+    }
+    if (act === 'prefer-size') {
+      const v = d.variants[b.sku]
+      check(v && !v.equipment)
+      p.preferredSize = v.size
+      if (v.chart && v.cm.length === 2) p.cm = (v.cm[0] + v.cm[1]) / 2
+      return 'product/' + v.id
+    }
     if (act === 'add' || act === 'bag') {
       add(d, u, b.sku, act === 'add' ? 1 : Number(b.n))
       return 'bag'
@@ -934,36 +1022,44 @@ app.post('/:lang/do/:action', rateLimit({ limit: 70, windowMs: 60000 }), async (
       check(b.confirmed)
       return 'order/' + hold(d, u, b).id
     }
-    if (['cancel', 'sandbox', 'proof', 'reorder'].includes(act)) {
+    if (['cancel', 'sandbox', 'proof', 'reorder', 'payment-method'].includes(act)) {
       const o = own(d.orders[b.order], u)
+      if (act === 'payment-method') switchMethod(d, u, o, b.installment, b.method)
       if (act === 'cancel') cancel(d, o, b.index === undefined ? -1 : +b.index)
       if (act === 'reorder') {
-        for (const l of o.lines)
-          if (d.variants[l.sku]) {
-            const line = p.bag.find((i) => i.sku === l.sku)
-            if (line) line.qty += l.qty
-            else p.bag.push({ sku: l.sku, qty: l.qty })
-          }
-        p.address = o.address
-        p.phone = o.phone
+        for (const l of o.lines) {
+          const v = d.variants[l.sku]
+          check(
+            v && Number.isSafeInteger(v.price[o.currency]) && v.price[o.currency] > 0,
+            'Review availability / راجع توفر القطع',
+          )
+          add(d, u, l.sku, l.qty)
+        }
+        check(p.bag.reduce((s, x) => s + x.qty, 0) <= 12)
         return 'bag?city=' + encodeURIComponent(o.route.city)
       }
       if (act === 'proof') {
         check(body)
-        proof(d, u, o.id, hash(body))
+        proof(d, u, o.id, hash(body), b.installment)
         d.rows[b.media].data.order = o.id
-        d.rows[b.media].data.receipt = o.receipt
+        d.rows[b.media].data.receipt = hash(body)
       }
       if (act === 'sandbox') {
         check(!hostedPayment(o))
+        const inst = o.installments ? part(o, b.installment) : undefined
         check(
-          o.method !== 'cod' && o.method !== 'bank' && (o.status === 'holding' || o.pay === 'deposit'),
+          inst
+            ? payable(o, inst) && ['card', 'local'].includes(inst.method)
+            : o.method !== 'cod' &&
+                o.method !== 'bank' &&
+                (o.status === 'holding' || o.pay === 'deposit'),
         )
         const ev = event.parse({
           event: id(),
-          reference: o.token + '-' + o.paid,
+          ...(inst ? { installment: inst.id, method: inst.method, revision: inst.revision } : {}),
+          reference: inst ? inst.id + '-' + inst.revision : o.token + '-' + o.paid,
           order: o.id,
-          amount: o.status === 'holding' ? o.due : o.total - o.paid,
+          amount: inst ? inst.amount : o.status === 'holding' ? o.due : o.total - o.paid,
           currency: o.currency,
           status: b.fail ? 'failed' : 'paid',
         })

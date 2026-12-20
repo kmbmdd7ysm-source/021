@@ -1,3 +1,4 @@
+import { reverseParts } from './payments.ts'
 import {
   all,
   roundedRatio,
@@ -100,26 +101,36 @@ export function failParcel(
   o.returnState = 'inspection'
   const other = o.lines.some((l) => !l.undelivered && l.phase !== 'cancelled')
   const newTax = other
-    ? Math.round(
-        ((o.lines
+    ? roundedRatio(
+        o.lines
           .filter((l) => !l.undelivered && l.phase !== 'cancelled')
-          .reduce((s, l) => s + l.refund, 0) +
-          o.pack) *
-          (o.taxRate || 0)) /
-          10000,
+          .reduce((s, l) => s + l.refund, 0) + o.pack,
+        o.taxRate || 0,
+        10000,
       )
     : 0
   const ship = other ? Math.min(o.shipping, o.route.rate) : o.shipping
   const credit = other ? goods + ship + o.tax - newTax : o.total
+  const previous = o.tax
   o.tax = newTax
   o.total -= credit
   o.shipping -= ship
+  o.discount = o.lines
+    .filter((l) => l.phase !== 'cancelled' && !l.undelivered)
+    .reduce((s, l) => s + l.qty * l.price - l.refund, 0)
   if (!other) o.pack = 0
   o.due = Math.min(o.due, o.total)
-  refund(d, o, Math.max(0, o.paid - o.refunded - o.total))
+  if (o.installments)
+    reverseParts(
+      d,
+      o,
+      lines.map((l) => o.lines.indexOf(l)),
+      previous - newTax,
+    )
+  else refund(d, o, Math.max(0, o.paid - o.refunded - o.total))
   if (!other) {
     o.status = 'cancelled'
-    if (o.method === 'cod') o.pay = 'void'
+    if (o.method === 'cod' && !o.paid) o.pay = 'void'
   } else if (o.method !== 'cod' && o.paid - o.refunded < o.total) o.pay = 'deposit'
   const expense = o.route.expense ?? o.route.rate
   post(d, o.id, 'Delivery expense', 'Carrier payable', expense, o.currency, o.fx)

@@ -13,8 +13,23 @@ export function openStatement(d: Data, o: Order) {
   return {
     currency: o.currency,
     processor,
-    bankToMatch: o.method === 'bank' ? o.paid - amount('bank') : 0,
-    codToCollect: o.method === 'cod' && o.status === 'complete' && !o.paid ? o.total : 0,
+    bankToMatch:
+      (o.installments
+        ? o.installments
+            .filter((p) => p.method === 'bank' && p.status === 'paid')
+            .reduce((n, p) => n + p.amount, 0)
+        : o.method === 'bank'
+          ? o.paid
+          : 0) - amount('bank'),
+    codToCollect: o.installments
+      ? o.installments
+          .filter(
+            (p) => p.method === 'cod' && p.when === 'delivery' && p.status === 'paid' && !p.settlement,
+          )
+          .reduce((n, p) => n + p.amount, 0)
+      : o.method === 'cod' && o.status === 'complete' && !o.paid
+        ? o.total
+        : 0,
     chargebacks: amount('chargeback'),
     refunds: o.refunded,
     matched: matches.length,
@@ -39,8 +54,23 @@ export function reconcile(d: Data, o: Order, b: Dict<string>, staff: string) {
       entry('Fees', 'Bank', fee)
       break
     case 'cod':
-      check(n === summary.codToCollect)
-      settle(d, o, fee)
+      if (o.installments) {
+        const parts = o.installments.filter(
+          (p) =>
+            p.method === 'cod' &&
+            p.when === 'delivery' &&
+            p.status === 'paid' &&
+            !p.settlement &&
+            (!b.installment || p.id === b.installment),
+        )
+        check(staff && n === parts.reduce((a, p) => a + p.amount, 0))
+        for (const p of parts) p.settlement = b.reference
+        entry('Bank', 'Carrier cash', n - fee)
+        entry('Fees', 'Carrier cash', fee)
+      } else {
+        check(n === summary.codToCollect)
+        settle(d, o, fee)
+      }
       break
     case 'refund':
       check(!fee && n <= -summary.processor)
@@ -49,7 +79,12 @@ export function reconcile(d: Data, o: Order, b: Dict<string>, staff: string) {
     case 'chargeback':
       check(
         o.status === 'complete' &&
-          !['bank', 'cod', 'credit'].includes(o.method) &&
+          (o.installments
+            ? n + summary.chargebacks <=
+              o.installments
+                .filter((p) => p.status === 'paid' && ['card', 'local'].includes(p.method))
+                .reduce((a, p) => a + p.amount - p.refunds.reduce((s, x) => s + x.amount, 0), 0)
+            : !['bank', 'cod', 'credit'].includes(o.method)) &&
           n <= o.paid - o.refunded - summary.chargebacks,
       )
       entry('Chargeback', 'Bank', n)
