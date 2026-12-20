@@ -44,7 +44,7 @@ function net(key, w, d, h, finish) {
     W = w + 2 * x,
     H = d + 2 * y + 15
   const die = `M${x} ${margin}h${w}v${h}h${h}v${d}h-${h}v${h}h-${w}v-${h}h-${h}v-${d}h${h}Z`
-  const layout = `<g id="print" opacity=".11">${path(die, finish)}</g><g id="bleed" fill="none" stroke="#23ad67" stroke-width=".25"><path d="${die}" stroke-width="${bleed * 2}" opacity=".18"/></g><g id="cut">${path(die, 'none', '#d73567', 0.26)}</g><g id="fold" stroke="#006cba" stroke-width=".25" stroke-dasharray="3 2">${rect(x, y, w, d)}</g><g id="safe-zone" stroke="#22a363" stroke-width=".22" stroke-dasharray="1 1">${rect(x + safe, y + safe, w - safe * 2, d - safe * 2)}</g><g id="finish">${finish === white ? '' : logo(x + w * 0.32, y + d * 0.46, w * 0.36, false)}</g><g id="dimensions">${text(10, 10, key + '   /   PROVISIONAL    ' + [w, d, h].join(' × ') + ' mm    /    DO NOT TOOL', 4)}${text(12, H - 12, 'CUT  magenta      SCORE  blue      SAFE  green      BLEED  ' + bleed + ' mm     /     board ' + b + ' mm     1:1', 3.7)}${text(x + 10, y + 16, 'INSIDE    ' + w + ' × ' + d + '     /    ' + h + ' wall', 4)}</g>`
+  const layout = `<g id="print" opacity=".11">${path(die, finish)}</g><g id="bleed" fill="none" stroke="#23ad67" stroke-width=".25"><path d="${die}" stroke-width="${bleed * 2}" opacity=".18"/></g><g id="cut">${path(die, 'none', '#d73567', 0.26)}</g><g id="fold" stroke="#006cba" stroke-width=".25" stroke-dasharray="3 2">${rect(x, y, w, d)}</g><g id="safe-zone" stroke="#22a363" stroke-width=".22" stroke-dasharray="1 1">${rect(x + safe, y + safe, w - safe * 2, d - safe * 2)}</g><g id="finish">${key.startsWith('PK-SHIPPER') || !key.endsWith('-LID') ? '' : logo(x + w * 0.32, y + d * 0.46, w * 0.36, finish !== black)}</g><g id="dimensions">${text(10, 10, key + '   /   PROVISIONAL    ' + [w, d, h].join(' × ') + ' mm    /    DO NOT TOOL', 4)}${text(12, H - 12, 'CUT  magenta      SCORE  blue      SAFE  green      BLEED  ' + bleed + ' mm     /     board ' + b + ' mm     1:1', 3.7)}${text(x + 10, y + 16, 'INSIDE    ' + w + ' × ' + d + '     /    ' + h + ' wall', 4)}</g>`
   file(key + '-net.svg', svg(W, H, layout, 'mm'))
 }
 const plan = []
@@ -196,6 +196,43 @@ for (const [key, en, ar, art] of parts) {
   )
   bill.push(['PK-' + key.toUpperCase(), 1, '', '', '', 'Supplier sample required', 'Visual prototype'])
 }
+// A folded triangular support with a tongue and slot, proportioned to the measured crown.
+for (const [n, label] of [
+  [2, 'DOUBLE'],
+  [3, 'TRIPLE'],
+]) {
+  const key = 'PK-SHIPPER-' + label
+  const w = (v.width + 2 * c) * n + (n - 1) * (gap + b) + 2 * b + 44,
+    d = v.depth + 2 * c + 2 * b + 44,
+    h = v.height + 2 * c + b + 44
+  net(key, w, d, h, white)
+  net(key + '-LID', w + 2 * b + 2, d + 2 * b + 2, lidLip, white)
+  bill.push([key, n, w, d, h, 'E flute + corner pads', 'plain'])
+}
+{
+  const w = Math.floor(v.width * 0.74),
+    tab = Math.round(w * 0.36),
+    a = Math.round(v.depth * 0.3),
+    m = 16
+  const L = m + (w - tab) / 2,
+    R = L + tab,
+    base = m + a * 3
+  const cut = `M${m} ${m}h${w}v${3 * a}H${R}v12H${L}v-12H${m}Z`
+  const insert = `<g id="print">${text(m + 10, m + 22, 'SADDLE     /     A', 4)}${text(m + 10, m + a + 22, 'FOLD IN     /     B', 4)}${text(m + 10, m + 2 * a + 22, 'LOCK     /     C', 4)}</g>
+ <g id="cut">${path(cut, 'none', '#d73567', 0.26)}${rect(L - 1, m + 6, tab + 2, b + 0.5, 'none', 'stroke="#d73567" stroke-width=".24"')}</g>
+ <g id="fold">${[1, 2, 3].map((i) => path('M' + (i === 3 ? L : m) + ' ' + (m + i * a) + 'h' + (i === 3 ? tab : w), 'none', '#006cba', 0.25)).join('')}</g>
+ <g id="bleed">${path(cut, 'none', '#23ad6730', bleed * 2)}</g>
+ <g id="safe-zone">${rect(m + safe, m + safe, w - 2 * safe, 3 * a - 2 * safe, 'none', 'stroke="#22a363" stroke-width=".2" stroke-dasharray="1 1"')}</g>
+ <g id="finish">${text(L + 1, base + 6, 'TUCK', 3)}</g>${text(m, 9, 'PK-STAND  /  PROVISIONAL  /  mm  /  HAND SAMPLE ONLY', 3.5)}`
+  const raw = svg(w + m * 2, base + 12 + m, insert, 'mm')
+  file('PK-STAND-net.svg', raw)
+  await sharp(Buffer.from(raw), { density: 144 })
+    .png()
+    .toFile(folder + '/PK-STAND-net.png')
+  const row = bill.find((x) => x[0] === 'PK-STAND')
+  row.splice(2, 5, w, a * 3 + 12, b, 'Scored folding board', 'locking tab')
+}
+
 const qrText = '021:LAB:NONPERSONAL:DEMO'
 const qr = await QRCode.toBuffer(qrText, { width: 600, errorCorrectionLevel: 'H', margin: 4 })
 const { data, info } = await sharp(qr).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
@@ -230,6 +267,6 @@ console.log(
   'Digital QR round trip verified.',
   index.length,
   'objects',
-  plan.length * 2,
+  plan.length * 2 + 5,
   'layered SVG nets',
 )

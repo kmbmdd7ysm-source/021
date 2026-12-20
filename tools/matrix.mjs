@@ -35,9 +35,9 @@ const sections = [
     'Home / listing / product',
     'src/ui.ts, src/shop.ts, public/style.css',
     'Storefront',
-    'Hero text, destination and schedule',
+    'CMS content slots, poster, schedule, preview, withdrawal',
     'screens.json, viewer.txt',
-    '3D samples and paired stills work. Full film, all slot rotations and new media sets pending.',
+    '3D samples and paired stills work. No rights-cleared film, full photo set, physical-device checks or independent accessibility sign-off.',
   ],
   [
     'I',
@@ -64,7 +64,7 @@ const sections = [
     'CV engineering',
     'Tenant assignment, MFA, scope and audit',
     'cv-contract.txt, extended.txt, cv-build.txt',
-    'Schema isolation verified on disposable clone only. Staging credentials and audited grants absent. Full CMS, automation, role management, accounting review and store integration outstanding.',
+    'Schema isolation verified on disposable clone only. Staging credentials and audited grants absent. Full media management, automation, role lifecycle, accounting review and POS integration outstanding.',
   ],
   [
     'I',
@@ -99,32 +99,32 @@ const features = [
     'mirror/C1-56',
     'mirror',
     'Prepared models',
-    'On-device landmarks, 3D occluder, calibration, two captures and stop',
-    'Synthetic test stream only. Validate on real devices, hair, glasses and extreme poses.',
+    'Local face landmarks, calibrated 3D mesh, occluder, model switch, capture, optional sharing and camera shutdown',
+    'Synthetic feed passed. Real-device occlusion, fit across hair, glasses, skin tones and extreme poses unverified.',
   ],
   [
-    'I',
+    'V',
     'finder, account',
     'discovery',
     'Service + purchasing',
-    'Stock lookup, private link or file, quote revision and expiry',
-    'Reference URLs are stored without fetching. Sourcing partner, automated visual resolution and provider payment link unverified.',
+    'Optional local crop or private reference file or URL, stock first, case, private quote with size, ETA, expiry and checkout',
+    'URLs stay inert. Checkout is sandboxed. Catalog sourcing still needs staff and supplier access.',
   ],
   [
-    'I',
+    'V',
     'match',
     'tools',
     'Catalog',
-    'Crop palette, manual color and style, size and stock ranking',
-    'Automatic outfit style classification and calibrated quality dataset pending.',
+    'Local palette, tonal, patterned or contrast inference, manual correction, fit and availability ranking',
+    'Image heuristics only. Validate quality on consented outfits, shoes and jackets.',
   ],
   [
     'I',
     'custom',
     'features',
     'Quotes + production',
-    'Embroidery parameters, artwork consent, price, preview and approval gate',
-    'Artwork digitization, actual proof image placement and machine integration unverified.',
+    'Base, thread, placement, browser artwork preview, consent, embroidery checks, estimate, proof review and production gate',
+    'Missing machine-ready digitization and versioned supplier proof artwork. Physical production is closed.',
   ],
   [
     'V',
@@ -247,28 +247,28 @@ const features = [
     'Previews are digital prototypes. No physical fit sign-off.',
   ],
   [
-    'I',
+    'V',
     'search',
     'discovery',
     'Analytics',
-    'Provided Libyan sentence, mixed scripts, typo, ceiling and zero-result reset',
-    'Five-sample regression only. Broader dialect corpus and hard-filter parser coverage pending.',
+    '24 query cases including supplied dialect sentence, mixed scripts, typos, numerals, min, max, ranges, team, size and stock',
+    'Finite grammar. Broader dialect and unseen phrasing accuracy unmeasured. Hard constraints may yield zero results.',
   ],
   [
-    'I',
+    'V',
     'stylist',
     'discovery',
     'Catalog',
-    'Deterministic selection by occasion, taste, fit, current availability and combined budget with explanations',
-    'No measured stylist relevance study or connected AI model.',
+    'Three-neighbor content recommender, occasion, color, fit, availability, combined budget and item-level explanations',
+    'Local examples only. No generative service or independent evaluation of stylist preference quality.',
   ],
   [
-    'I',
+    'V',
     'visual',
     'tools',
     'Media',
-    'Local crop, color block and edge comparison, uncertainty, manual correction and Finder',
-    'Exact catalog-image match tested. Busy-photo accuracy needs a labeled set.',
+    'User crop, edge and color ranking, likelihood, uncertainty, manual correction and Finder',
+    'Three target crops and catalog photo verified. Unseen natural-scene precision unmeasured.',
   ],
   [
     'V',
@@ -287,28 +287,28 @@ const features = [
     'No child size chart. Teen selections prioritize adjustable caps. No licensed team stock.',
   ],
   [
-    'I',
+    'V',
     'support, returns',
     'stories',
     'Service',
-    'Policy answers, owner-only order status, confirmed tickets and staff review',
-    'Narrow deterministic intents. No staffed escalation channel or external message delivery.',
+    'Policy lookup, owner-only status, confirmed requests, staff address approval, returns, exchange and escalation cases',
+    'A restricted set of deterministic intents. No external messaging or staffed live service.',
   ],
   [
     'I',
     'cv → Demand',
     'operations',
     'Purchasing + owner',
-    'Demand, misses, return requests, 30-day coverage, margin, acquisition and purchase review',
-    'No real historical data, trained forecast or live acquisition spend. Funnel and confidence calibration incomplete.',
+    '30-day hold-to-delivery conversion, misses, anonymous demand, returns, margin, votes, stock cover and purchase requests',
+    'Forecast uses a volume heuristic. A complete approval trail from purchasing suggestion to purchase order and empirical forecast calibration remain.',
   ],
   [
     'P',
     'Guide pp 6–13',
     'pack',
     'Packaging',
-    'Rigid tray and lid nets, stand concept and load protocol',
-    'Measure envelopes, develop locking tooling and validate physical stack.',
+    'Parametric tray, lid and locking stand, panel sequence, load protocol and inspection register',
+    'Sample locking tongue, shake, slip, load, scuff and pack-fit tests required.',
   ],
   [
     'V',
@@ -407,20 +407,20 @@ const features = [
     'Only delivered sample purchases. No real customer records.',
   ],
   [
-    'I',
+    'V',
     'local, cv → Publishing',
     'operations',
     'Rights + finance',
-    'Local collaboration draft, rights reference, approval and split accounting',
-    'Signed agreements and contributor-level approval chain absent.',
+    'Seven collaborator categories, rights reference, separate marketing and finance approvals, per-SKU split and chargeback reversal',
+    'No signed collaborators or authorized commercial terms. Keep private.',
   ],
   [
-    'I',
+    'V',
     'club → referral',
     'operations',
     'Finance',
-    'Self, prior buyer and phone checks, attribution, fulfillment delay and reversal',
-    'Cross-device fraud analysis, real credit delivery and terms unverified.',
+    'Unique links, new-customer and phone checks, delayed credit, reversal and Club visibility',
+    'Test credit only. Cross-device fraud, actual payouts and commercial terms require review.',
   ],
   [
     'P',
@@ -455,12 +455,12 @@ const features = [
     'Verify load rating, clearances and real merchandising.',
   ],
   [
-    'I',
+    'V',
     'team-orders, account',
     'service',
     'Purchasing',
-    'Roster counts, artwork, revision, approval, deposit, invoice and fulfillment gate',
-    'Per-person proofing, vendor manufacturing and physical group dispatch unverified.',
+    'Size and count validation, base, artwork, color, quote revisions, customer approval, deposit, invoice and staff release workflow',
+    'Only test production and dispatch events. No factory, supplier proof or real shipment.',
   ],
   [
     'V',
@@ -512,12 +512,15 @@ for (const [i, [status, entry, path, owner, controls, evidence, blocker]] of sec
 }
 for (const [i, [status, entry, module, controls, scope, blocker]] of features.entries()) {
   const k = 'F' + String(i + 1).padStart(2, '0')
-  const file = sources[module] || 'src/' + module + '.ts'
+  const file = ({F03:'src/discovery.ts, src/features.ts, src/operations.ts',F05:'src/features.ts, public/tools.js, src/operations.ts',F07:'src/discovery.ts, src/service.ts, src/office.ts',F09:'src/features.ts, src/server.ts',F10:'src/commerce.ts, src/releases.ts',F26:'src/stories.ts, src/office.ts',F27:'src/operations.ts, src/service.ts',F41:'src/operations.ts, src/office.ts, src/reconciliation.ts',F47:'src/service.ts, src/operations.ts, src/features.ts'})[k] || sources[module] || 'src/' + module + '.ts'
   const evidence =
     {
       F02: 'mirror.txt, mirror.jpg, extended.txt',
       F18: 'flow.txt, verify.txt',
-      F23: 'extended.txt, verify.txt',
+      F04:'practical.txt, verify.txt',
+      F05:'practical.txt, verify.txt',
+      F21:'search.json, verify.txt',
+      F23: 'practical.txt, extended.txt, verify.txt',
       F49: 'redaction.txt, verify.txt',
       F50: 'extended.txt, verify.txt',
     }[k] || (['pack', 'print'].includes(module) ? 'print.txt, pack.txt, verify.txt' : 'verify.txt')
@@ -535,7 +538,7 @@ for (const [i, [status, entry, module, controls, scope, blocker]] of features.en
             ? 'Owner-supplied inputs'
             : 'Further implementation or verification',
     test:
-      k === 'F49'
+      ['F04','F05','F23'].includes(k)?'test/practical.mjs, npm test':k === 'F49'
         ? 'test/redact.mjs, npm test'
         : k === 'F02'
           ? 'test/mirror.mjs, extended.mjs'
@@ -567,4 +570,5 @@ const md = fs.readFileSync('MATRIX.md', 'utf8').replace(
     '\n\nPaths are relative to this 021 project. Evidence filenames live in evidence/. Statuses apply',
 )
 fs.writeFileSync('MATRIX.md', md)
+execFileSync('node',['tools/report.mjs'])
 console.log(counts)

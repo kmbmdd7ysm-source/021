@@ -1,3 +1,5 @@
+import { openStatement, reconcile } from './reconciliation.ts'
+import { draft, slots, mediaFiles, films, destinations } from './content.ts'
 import { all, check, hash, row, type Dict } from './model.ts'
 import { e, field, select, shell, tick, fold, img, type Ctx } from './ui.ts'
 import {
@@ -21,7 +23,7 @@ const groups: Dict<string[]> = {
   price: ['price'],
   ship: ['ship'],
   capture: ['capture'],
-  settle: ['settle'],
+  settle: ['settle', 'statement', 'agreement'],
   verify: ['verify'],
   refund: ['refund', 'replay'],
   return: ['return'],
@@ -29,7 +31,7 @@ const groups: Dict<string[]> = {
   service: ['service', 'address'],
   review: ['review'],
   campaign: ['program', 'approve'],
-  content: ['publish', 'withdraw'],
+  content: ['publish', 'withdraw', 'layout', 'schedule'],
   cost: ['cost'],
   period: ['period'],
   reverse: ['reverse'],
@@ -154,6 +156,20 @@ export function operate(c: Ctx, b: Dict<string>) {
           status: 'paid',
         })
       break
+    case 'statement':
+      after = reconcile(d, o, b, staff)
+      break
+    case 'agreement':
+      check(
+        r?.kind === 'collab' &&
+          r.state === 'rights cleared' &&
+          b.contract?.trim().length >= 3 &&
+          r.data.reviewer !== staff,
+      )
+      r.data.contract = b.contract
+      r.data.finance = staff
+      r.state = 'approved'
+      break
     case 'settle':
       settle(d, o, n())
       break
@@ -194,18 +210,30 @@ export function operate(c: Ctx, b: Dict<string>) {
         )
         order.address = r.data.text
       }
-      ticket(d, r, b)
+      if (r.kind === 'collab' && r.state === 'draft' && b.next === 'approved') {
+        check(b.response && b.response.trim().length >= 3)
+        r.state = 'rights cleared'
+        r.data.reviewer = staff
+        r.data.approval = b.response
+      } else ticket(d, r, b)
       break
     }
     case 'program':
       after = makeProgram(d, b, staff)
+      break
+    case 'layout':
+      after = draft(d, staff, b)
+      break
+    case 'schedule':
+      check(r?.kind === 'layout' && r.state === 'draft' && r.until > Date.now())
+      r.state = 'scheduled'
       break
     case 'publish':
       after = publish(d, b.en, b.ar, b.link, Date.parse(b.start + 'Z'), Date.parse(b.end + 'Z'))
       rotate(d)
       break
     case 'withdraw':
-      check(r?.kind === 'revision')
+      check(['revision', 'layout'].includes(r?.kind))
       r.state = 'withdrawn'
       rotate(d)
       break
@@ -419,20 +447,39 @@ export function office(c: Ctx) {
       collect(
         k,
         [k, o.status, o.pay, o.route.city, o.method].join(' · '),
-        code({
-          lines: o.lines,
-          route: o.route,
-          total: o.total,
-          currency: o.currency,
-          paid: o.paid,
-          refund: o.refunded,
-          parcels: o.parcels,
-          expires: o.expires,
-          return: o.returnState,
-          ...(can('ship')
-            ? { delivery: recipient?.data || { address: o.address, phone: o.phone } }
-            : {}),
-        }) +
+        (can('settle')
+          ? code(openStatement(d, o)) +
+            action(
+              'statement',
+              k,
+              select('kind', t('Statement type', 'نوع كشف الحساب'), [
+                'card',
+                'bank',
+                'cod',
+                'refund',
+                'chargeback',
+              ]) +
+                field('reference', t('Unique remittance ID', 'رقم الحركة الفريد')) +
+                currency +
+                count(t('Gross minor units', 'الإجمالي بالوحدة الصغرى'), '0', 'amount') +
+                count(t('Fee', 'الرسوم'), '0', 'fee'),
+              t('Match statement', 'مطابقة كشف الحساب'),
+            )
+          : '') +
+          code({
+            lines: o.lines,
+            route: o.route,
+            total: o.total,
+            currency: o.currency,
+            paid: o.paid,
+            refund: o.refunded,
+            parcels: o.parcels,
+            expires: o.expires,
+            return: o.returnState,
+            ...(can('ship')
+              ? { delivery: recipient?.data || { address: o.address, phone: o.phone } }
+              : {}),
+          }) +
           (can('ship')
             ? action(
                 'ship',
@@ -573,6 +620,21 @@ export function office(c: Ctx) {
       ),
       action('period', 'closed', field('value', 'UTC ms'), t('Close through', 'إقفال الفترة')),
     )
+    for (const r of all(d.rows)) {
+      if (r.kind === 'statement') collect(r.id, r.data.kind + ' · ' + e(r.data.reference), code(r.data))
+      if (r.kind === 'collab' && r.state === 'rights cleared')
+        collect(
+          r.id,
+          '021 × ' + e(r.data.en),
+          code(r.data) +
+            action(
+              'agreement',
+              r.id,
+              field('contract', t('Agreement reference', 'مرجع الاتفاق')),
+              t('Approve split', 'اعتماد النسبة'),
+            ),
+        )
+    }
     for (const r of all(d.jobs))
       collect(
         r.id,
@@ -598,7 +660,8 @@ export function office(c: Ctx) {
   }
   if (tab === 'analytics') {
     const { replenishment, ...summary } = metrics
-    summary.requests = {}
+    if (can('cost')) actions.push(code(balance(d)))
+    if (!can('cost')) summary.campaigns = []
     actions.push(code(summary))
     for (const r of replenishment)
       collect(
@@ -615,6 +678,43 @@ export function office(c: Ctx) {
   }
   if (tab === 'content') {
     const start = field('start', 'UTC', '', 'datetime-local')
+    actions.push(
+      action(
+        'layout',
+        'slots',
+        select(
+          'slot',
+          t('Destination', 'الموضع'),
+          Object.fromEntries(Object.entries(slots).map(([k, v]) => [k, v[c.L]])),
+        ) +
+          dual +
+          select('link', t('Page', 'الصفحة'), destinations) +
+          select('image', t('Studio file', 'الملف'), ['', ...mediaFiles]) +
+          (films.length
+            ? select('film', t('Silent clip', 'فيديو بدون صوت'), ['', ...films]) +
+              opt('rights', t('Rights', 'الحقوق'))
+            : '') +
+          opt('sequence', t('Ordered SKUs, comma separated', 'ترتيب القطع، افصل بفاصلة إنجليزية')) +
+          start +
+          field('end', 'UTC end', '', 'datetime-local'),
+        t('Draft page content', 'مسودة محتوى الصفحة'),
+      ),
+    )
+    for (const item of all(d.rows).filter((x) => x.kind === 'layout')) {
+      const slot = item.data.slot,
+        dest = ['arrivals', 'styles', 'featured', 'poster', 'edit', 'seo'].includes(slot) ? '' : slot
+      collect(
+        item.id,
+        slots[slot][c.L] + ' · ' + e(item.state),
+        code(item.data) +
+          a(dest + '?preview=' + item.id, t('Preview', 'معاينة'), 'chip') +
+          (item.state === 'draft'
+            ? action('schedule', item.id, '', t('Schedule', 'جدولة'))
+            : item.state === 'scheduled'
+              ? action('withdraw', item.id, '', t('Roll back', 'تراجع'))
+              : ''),
+      )
+    }
     actions.push(
       action(
         'publish',
@@ -666,6 +766,16 @@ export function office(c: Ctx) {
             '4',
           ) +
           count(t('Early minutes', 'دقائق التبكير'), '21', 'minutes') +
+          select('discipline', t('Collaboration category', 'مجال التعاون'), [
+            'club',
+            'player',
+            'artist',
+            'barber',
+            'cafe',
+            'apparel',
+            'academy',
+          ]) +
+          opt('contributor', t('Collaborator ID', 'معرف المتعاون')) +
           field('rights', t('Rights reference', 'مرجع الإذن')),
         t('Create draft', 'إنشاء مسودة'),
       ),

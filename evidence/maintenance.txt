@@ -1,0 +1,21 @@
+
+> seed
+> node tools/lab.ts seed
+
+021 variants 13
+
+> cleanup
+> node tools/lab.ts cleanup
+
+Archived isolated test instance runtime/archive-1797732190264
+
+> backup
+> node tools/lab.ts backup
+
+021 variants 13
+runtime/backup-1797732191067.gz
+
+> restore
+> node tools/lab.ts restore runtime/backup-1797732191067.gz
+
+runtime/archive-1797732192547 [ { count: 65 } ]

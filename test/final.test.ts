@@ -341,3 +341,138 @@ test('F10 F36 | drop windows, exclusive stock, attempted bypass, lapse, release 
   assert.ok(!visible(d, 'second', 'catalog').variants[s])
   assert.ok(visible(d, 'second', 'order/' + v.id).variants[s])
 })
+
+test('CMS | role-gated drafts, checks, preview, scheduling and withdrawal', async () => {
+  const { draft } = await import('../src/content.ts')
+  const { operate } = await import('../src/office.ts')
+  const { home } = await import('../src/shop.ts')
+  const d = seed(),
+    options = {
+      slot: 'arrivals',
+      link: 'ready',
+      sequence: 'C2-OS,C1-56',
+      en: 'Spring call',
+      ar: 'تشكيلة الربيع',
+      start: new Date(Date.now() - 1000).toISOString().slice(0, -1),
+      end: new Date(Date.now() + day).toISOString().slice(0, -1),
+    }
+  for (const bad of [
+    { ar: '' },
+    { image: '../no' },
+    { link: 'https://invalid.invalid' },
+    { sequence: 'NONE' },
+    { end: options.start },
+  ] as Record<string, string>[])
+    assert.throws(() => draft(d, u, { ...options, ...bad }))
+  const r = draft(d, u, options)
+  const preview = (role: string, lang = 'en', key = r.id) =>
+    home(context(d, 'who', lang, '', { preview: key }, '', role, 'test'))
+  assert.doesNotMatch(preview(''), /Spring call/)
+  assert.match(preview('marketing'), /Spring call/)
+  assert.match(preview('marketing', 'ar'), /تشكيلة الربيع/)
+  const cmd = (op: string, role: string) =>
+    operate(context(d, u, 'en', 'cv', {}, '', role, 'staff'), { op, key: r.id, reason: 'test' })
+  assert.throws(() => cmd('schedule', 'service'))
+  cmd('schedule', 'marketing')
+  assert.match(preview(''), /Spring call/)
+  cmd('withdraw', 'marketing')
+  assert.doesNotMatch(preview(''), /Spring call/)
+  const art = draft(d, u, { ...options, slot: 'poster', image: '1.webp' })
+  assert.match(preview('owner', 'en', art.id), /id="hero"[^>]+src="\/p\/1.webp"/)
+})
+test('F21 | Libyan, English, numeral systems, typos, teams, ceilings and hard stock filters', async () => {
+  const { search } = await import('../src/discovery.ts')
+  const d = seed(),
+    p = get(d, u)
+  const corpus: [string, string][] = [
+    ['نبي طاقية كحلة شعارها صغير وأبيض من قدام ومش فوق 300 دينار وموجودة توا', 'C4'],
+    ['navvy under 300', 'C1'],
+    ['خمري طلب مسبق', 'C3'],
+    ['طاقية كحلة تحت ٢٠٠', ''],
+    ['ready black under 250', 'C4'],
+    ['green ready now', ''],
+    ['truker brown', 'C5'],
+    ['طاقية شبك بني', 'C5'],
+    ['بيني كحلي', 'C8'],
+    ['bucket between 180 and 200', 'C7'],
+    ['فوق 290 دينار', 'C9'],
+    ['ازرق مقاس ٦٠ متوفر', ''],
+    ['navy size 58', 'C1'],
+    ['سناب اخضر', 'C6'],
+    ['أسود بين 200 و 250', 'C4'],
+    ['كحلي ما يفوتش ٢٨٠ جاهز', ''],
+    ['Yankees black now', ''],
+    ['New Era under 300', ''],
+    ['navy over 295', ''],
+    ['navy pre-order', ''],
+    ['blak متوفر', 'C4'],
+    ['نبي بكت بيج', 'C7'],
+    ['ثابت مقاس ٥٨', 'C1'],
+    ['كحلي 300 دينار', 'C1'],
+  ]
+  const started = performance.now()
+  for (const [q, expected] of corpus) assert.equal(search(d, p, { q })[0]?.model || '', expected, q)
+  assert.equal(search(d, p, { q: 'navy', crown: 'blue' }).length, 0)
+  fs.writeFileSync(
+    'evidence/search.json',
+    JSON.stringify(
+      {
+        corpus,
+        passed: corpus.length,
+        ms: performance.now() - started,
+        externalRequests: 0,
+        providerSpend: 0,
+      },
+      null,
+      2,
+    ),
+  )
+})
+test('F27 | private demand and return reasons are aggregated', async () => {
+  const { insight } = await import('../src/operations.ts')
+  const d = seed()
+  row(d, 'finder', u, { text: 'Lakers private reference 000000' })
+  row(d, 'support', u, { request: 'exchange', cause: 'size' })
+  row(d, 'search', u, { q: 'private reference' }, 'miss')
+  const report = insight(d)
+  assert.equal(report.requests.Lakers, 1)
+  assert.equal(report.funnel30.fitRequests, 1)
+  assert.equal(report.funnel30.missRate, 1)
+  assert.equal(report.funnel30.conversion, null)
+  assert.doesNotMatch(JSON.stringify(report), /private reference/)
+})
+
+test('F28 F31 | unbranded outer cartons, locking insert and one-cap Black limit', () => {
+  const files = fs.readdirSync('brand/pack').filter((n) => n.endsWith('-net.svg'))
+  assert.equal(files.length, 17)
+  for (const file of files) {
+    const svg = fs.readFileSync('brand/pack/' + file, 'utf8')
+    if (file.includes('SHIPPER')) assert.doesNotMatch(svg, /<image/)
+    for (const layer of ['cut', 'fold', 'safe-zone', 'bleed', 'print', 'finish'])
+      assert.ok(svg.includes('id="' + layer + '"'))
+  }
+  const d = seed()
+  row(d, 'points', u, { n: '1500' }, 'earned', Date.now() + day)
+  assert.throws(() => prices(d, { wrap: 'black' }, [{ sku: s, qty: 2 }], u))
+  assert.ok(prices(d, { wrap: 'black' }, [{ sku: s, qty: 1 }], u).total > 0)
+})
+
+test('F04 F22 | three-neighbor recommendation ignores opted-out history and cannot change eligibility', async () => {
+  const { affinity, rank } = await import('../src/discovery.ts')
+  const d = seed(),
+    p = get(d, u),
+    v = d.variants[s]
+  p.likes = ['C1-58']
+  p.passes = ['C7-OS']
+  assert.ok(affinity(d, p, v) > 0)
+  assert.ok(affinity(d, p, d.variants['C7-OS']) < 0)
+  p.personal = false
+  assert.equal(affinity(d, p, v), 0)
+  p.personal = true
+  const picks = rank(d, p, { look: 'pattern', budget: '430' }, true)
+  assert.ok(picks.every((v) => v.available > 0 || v.incoming > 0))
+  assert.ok(picks.reduce((sum, x) => sum + x.price.LYD, 0) <= 430000)
+  p.cm = 58
+  d.variants['C1-58'].available = 0
+  assert.ok(rank(d, p, { style: 'Fitted' }).every((item) => item.id !== 'C1-58' && item.size === '58'))
+})

@@ -97,6 +97,27 @@ if (local) {
       counts[hit] = (counts[hit] || 0) + 1
     }
     const sorted = Object.keys(counts).sort((a, b) => counts[b] - counts[a])
+    const style = $('[name=look]')
+    if (style && sorted.length) {
+      let edges = 0,
+        total = 0
+      for (let row = 0; row < h; row += 3)
+        for (let col = 3; col < w; col += 3) {
+          const at = (row * w + col) * 4
+          if (pixels[at + 3] < 100 || pixels[at - 9] < 100) continue
+          total++
+          if (
+            Math.abs(pixels[at] - pixels[at - 12]) +
+              Math.abs(pixels[at + 1] - pixels[at - 11]) +
+              Math.abs(pixels[at + 2] - pixels[at - 10]) >
+            160
+          )
+            edges++
+        }
+      const dominant = counts[sorted[0]] / Object.values(counts).reduce((a, b) => a + b, 0)
+      style.value =
+        edges / Math.max(1, total) > 0.12 ? 'pattern' : dominant > 0.68 ? 'tonal' : 'contrast'
+    }
     const field = $('[name=color]')
     field.value = sorted[0] || ''
     $('#palette').textContent = sorted
@@ -147,6 +168,23 @@ if ($('#design')) {
   const ctx = cn.getContext('2d'),
     form = $('main form'),
     base = JSON.parse(cn.dataset.prices)
+  let artwork
+  const input = form.querySelector('input[type=file]')
+  input.addEventListener('change', async () => {
+    artwork?.close()
+    artwork = undefined
+    const f = input.files[0]
+    if (f && f.size <= 2800000 && ['image/webp', 'image/jpeg', 'image/png'].includes(f.type)) {
+      try {
+        const image = await createImageBitmap(f)
+        if (input.files[0] === f) artwork = image
+        else image.close()
+      } catch {
+        input.value = ''
+      }
+    }
+    draw()
+  })
   const draw = () => {
     const v = Object.fromEntries(new FormData(form))
     ctx.clearRect(0, 0, 480, 340)
@@ -165,6 +203,12 @@ if ($('#design')) {
       ctx.quadraticCurveTo(240, 195, 60, 230)
       ctx.fill()
       ctx.stroke()
+    }
+    if (artwork) {
+      const scale = Math.min(90 / artwork.width, 48 / artwork.height)
+      const w = artwork.width * scale,
+        h = artwork.height * scale
+      ctx.drawImage(artwork, (v.placement === 'side' ? 145 : 240) - w / 2, 80 - h / 2, w, h)
     }
     ctx.fillStyle = colors[v.thread]
     ctx.textAlign = 'center'

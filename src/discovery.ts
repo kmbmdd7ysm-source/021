@@ -48,28 +48,61 @@ function near(a: string, b: string) {
 export function parseQuery(q: string) {
   const x = normalize(q),
     has = (re: RegExp) => re.test(x)
-  const color = has(/كحل(?!ي)|اسود|black|blk/)
+  const color = has(/كحل(?!ي)|اسود|black|blk|blak/)
     ? 'washed black'
-    : has(/كحلي|navy|navvy/)
+    : has(/كحلي|navy|navvy|navi/)
       ? 'navy'
       : has(/اخضر|green/)
         ? 'forest'
-        : has(/ابيض|white|ivory/) && !has(/شعار|logo|star/)
-          ? 'cream'
-          : Object.keys(shades).find((k) => x.includes(k) || x.includes(normalize(shades[k][1])))
-  const style = has(/شبك/)
+        : has(/ازرق|blue/)
+          ? 'blue'
+          : has(/بني|brown|chocolate/)
+            ? 'chocolate'
+            : has(/عنابي|burgundy|خمري/)
+              ? 'burgundy'
+              : has(/حجري|بيج|stone/)
+                ? 'stone'
+                : has(/ابيض|white|ivory|cream|كريمي/) && !has(/شعار|logo|star/)
+                  ? 'cream'
+                  : undefined
+  const style = has(/شبك|تراكر|truker/)
     ? 'Trucker'
-    : has(/ثابت/)
+    : has(/ثابت|فيتد|fited/)
       ? 'Fitted'
-      : taxonomy.styles.find((k) => x.includes(k.toLowerCase()))
-  const max =
-    x.match(/(?:فوق|تحت|اقل من|under|below|max|up to|within|≤)\s*(\d+)/)?.[1] ||
-    x.match(/(\d+)\s*(?:دينار|lyd)/)?.[1]
+      : has(/سناپ|سناب|snap ?back/)
+        ? 'Snapback'
+        : has(/بكت|باكت|bucket/)
+          ? 'Bucket'
+          : has(/بيني|صوفي|beanie/)
+            ? 'Beanie'
+            : has(/داد|dad ?cap/)
+              ? 'Dad Cap'
+              : has(/قابل للتعديل|adjustable/)
+                ? 'Adjustable'
+                : taxonomy.styles.find((k) => x.includes(k.toLowerCase()))
+  const range = x.match(/(?:between|بين|من)\s*(\d+)\s*(?:and|to|و|الي|لـ?|-)\s*(\d+)/)
+  const ceiling = x.match(
+    /(?:مش فوق|ما يفوتش|بحد اقصي|تحت|اقل من|under|below|max|up to|within|≤)\s*(\d+)/,
+  )?.[1]
+  const min =
+    range?.[1] ||
+    (!ceiling ? x.match(/(?:فوق|اكثر من|at least|above|over|minimum|≥)\s*(\d+)/)?.[1] : undefined)
+  const max = range?.[2] || ceiling || (!min ? x.match(/(\d+)\s*(?:دينار|lyd)/)?.[1] : undefined)
+  const team = taxonomy.teams.find((k) => x.includes(k.toLowerCase()))
+  const size = x.match(/(?:size|مقاس|قياس)\s*(\d+|os)/)?.[1]?.toUpperCase()
+  const brand = taxonomy.brands.find((k) => x.includes(k.toLowerCase()))
+  const model = taxonomy.models.find((k) => x.includes(k.toLowerCase()))
   return {
     color,
     style,
     max,
-    ready: has(/توا|متوفر|موجود|ready|in stock|now/),
+    min,
+    team,
+    size,
+    brand,
+    model,
+    pre: has(/pre[ -]?order|طلب مسبق|حجز مسبق/),
+    ready: has(/توا|متوفر|موجود|جاهز|ready|in stock|now/),
     light: has(/ابيض|white|cream/) && has(/شعار|logo|star/),
     small: has(/صغير|small/),
     front: has(/قدام|front/),
@@ -91,13 +124,18 @@ export function search(d: Data, p: Profile, q: Dict<string>) {
       /^(كاب|طاقيه|caps?|قبعه)$/.test(terms[0])
     return (
       hit &&
+      (!x.team || v.team === x.team) &&
+      (!x.brand || v.brand === x.brand) &&
+      (!x.model || v.model === x.model) &&
+      (!x.size || v.size === x.size) &&
+      (!x.min || v.price.LYD >= Number(x.min) * 1000) &&
       (!x.color || x.color === v.crown) &&
       (!x.style || x.style === v.style) &&
       (!x.light || v.thread === 'cream') &&
       (!(x.small || x.front) || ['C1', 'C2', 'C3', 'C4', 'C9'].includes(v.model)) &&
       (!x.max || v.price.LYD <= +x.max * 1000) &&
       (!(x.ready || q.ready) || (v.mode === 'ready' && stock(v) > 0)) &&
-      (!q.pre || (v.mode === 'pre' && stock(v) > 0)) &&
+      (!(x.pre || q.pre) || (v.mode === 'pre' && stock(v) > 0)) &&
       (!q.min || v.price.LYD >= +q.min * 1000) &&
       (!q.max || v.price.LYD <= +q.max * 1000) &&
       (!q.fit || fit(v, p.cm, p.feedback[v.model])) &&
@@ -118,13 +156,49 @@ export function search(d: Data, p: Profile, q: Dict<string>) {
     a.id.localeCompare(b.id)
   return filtered.sort(cmp).filter((v, i) => filtered.findIndex((x) => x.model === v.model) === i)
 }
+// Instance-based recommendation. Only the active buyer's opted-in examples enter the model.
+export function affinity(d: Data, p: Profile, candidate: Variant) {
+  if (!p.personal) return 0
+  const axes = [
+    'style',
+    'height',
+    'material',
+    'crown',
+    'brim',
+    'thread',
+    'curve',
+    'closure',
+    'collection',
+  ] as const
+  const labels = new Map([
+    ...p.passes.map((k) => [k, -1] as const),
+    ...p.likes.map((k) => [k, 1] as const),
+  ])
+  const neighbors = [...labels]
+    .flatMap(([key, sign]) => {
+      const v = d.variants[key]
+      if (!v) return []
+      const matches = axes.filter((a) => v[a] === candidate[a]).length
+      return [{ weight: (matches / axes.length) ** 2, sign }]
+    })
+    .sort((a, b) => b.weight - a.weight)
+    .slice(0, 3)
+  return (
+    neighbors.reduce((s, x) => s + x.sign * x.weight, 0) /
+    Math.max(
+      1,
+      neighbors.reduce((s, x) => s + x.weight, 0),
+    )
+  )
+}
 export function rank(d: Data, p: Profile, q: Dict<string>, totalBudget = false) {
   const budget = q.budget ? +q.budget * 1000 : 1e9
-  const taste = p.personal ? p.likes.map((k) => d.variants[k]) : []
+  const personal = new Map<string, number>()
   if (q.age === 'child') return []
   const pool = search(d, p, { style: q.style, team: q.team, fit: p.cm ? 'yes' : '' }).filter(
     (v) => stock(v) && v.price.LYD <= budget,
   )
+  for (const v of pool) personal.set(v.id, affinity(d, p, v))
   const score = (v: Variant) =>
     Number(q.age === 'teen' && v.closure === 'Adjustable') * 4 +
     Number(v.mode === 'ready') * 2 +
@@ -137,7 +211,13 @@ export function rank(d: Data, p: Profile, q: Dict<string>, totalBudget = false) 
         (q.occasion === 'daily' && v.material === 'Cotton'),
     ) *
       3 +
-    taste.filter((x) => x.style === v.style || x.crown === v.crown).length
+    (personal.get(v.id) ?? 0) * 3 +
+    Number(
+      (q.look === 'tonal' && v.crown === v.brim) ||
+        (q.look === 'contrast' && v.thread !== v.crown) ||
+        (q.look === 'pattern' && v.thread === v.crown && v.crown === v.brim),
+    ) *
+      3
   let left = budget
   return pool
     .sort((a, b) => score(b) - score(a))

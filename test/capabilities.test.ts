@@ -239,11 +239,11 @@ test('F20 F31 | compatible two pack, real saving and Black eligibility', () => {
     bag = [{ sku: s, qty: 2 }]
   assert.equal(prices(d, { wrap: 'box' }, bag, u).discount, 28500)
   assert.throws(() => prices(d, { wrap: 'box' }, [{ sku: s, qty: 4 }], u))
-  assert.throws(() => prices(d, { wrap: 'black' }, bag, u))
+  assert.throws(() => prices(d, { wrap: 'black' }, [{ sku: s, qty: 1 }], u))
   row(d, 'points', u, { n: '1200' }, 'earned', Date.now() + day)
-  assert.equal(prices(d, { wrap: 'black' }, bag, u).wrap, 'black')
+  assert.equal(prices(d, { wrap: 'black' }, [{ sku: s, qty: 1 }], u).wrap, 'black')
   d.cfg.black = '0'
-  assert.throws(() => prices(d, { wrap: 'black' }, bag, u))
+  assert.throws(() => prices(d, { wrap: 'black' }, [{ sku: s, qty: 1 }], u))
 })
 test('F26 F49 | service authorization, private packing order confirmation, expiry', () => {
   const d = seed(),
@@ -365,4 +365,137 @@ test('two lots and landed costs, split advance, fulfillment, return, settlement'
   assert.equal(report.accounts.Advances, 0)
   assert.equal(report.accounts['Refund payable'], 0)
   fs.writeFileSync('evidence/finance.json', JSON.stringify({ report, journal: all(d.posts) }, null, 2))
+})
+
+test('F41 F42 | rights review and finance separation, per-item share and disputed settlement reversal', async () => {
+  const { reconcile, openStatement } = await import('../src/reconciliation.ts')
+  const d = seed(),
+    r = makeProgram(
+      d,
+      {
+        program: 'collab',
+        en: 'Trial',
+        ar: 'تجربة',
+        slug: 'art',
+        rights: 'sample-ref',
+        sku: s,
+        other: k,
+        start: new Date(Date.now() - 1000).toISOString().slice(0, -1),
+        limit: '5',
+        percent: '8',
+        discipline: 'artist',
+        contributor: 'test-id',
+      },
+      'staff',
+    )
+  const cmd = (role: string, staff: string, op: string) =>
+    operate(context(d, 'admin', 'en', 'cv', {}, '', role, staff), {
+      op,
+      key: r.id,
+      next: 'approved',
+      response: 'test evidence',
+      contract: 'test-agreement',
+      reason: 'trial',
+    })
+  assert.throws(() => cmd('finance', 'finance', 'agreement'))
+  cmd('marketing', 'review', 'approve')
+  assert.equal(r.state, 'rights cleared')
+  assert.throws(() => cmd('owner', 'review', 'agreement'))
+  cmd('finance', 'finance', 'agreement')
+  get(d, u).attr = r.id
+  const o = fulfilled(d)
+  const match = (kind: string, amount: number, fee = 0, reference = id()) =>
+    reconcile(
+      d,
+      o,
+      { kind, amount: String(amount), fee: String(fee), reference, currency: 'LYD' },
+      'finance',
+    )
+  assert.throws(() => match('bank', o.total))
+  assert.throws(() => match('card', o.total + 1))
+  match('card', o.total, 1000, 'statement01')
+  assert.throws(() => match('card', o.total, 1000, 'statement01'))
+  assert.equal(openStatement(d, o).processor, 0)
+  rewards(d, Date.now() + 16 * day)
+  assert.equal(balance(d).accounts.Partner, 22800)
+  match('chargeback', 2000, 100)
+  rewards(d)
+  assert.equal(balance(d).accounts.Partner, 0)
+  assert.equal(openStatement(d, o).chargebacks, 2000)
+  assert.equal(balance(d).check, 0)
+})
+test('Statement matching | bank, carrier COD and refund settlement with no duplicate credit', async () => {
+  const { reconcile, openStatement } = await import('../src/reconciliation.ts')
+  for (const method of ['bank', 'cod', 'card']) {
+    const d = seed()
+    add(d, u, s, 1)
+    const v = { method, city: 'Tripoli', address: 'LAB street', phone: '0911234567', key: id() }
+    const o = hold(d, u, { ...v, quote: fingerprint(prices(d, v, get(d, u).bag, u)) })
+    if (method !== 'cod')
+      callback(d, {
+        event: id(),
+        reference: id(),
+        order: o.id,
+        currency: 'LYD',
+        amount: o.total,
+        status: 'paid',
+      })
+    for (const stage of ['packing', 'courier', 'delivered']) progress(d, o, 0, stage)
+    const record = (kind: string, n: number) =>
+      reconcile(d, o, { kind, reference: id(), amount: String(n), currency: 'LYD', fee: '0' }, 'f')
+    record(method, o.total)
+    assert.throws(() => record(method, o.total))
+    if (method === 'card') {
+      receiveReturn(d, o, 0)
+      job(d, all(d.jobs).find((j) => j.kind === 'refund')!.id, true)
+      record('refund', o.refunded)
+    }
+    const view = openStatement(d, o)
+    assert.equal(view.bankToMatch + view.processor + view.codToCollect, 0)
+    assert.equal(balance(d).check, 0)
+  }
+})
+
+test('F03 F26 | quote to checkout, staff-confirmed address change and private order replies', () => {
+  const d = seed()
+  action(
+    view(d),
+    'case',
+    { kind: 'finder', text: 'Meridian 56', url: 'https://example.invalid/reference' },
+    '',
+  )
+  const r = all(d.rows)[0]
+  ticket(d, r, { next: 'quoted', sku: s, response: 'Trial size 56 · 15 days', amount: '285' })
+  const cmd = { key: r.id, confirmed: 'yes', version: r.data.version }
+  assert.throws(() => extra(context(d, 'guest', 'ar', 'quote/' + r.link, {}, 'n')))
+  d.variants[s].price.LYD += 1000
+  assert.throws(() => action(view(d), 'accept', cmd, ''))
+  d.variants[s].price.LYD -= 1000
+  assert.equal(action(view(d), 'accept', cmd, ''), 'bag')
+  assert.throws(() => action(view(d), 'accept', cmd, ''))
+  const fields = { key: id(), phone: '0911234567', address: 'Trial Street' }
+  const o = hold(d, u, { ...fields, quote: fingerprint(prices(d, fields, get(d, u).bag, u)) })
+  callback(d, {
+    order: o.id,
+    amount: o.total,
+    status: 'paid',
+    event: id(),
+    reference: id(),
+    currency: 'LYD',
+  })
+  const ask = (who: string) => extra(context(d, who, 'en', 'support', { order: o.id }, 'nonce'))
+  assert.throws(() => ask('guest'))
+  assert.match(ask(u)!, /confirmed/)
+  action(
+    view(d),
+    'case',
+    { kind: 'support', request: 'address', text: 'New test address', confirmed: 'yes', order: o.id },
+    '',
+  )
+  const t = all(d.rows).find((x) => x.kind === 'support')!
+  const b = { op: 'address', key: t.id, next: 'resolved', reason: 'approved test' }
+  assert.throws(() => operate(view(d, 'cv', 'marketing'), b))
+  assert.equal(o.address, 'Trial Street')
+  operate(view(d, 'cv', 'service'), b)
+  assert.equal(o.address, 'New test address')
 })

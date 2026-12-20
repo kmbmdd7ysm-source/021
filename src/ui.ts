@@ -1,3 +1,4 @@
+import { copy } from './content.ts'
 import { all, get, stock, shades, format, type Data, type Dict, type Variant } from './model.ts'
 const shapes: Dict<string> = {
   menu: 'M3 8h18M3 16h14',
@@ -71,6 +72,7 @@ export function context(
   const ar = lang === 'ar',
     t = (en: string, arabic: string) => (ar ? arabic : en),
     L = ar ? 1 : 0,
+    preview = role === 'marketing' || role === 'owner' ? q.preview || '' : '',
     p = get(d, u)
   const url = (path: string) => '/' + lang + '/' + path
   const a = (path: string, text: string, cls = '') =>
@@ -112,6 +114,7 @@ export function context(
     d,
     u,
     lang,
+    preview,
     path,
     q,
     csrf,
@@ -176,7 +179,7 @@ export function shell(c: Ctx, title: string, html: string, home = false) {
   const links = (items: string[][]) => items.map(([k, en, arabic]) => a(k, t(en, arabic))).join('')
   const nav = (key: string, z: string, en: string, arb: string) => a(key, icon(z, t(en, arb)), 'ico')
   const close = `<button type="button" data-close aria-label="${t('Close', 'إغلاق')}">${icon('close')}</button>`
-  const meta = `<title>${e(title)} · 021</title><meta name="description" content="${e(title)} · ${t('Private sample store', 'نسخة تجريبية خاصة')}"><meta property="og:image" content="/p/hero-sm.webp">`
+  const meta = `<title>${e(title)} · 021</title><meta name="description" content="${e(title)} · ${e(copy(c.d, 'seo', lang, t('Private sample store', 'نسخة تجريبية خاصة'), c.preview))}"><meta property="og:image" content="/p/hero-sm.webp">`
   return `<!doctype html><html lang="${lang}" dir="${ar ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><link rel="icon" href="/favicon.png"><link rel="preload" as="font" href="/${ar ? 'arabic' : 'latin'}.woff2" crossorigin>${meta}<link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head><body>
 <a href="#main" class="skip">${t('Skip to content', 'تجاوز إلى المحتوى')}</a>
 <header><div class="row"><button class="menu" data-open="drawer" aria-label="${t('Menu', 'القائمة')}">${icon('menu')}</button><nav>${links(primary.slice(0, 3))}</nav></div>
@@ -185,6 +188,7 @@ ${a('', '<img class="logo" width="112" height="30" src="/logo.png" alt="021">', 
 <dialog id="drawer">${close}${langLink}${links([...primary, ...more, ...service])}</dialog>
 <dialog id="search"><div class="between"><strong>${t('Search', 'بحث')}</strong>${close}</div><form action="/${lang}/search" class="row"><input autofocus name="q" aria-label="${t('Search caps', 'ابحث عن كاب')}" value="${e(q.q)}"><button>${icon('search', t('Search', 'بحث'))}</button></form><div class="row">${a('finder', t('Find a cap', 'دور على كاب'))}${a('visual', t('Search by photo', 'بحث بصورة'))}</div></dialog>
 <div id="message" role="status" hidden></div>
-<main id="main" class="${home ? 'home' : 'page'}">${home ? '' : '<h1>' + e(title) + '</h1>'}${html}</main>
+${c.preview ? '<aside class="row">' + a('cv?tab=content', t('Preview · Back to publishing', 'معاينة · ارجع للنشر'), 'chip') + '</aside>' : ''}
+<main id="main"  class="${home ? 'home' : 'page'}">${home ? '' : '<h1>' + e(title) + '</h1>'}${html}</main>
 <footer><div><img src="/reverse.png" width="147" height="40" alt="021"><p>${t('Private studio · Sandbox only', 'تجربة خاصة · بدون بيع حقيقي')}</p>${langLink}</div><div>${links(primary)}</div><div>${links(more)}</div><div>${links(service)}</div></footer></body></html>`
 }

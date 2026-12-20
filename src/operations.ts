@@ -1,11 +1,11 @@
 import { restricted } from './releases.ts'
 import { campaignReport } from './service.ts'
-import { all, check, day, get, id, row, type Data, type Dict, type Row } from './model.ts'
+import { all, check, taxonomy, day, get, id, row, type Data, type Dict, type Row } from './model.ts'
 import { post, reverse, drift } from './commerce.ts'
 export const permission: Dict<string[]> = {
   finance: ['settle', 'verify', 'jobs', 'refund', 'period', 'reverse', 'cost', 'export'],
   warehouse: ['stock', 'receive', 'inventory', 'transfer', 'packaging'],
-  purchasing: ['receive', 'supply', 'price', 'quote'],
+  purchasing: ['receive', 'supply', 'price', 'quote', 'reports'],
   service: ['service', 'quote', 'return', 'address'],
   fulfillment: ['ship', 'capture', 'return', 'inventory'],
   marketing: ['campaign', 'content', 'review', 'reports'],
@@ -117,7 +117,7 @@ export function rewards(d: Data, now = Date.now()) {
     )
       continue
     if (r.state === 'reversed' && r.data.post) {
-      reverse(d, r.data.post)
+      if (!all(d.posts).some((p) => p.reverses === r.data.post)) reverse(d, r.data.post)
       r.state = 'corrected'
     }
     if (
@@ -130,15 +130,35 @@ export function rewards(d: Data, now = Date.now()) {
       continue
     if (
       source.kind === 'referral' &&
-      all(d.orders).some((x) => x.owner === source.owner && x.phone === o.phone)
+      (all(d.orders).some((x) => x.owner === source.owner && x.phone === o.phone) ||
+        all(d.orders).some(
+          (x) =>
+            x.id !== o.id &&
+            x.at < o.at &&
+            (x.owner === o.owner || x.phone === o.phone) &&
+            ['complete', 'confirmed'].includes(x.status),
+        ))
     ) {
       r.state = 'rejected'
       continue
     }
-    const amount = Math.floor((o.total * (source.kind === 'referral' ? 2 : +source.data.percent)) / 100)
+    if (
+      source.kind === 'collab' &&
+      (!source.data.contract || !source.data.reviewer || !source.data.finance)
+    )
+      continue
+    const eligible =
+      source.kind === 'collab'
+        ? o.lines
+            .filter((l) => l.sku === source.data.sku && l.phase === 'delivered')
+            .reduce((s, l) => s + l.refund, 0)
+        : o.total
+    const amount = Math.floor((eligible * (source.kind === 'referral' ? 2 : +source.data.percent)) / 100)
     check(amount >= 0 && amount <= o.total / 2)
     const charge = post(d, o.id, 'Partner', 'Partner payable', amount, o.currency, o.fx)
     r.data.post = charge?.id || ''
+    r.data.amount = String(amount)
+    r.data.currency = o.currency
     r.state = 'accrued'
   }
 }
@@ -173,6 +193,23 @@ export function insight(d: Data, now = Date.now()) {
       confidence: units >= 20 ? 'medium' : 'low',
     }
   })
+  const since = now - 30 * day
+  const cohort = orders.filter((o) => o.at >= since)
+  const complete = cohort.filter((o) => o.status === 'complete')
+  const confirmed = cohort.filter((o) => o.status === 'complete' || o.status === 'confirmed')
+  const intents = rows.filter(
+    (r) => r.kind === 'support' && ['return', 'exchange'].includes(r.data.request) && r.at >= since,
+  )
+  const attempts = rows.filter((r) => r.kind === 'search' && r.at >= since)
+  const queries = rows.filter((r) => r.kind === 'finder').map((r) => r.data.text.toLowerCase())
+  const displayed = all(d.variants)
+    .map((v) => ({
+      sku: v.id,
+      mentions: queries.filter(
+        (q) => q.includes(v.id.toLowerCase()) || v.name.some((t) => q.includes(t.toLowerCase())),
+      ).length,
+    }))
+    .filter((x) => x.mentions)
   const failed = rows.filter((r) => r.kind === 'search' && r.state === 'miss')
   return {
     battles: rows
@@ -184,6 +221,20 @@ export function insight(d: Data, now = Date.now()) {
           rows.filter((x) => x.kind === 'ballot' && x.data.poll === r.id).map((x) => x.data.sku),
         ),
       })),
+    funnel30: {
+      held: cohort.length,
+      confirmed: confirmed.length,
+      delivered: complete.length,
+      expired: cohort.filter((o) => o.status === 'expired').length,
+      conversion: cohort.length ? complete.length / cohort.length : null,
+      searches: attempts.length,
+      missRate: attempts.length
+        ? attempts.filter((r) => r.state === 'miss').length / attempts.length
+        : null,
+      serviceByCause: count(intents.map((r) => r.data.cause || 'other')),
+      fitRequests: intents.filter((r) => r.data.cause === 'size').length,
+    },
+    sourcing: { total: queries.length, identified: displayed },
     campaigns: campaignReport(d),
     orders: orders.length,
     completed: sold.length,
@@ -193,7 +244,9 @@ export function insight(d: Data, now = Date.now()) {
     size: count(lines.map((l) => d.variants[l.sku].size)),
     priceDemand: count(rows.filter((r) => r.kind === 'watch').map((r) => r.data.sku)),
     failed: failed.length,
-    requests: count(rows.filter((r) => r.kind === 'finder').map((r) => r.data.text)),
+    requests: count(
+      queries.map((q) => taxonomy.teams.find((t) => q.includes(t.toLowerCase())) || 'other'),
+    ),
     returns: count(
       rows.filter((r) => r.kind === 'support' && r.data.request).map((r) => r.data.request),
     ),
@@ -239,6 +292,17 @@ export function makeProgram(d: Data, b: Dict<string>, owner: string) {
       ['0', '1', '2', '3'].includes(b.minimum || '0'),
   )
   units(b.minutes || '0', 1440)
+  if (b.program === 'collab')
+    check(
+      ['club', 'player', 'artist', 'barber', 'cafe', 'apparel', 'academy'].includes(b.discipline) &&
+        /^[a-zA-Z0-9_-]{2,50}$/.test(b.contributor) &&
+        Number(b.percent) > 0,
+    )
+  check(
+    !all(d.rows).some(
+      (r) => r.kind === b.program && r.data.slug === b.slug && !['rejected', 'closed'].includes(r.state),
+    ),
+  )
   check(Number.isFinite(starts) && units(b.limit, 10000) > 0)
   const r = row(
     d,
@@ -254,6 +318,8 @@ export function makeProgram(d: Data, b: Dict<string>, owner: string) {
       limit: b.limit,
       percent: b.percent,
       rights: b.rights,
+      discipline: b.discipline || '',
+      contributor: b.contributor || '',
       member: b.member || '',
       minimum: b.member || Number(b.minimum) > 0 ? b.minimum || '0' : '-1',
       earlyTier: b.earlyTier || '4',
@@ -329,6 +395,7 @@ export function ticket(d: Data, r: Row, b: Dict<string>) {
       review: ['ready'],
     }
     check(allowed[r.state]?.includes(next))
+    check(r.kind !== 'collab' || next !== 'approved')
     if (r.kind === 'drop' && next === 'approved') {
       const v = d.variants[r.data.sku]
       check(

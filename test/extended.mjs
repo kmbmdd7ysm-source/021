@@ -139,7 +139,7 @@ try {
   await staff.goto(base + '/en/cv?tab=orders&filter=' + oid)
   await staff.locator('#results>details>summary').first().click()
   await staff.locator('summary').filter({ hasText: 'Verify transfer' }).click()
-  const form = staff.locator('form').filter({ has: staff.locator('[name=reference]') })
+  const form = staff.locator('form').filter({ has: staff.locator('[name=op][value=verify]') })
   await form.locator('[name=reason]').fill('Matched fixture evidence')
   await form.locator('button').click()
   await page.reload()

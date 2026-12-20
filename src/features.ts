@@ -3,6 +3,7 @@ import { all, check, day, own, row, shades, stock, taxonomy, type Dict, type Var
 import {
   fit,
   measure,
+  affinity,
   search,
   rank,
   customize,
@@ -231,6 +232,24 @@ ${sel('collection', t('Collection', 'التشكيلة'), { Coast: t('Coast', 'ا
             ['drops', 'Secret drops', 'الإصدارات الخاصة'],
             ['hunt', 'The 021 Hunt', 'تحدّي 021'],
           ]) +
+          mine
+            .filter((r) => r.kind === 'referral')
+            .map((r) =>
+              all(d.rows)
+                .filter((x) => x.kind === 'attribution' && x.data.source === r.id && x.data.amount)
+                .map(
+                  (x) =>
+                    '<p>' +
+                    t('Referral credit', 'رصيد الدعوة') +
+                    ' · ' +
+                    money(Number(x.data.amount), x.data.currency === 'USD' ? 'USD' : 'LYD') +
+                    ' · ' +
+                    e(x.state) +
+                    '</p>',
+                )
+                .join(''),
+            )
+            .join('') +
           form('share', '', { kind: 'referral' }, t('Create referral', 'رابط دعوة'), 'chip') +
           shared,
       )
@@ -648,6 +667,13 @@ ${sel('collection', t('Collection', 'التشكيلة'), { Coast: t('Coast', 'ا
       colors +
       stylesField +
       occasion +
+      (page === 'match'
+        ? sel('look', t('Outfit style · check the suggestion', 'ستايل اللبسة · راجع الاقتراح'), {
+            tonal: t('Tonal', 'درجات متقاربة'),
+            contrast: t('Color contrast', 'ألوان متباينة'),
+            pattern: t('Busy print', 'نقشة واضحة'),
+          })
+        : '') +
       budget +
       (page === 'advisor'
         ? sel('age', t('Age group', 'الفئة العمرية'), {
@@ -663,6 +689,16 @@ ${sel('collection', t('Collection', 'التشكيلة'), { Coast: t('Coast', 'ا
         v.thread === q.color || v.brim === q.color
           ? t('An accent picks up your color', 'تفصيلة بنفس اللون')
           : '',
+        q.look === 'tonal' && v.brim === v.crown
+          ? t('One color from crown to brim', 'لون واحد للتاج والحافة')
+          : '',
+        q.look === 'pattern' && v.thread === v.crown
+          ? t('Tonal stitching balances a print', 'خيط بنفس اللون يوازن النقشة')
+          : '',
+        q.look === 'contrast' && v.thread !== v.crown
+          ? t('Contrast stitching echoes the outfit', 'التطريز يكرر تباين الألوان')
+          : '',
+        affinity(d, p, v) > 0.3 ? t('Similar to your saved caps', 'يشبه الكابات اللي حفظتها') : '',
         p.cm ? t('Within your saved fit range', 'ضمن مقاسك المحفوظ') : '',
         q.occasion === 'travel' && v.closure === 'Adjustable'
           ? t('Adjustable for travel', 'سهل التعديل للسفر')
@@ -784,7 +820,22 @@ ${sel('collection', t('Collection', 'التشكيلة'), { Coast: t('Coast', 'ا
     check(r.state === 'quoted' && r.until > Date.now())
     return show(
       t('Private quote', 'عرض خاص'),
-      e(r.data.response) +
+      '<p>' +
+        name(d.variants[r.data.sku]) +
+        ' · ' +
+        e(d.variants[r.data.sku].size) +
+        ' · ' +
+        state(d.variants[r.data.sku]) +
+        '</p>' +
+        '<p>' +
+        t('Valid until', 'صالح لغاية') +
+        ' ' +
+        new Date(r.until).toLocaleString(lang) +
+        '</p>' +
+        (r.data.media && d.rows[r.data.media]
+          ? img('/private/' + r.data.media, t('Your reference', 'صورتك المرجعية'), 'focus')
+          : '') +
+        e(r.data.response) +
         ' · ' +
         e(r.data.amount) +
         ' LYD · ' +
@@ -960,13 +1011,21 @@ export function action(c: Ctx, act: string, b: Dict<string>, back: string): stri
       check(['finder', 'custom', 'team', 'support', 'submission', 'restore'].includes(kind) && b.text)
       if (b.url) check(/^https:\/\/[a-z0-9.-]+\//i.test(b.url))
       if (b.order) own(d.orders[b.order], u)
-      if (kind === 'support') check(b.confirmed && (b.request === 'question' || b.order))
+      if (kind === 'support') {
+        check(
+          b.confirmed &&
+            ['question', 'address', 'return', 'exchange'].includes(b.request) &&
+            (b.request === 'question' || b.order),
+        )
+        check(!b.cause || ['size', 'condition', 'color', 'delay', 'other'].includes(b.cause))
+      }
       if (kind === 'submission') check(b.confirmed && b.media && b.rights && b.credit && d.variants[k])
       if (kind === 'restore') check(d.cfg.trained === 'sandbox' && b.media && b.confirmed)
       const data: Dict<string> = {}
       for (const f of [
         'text',
         'request',
+        'cause',
         'order',
         'url',
         'media',
@@ -988,7 +1047,14 @@ export function action(c: Ctx, act: string, b: Dict<string>, back: string): stri
         if (kind === 'team') {
           check(/^((5[68]|60|OS)=[1-9]\d{0,2},)*(5[68]|60|OS)=[1-9]\d{0,2}$/.test(b.roster))
           qty = b.roster.split(',').reduce((s, x) => s + Number(x.split('=')[1]), 0)
-          check(qty >= 2)
+          const entries = b.roster.split(',').map((pair) => pair.split('=')[0])
+          check(
+            qty >= 2 &&
+              new Set(entries).size === entries.length &&
+              entries.every((size) =>
+                all(d.variants).some((item) => item.model === d.variants[k].model && item.size === size),
+              ),
+          )
         }
         data.estimate = String(qty * amount)
       }

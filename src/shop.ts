@@ -1,3 +1,4 @@
+import { layout } from './content.ts'
 import { all, check, id, own, stock, type Dict, type Order, type Quote } from './model.ts'
 import { prices, fingerprint, tier } from './commerce.ts'
 import { e, field, fold, icon, img, select, shell, styles, tick, type Ctx } from './ui.ts'
@@ -8,6 +9,18 @@ export function home(c: Ctx) {
   const { a, t, ar, d, models, grid, card } = c
   const heading = (label: string, path: string) =>
     `<div class="between"><h2>${label}</h2>${a(path, t('View all', 'شوف الكل') + icon('next'), 'row')}</div>`
+  const slot = (k: string) => layout(d, k, c.preview)
+  const title = (k: string, def: string) => e(slot(k)?.[c.lang] || def)
+  const link = (k: string, def: string) => slot(k)?.link || def
+  const picks = (k: string, def: number[]) =>
+    slot(k)?.sequence
+      ? slot(k)!
+          .sequence.split(',')
+          .map((id) => d.variants[id])
+          .filter(Boolean)
+      : def.map((i) => models[i]).filter(Boolean)
+  const artwork = (k: string, def: string) => (slot(k)?.image ? '/p/' + slot(k)!.image : def)
+  const poster = slot('poster')
   const line = ar ? d.cfg.hero_ar : d.cfg.hero
   return shell(
     c,
@@ -16,12 +29,30 @@ export function home(c: Ctx) {
 <div class="copy"><div class="eyebrow">${t('Studio collection', 'تشكيلة الاستوديو')} <span></span> 01</div>
 <h1>${line === 'IT’S ALWAYS 021.' ? 'IT’S <br>ALWAYS <br>021.' : e(line)}</h1>
 ${a(d.cfg.link || 'shop', t('Shop Now', 'تسوّق توا') + icon('next'), 'btn')}</div>
-<div class="show"><img id="hero" src="/p/hero.webp" srcset="/p/hero-sm.webp 768w,/p/hero.webp 1536w" sizes="(max-width:700px) 95vw,55vw" fetchpriority="high" width="1536" height="1024" alt="${t('Navy Meridian cap', 'كاب ميريديان كحلي')}">
-<div class="row switch"><button data-frame="-1" aria-label="${t('Previous view', 'السابقة')}">${icon('prev')}</button><span data-caption>${t('Meridian · Midnight', 'ميريديان · كحلي')}</span><button data-frame="1" aria-label="${t('Next view', 'التالية')}">${icon('next')}</button>${spin(t)}</div></div></section>
-<section>${heading(t('New Arrivals', 'وصل حديثاً'), 'new')}${grid([models[1], models[2], models[3], models[0]])}</section>
-<section>${heading(t('Shop by Style', 'تسوّق حسب النوع'), 'styles')}<div class="grid">${[0, 4, 6, 1]
-      .map((i) => {
-        const v = models[i]
+<div class="show">${
+      poster
+        ? poster.film
+          ? '<video class="campaignFilm" controls muted playsinline preload="none" poster="' +
+            artwork('poster', '') +
+            '" src="/p/' +
+            poster.film +
+            '" aria-label="' +
+            title('poster', '') +
+            '"></video>'
+          : '<img id="hero" width="1536" height="1024" fetchpriority="high" alt="' +
+            title('poster', '') +
+            '" src="' +
+            artwork('poster', '') +
+            '">'
+        : `<img id="hero" src="/p/hero.webp" srcset="/p/hero-sm.webp 768w,/p/hero.webp 1536w" sizes="(max-width:700px) 95vw,55vw" fetchpriority="high" width="1536" height="1024" alt="${t('Navy Meridian cap', 'كاب ميريديان كحلي')}">
+<div class="row switch"><button data-frame="-1" aria-label="${t('Previous view', 'السابقة')}">${icon('prev')}</button><span data-caption>${t('Meridian · Midnight', 'ميريديان · كحلي')}</span><button data-frame="1" aria-label="${t('Next view', 'التالية')}">${icon('next')}</button>${spin(t)}</div>`
+    }</div></section>
+<section>${heading(title('arrivals', t('New Arrivals', 'وصل حديثاً')), link('arrivals', 'new'))}${grid(picks('arrivals', [1, 2, 3, 0]))}</section>
+<section>${heading(title('styles', t('Shop by Style', 'تسوّق حسب النوع')), link('styles', 'styles'))}<div class="grid">${picks(
+      'styles',
+      [0, 4, 6, 1],
+    )
+      .map((v) => {
         if (!v) return ''
         return a(
           'shop?style=' + encodeURIComponent(v.style),
@@ -29,8 +60,16 @@ ${a(d.cfg.link || 'shop', t('Shop Now', 'تسوّق توا') + icon('next'), 'bt
         )
       })
       .join('')}</div></section>
-<section class="duo">${img('/p/look0.webp', t('Coast study', 'تجربة الساحل'), 'portrait')}<div><small>${t('Featured collection', 'تشكيلة مختارة')}</small><h2>${t('The Coast', 'الساحل')}</h2><p>${t('Sea air, sun-washed cotton and a deep navy crown.', 'نسمة بحر، قطن مغسول وكحلي غامق.')}</p>${a('shop?collection=Coast', t('Shop the collection', 'تسوّق التشكيلة') + icon('next'), 'row')}</div></section>
-<section>${heading(t('The 021 Edit', 'اختيارات 021'), 'edit')}<div class="duo edit"><div>${models[1] ? card(models[1]) : ''}</div>${a('edit', img('/p/look1.webp', t('The court edit', 'اختيارات الملعب'), 'portrait'))}</div></section>`,
+<section class="duo">${img(artwork('featured', '/p/look0.webp'), t('Coast study', 'تجربة الساحل'), 'portrait')}<div><small>${t('Featured collection', 'تشكيلة مختارة')}</small><h2>${title('featured', t('The Coast', 'الساحل'))}</h2><p>${slot('featured') ? '' : t('Sea air, sun-washed cotton and a deep navy crown.', 'نسمة بحر، قطن مغسول وكحلي غامق.')}</p>${a(link('featured', 'shop?collection=Coast'), t('Shop the collection', 'تسوّق التشكيلة') + icon('next'), 'row')}</div></section>
+<section>${heading(title('edit', t('The 021 Edit', 'اختيارات 021')), link('edit', 'edit'))}<div class="duo edit"><div>${picks(
+      'edit',
+      [1],
+    )
+      .slice(0, 1)
+      .map((v) => card(v))
+      .join(
+        '',
+      )}</div>${a(link('edit', 'edit'), img(artwork('edit', '/p/look1.webp'), t('The court edit', 'اختيارات الملعب'), 'portrait'))}</div></section>`,
     true,
   )
 }
@@ -167,11 +206,15 @@ ${p.recent.length ? '<h2>' + t('Recently viewed', 'شفتها مؤخراً') + '
           }
         : { apple: 'Apple Pay', google: 'Google Pay' }),
     }
+    const count = bag.reduce((n, i) => n + i.qty, 0)
     const packs = {
       standard: t('Signature', 'عادي'),
-      gift: t('Gift wrap', 'تغليف هدية'),
-      box: t('Box of 2 or 3 · save ', 'علبة قطعتين أو ثلاثة · وفّر ') + d.cfg.percent + '%',
-      ...(tier(d, u) === 3 ? { black: '021 Black' } : {}),
+      ...(count === 1 && !pre && Number(d.cfg.gift) > 0 ? { gift: t('Gift wrap', 'تغليف هدية') } : {}),
+      ...([2, 3].includes(count) &&
+      bag.every((i) => !['Bucket', 'Beanie'].includes(d.variants[i.sku].style))
+        ? { box: t('Box of 2 or 3 · save ', 'علبة قطعتين أو ثلاثة · وفّر ') + d.cfg.percent + '%' }
+        : {}),
+      ...(tier(d, u) === 3 && count === 1 && Number(d.cfg.black) > 0 ? { black: '021 Black' } : {}),
     }
     const options = `<form class="stack" action="/${lang}/checkout">${routes}${select('method', t('Sandbox payment', 'دفع تجريبي'), Object.fromEntries(Object.entries(methods).filter(([k]) => d.cfg.methods.split(',').includes(k))), q.method)}
 ${select('wrap', t('Packaging', 'العلبة'), packs, q.wrap)}<button type="button" data-preview>${t('Preview box', 'معاينة العلبة')}</button><img hidden id="boxlook" src="/pack/single.png" alt="${t('Packaging prototype', 'نموذج علبة')}" data-size="${

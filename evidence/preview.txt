@@ -1,0 +1,8 @@
+Private Cloud preview, non-loopback local HTTP check
+/en/ · 200 · noindex, nofollow
+/ar/ · 200 · noindex, nofollow
+/en/shop · 200 · noindex, nofollow
+/ar/cv · 200 · noindex, nofollow
+/api/v1/catalog · 200 · noindex, nofollow
+/logo.png · 200 · noindex, nofollow
+/robots.txt · 200 · noindex, nofollow

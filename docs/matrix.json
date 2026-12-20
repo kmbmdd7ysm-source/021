@@ -28,12 +28,12 @@
     "path": "src/ui.ts, src/shop.ts, public/style.css",
     "entry": "Home / listing / product",
     "owner": "Storefront",
-    "controls": "Hero text, destination and schedule",
+    "controls": "CMS content slots, poster, schedule, preview, withdrawal",
     "dependency": "Master section 03",
     "test": "See docs/VERIFICATION.md",
     "evidence": "screens.json, viewer.txt",
     "state": "incomplete",
-    "blocker": "3D samples and paired stills work. Full film, all slot rotations and new media sets pending."
+    "blocker": "3D samples and paired stills work. No rights-cleared film, full photo set, physical-device checks or independent accessibility sign-off."
   },
   "04": {
     "requirement": "04  /  Catalog and commerce",
@@ -76,48 +76,48 @@
     "path": "public/mirror.js, public/model.js",
     "entry": "mirror/C1-56",
     "owner": "CV 021 · Prepared models",
-    "controls": "On-device landmarks, 3D occluder, calibration, two captures and stop",
+    "controls": "Local face landmarks, calibrated 3D mesh, occluder, model switch, capture, optional sharing and camera shutdown",
     "dependency": "Further implementation or verification",
     "test": "test/mirror.mjs, extended.mjs",
     "evidence": "mirror.txt, mirror.jpg, extended.txt",
     "state": "incomplete",
-    "blocker": "Synthetic test stream only. Validate on real devices, hair, glasses and extreme poses."
+    "blocker": "Synthetic feed passed. Real-device occlusion, fit across hair, glasses, skin tones and extreme poses unverified."
   },
   "F03": {
     "requirement": "F03  Finder",
-    "path": "src/discovery.ts",
+    "path": "src/discovery.ts, src/features.ts, src/operations.ts",
     "entry": "finder, account",
     "owner": "CV 021 · Service + purchasing",
-    "controls": "Stock lookup, private link or file, quote revision and expiry",
-    "dependency": "Further implementation or verification",
+    "controls": "Optional local crop or private reference file or URL, stock first, case, private quote with size, ETA, expiry and checkout",
+    "dependency": "Isolated catalog",
     "test": "npm test · F03",
     "evidence": "verify.txt",
-    "state": "incomplete",
-    "blocker": "Reference URLs are stored without fetching. Sourcing partner, automated visual resolution and provider payment link unverified."
+    "state": "verified local",
+    "blocker": "URLs stay inert. Checkout is sandboxed. Catalog sourcing still needs staff and supplier access."
   },
   "F04": {
     "requirement": "F04  Match",
     "path": "public/tools.js, src/discovery.ts",
     "entry": "match",
     "owner": "CV 021 · Catalog",
-    "controls": "Crop palette, manual color and style, size and stock ranking",
-    "dependency": "Further implementation or verification",
-    "test": "npm test · F04",
-    "evidence": "verify.txt",
-    "state": "incomplete",
-    "blocker": "Automatic outfit style classification and calibrated quality dataset pending."
+    "controls": "Local palette, tonal, patterned or contrast inference, manual correction, fit and availability ranking",
+    "dependency": "Isolated catalog",
+    "test": "test/practical.mjs, npm test",
+    "evidence": "practical.txt, verify.txt",
+    "state": "verified local",
+    "blocker": "Image heuristics only. Validate quality on consented outfits, shoes and jackets."
   },
   "F05": {
     "requirement": "F05  Custom",
-    "path": "src/features.ts",
+    "path": "src/features.ts, public/tools.js, src/operations.ts",
     "entry": "custom",
     "owner": "CV 021 · Quotes + production",
-    "controls": "Embroidery parameters, artwork consent, price, preview and approval gate",
+    "controls": "Base, thread, placement, browser artwork preview, consent, embroidery checks, estimate, proof review and production gate",
     "dependency": "Further implementation or verification",
-    "test": "npm test · F05",
-    "evidence": "verify.txt",
+    "test": "test/practical.mjs, npm test",
+    "evidence": "practical.txt, verify.txt",
     "state": "incomplete",
-    "blocker": "Artwork digitization, actual proof image placement and machine integration unverified."
+    "blocker": "Missing machine-ready digitization and versioned supplier proof artwork. Physical production is closed."
   },
   "F06": {
     "requirement": "F06  My 021",
@@ -133,7 +133,7 @@
   },
   "F07": {
     "requirement": "F07  Gift",
-    "path": "src/discovery.ts",
+    "path": "src/discovery.ts, src/service.ts, src/office.ts",
     "entry": "gift, bag",
     "owner": "CV 021 · Fulfillment + service",
     "controls": "Private claim, renewal, swap and sandbox shipping difference capture or refund",
@@ -157,7 +157,7 @@
   },
   "F09": {
     "requirement": "F09  Passport",
-    "path": "src/features.ts",
+    "path": "src/features.ts, src/server.ts",
     "entry": "account → passport",
     "owner": "CV 021 · Warehouse",
     "controls": "Issued QR, care and Club, buyer-only batch, chart, parcel history, reorder and exchange",
@@ -169,7 +169,7 @@
   },
   "F10": {
     "requirement": "F10  Club",
-    "path": "src/commerce.ts",
+    "path": "src/commerce.ts, src/releases.ts",
     "entry": "club, account",
     "owner": "CV 021 · Finance",
     "controls": "Tier points, expiry, reversals, margin-gated shipping, Black eligibility and early window per drop",
@@ -304,36 +304,36 @@
     "path": "src/discovery.ts",
     "entry": "search",
     "owner": "CV 021 · Analytics",
-    "controls": "Provided Libyan sentence, mixed scripts, typo, ceiling and zero-result reset",
-    "dependency": "Further implementation or verification",
+    "controls": "24 query cases including supplied dialect sentence, mixed scripts, typos, numerals, min, max, ranges, team, size and stock",
+    "dependency": "Isolated catalog",
     "test": "npm test · F21",
-    "evidence": "verify.txt",
-    "state": "incomplete",
-    "blocker": "Five-sample regression only. Broader dialect corpus and hard-filter parser coverage pending."
+    "evidence": "search.json, verify.txt",
+    "state": "verified local",
+    "blocker": "Finite grammar. Broader dialect and unseen phrasing accuracy unmeasured. Hard constraints may yield zero results."
   },
   "F22": {
     "requirement": "F22  AI Stylist",
     "path": "src/discovery.ts",
     "entry": "stylist",
     "owner": "CV 021 · Catalog",
-    "controls": "Deterministic selection by occasion, taste, fit, current availability and combined budget with explanations",
-    "dependency": "Further implementation or verification",
+    "controls": "Three-neighbor content recommender, occasion, color, fit, availability, combined budget and item-level explanations",
+    "dependency": "Isolated catalog",
     "test": "npm test · F22",
     "evidence": "verify.txt",
-    "state": "incomplete",
-    "blocker": "No measured stylist relevance study or connected AI model."
+    "state": "verified local",
+    "blocker": "Local examples only. No generative service or independent evaluation of stylist preference quality."
   },
   "F23": {
     "requirement": "F23  Visual Search",
     "path": "public/tools.js, src/discovery.ts",
     "entry": "visual",
     "owner": "CV 021 · Media",
-    "controls": "Local crop, color block and edge comparison, uncertainty, manual correction and Finder",
-    "dependency": "Further implementation or verification",
-    "test": "test/extended.mjs, npm test",
-    "evidence": "extended.txt, verify.txt",
-    "state": "incomplete",
-    "blocker": "Exact catalog-image match tested. Busy-photo accuracy needs a labeled set."
+    "controls": "User crop, edge and color ranking, likelihood, uncertainty, manual correction and Finder",
+    "dependency": "Isolated catalog",
+    "test": "test/practical.mjs, npm test",
+    "evidence": "practical.txt, extended.txt, verify.txt",
+    "state": "verified local",
+    "blocker": "Three target crops and catalog photo verified. Unseen natural-scene precision unmeasured."
   },
   "F24": {
     "requirement": "F24  Wardrobe",
@@ -361,39 +361,39 @@
   },
   "F26": {
     "requirement": "F26  Concierge",
-    "path": "src/stories.ts",
+    "path": "src/stories.ts, src/office.ts",
     "entry": "support, returns",
     "owner": "CV 021 · Service",
-    "controls": "Policy answers, owner-only order status, confirmed tickets and staff review",
-    "dependency": "Further implementation or verification",
+    "controls": "Policy lookup, owner-only status, confirmed requests, staff address approval, returns, exchange and escalation cases",
+    "dependency": "Isolated catalog",
     "test": "npm test · F26",
     "evidence": "verify.txt",
-    "state": "incomplete",
-    "blocker": "Narrow deterministic intents. No staffed escalation channel or external message delivery."
+    "state": "verified local",
+    "blocker": "A restricted set of deterministic intents. No external messaging or staffed live service."
   },
   "F27": {
     "requirement": "F27  CV Intelligence",
-    "path": "src/operations.ts",
+    "path": "src/operations.ts, src/service.ts",
     "entry": "cv → Demand",
     "owner": "CV 021 · Purchasing + owner",
-    "controls": "Demand, misses, return requests, 30-day coverage, margin, acquisition and purchase review",
+    "controls": "30-day hold-to-delivery conversion, misses, anonymous demand, returns, margin, votes, stock cover and purchase requests",
     "dependency": "Further implementation or verification",
     "test": "npm test · F27",
     "evidence": "verify.txt",
     "state": "incomplete",
-    "blocker": "No real historical data, trained forecast or live acquisition spend. Funnel and confidence calibration incomplete."
+    "blocker": "Forecast uses a volume heuristic. A complete approval trail from purchasing suggestion to purchase order and empirical forecast calibration remain."
   },
   "F28": {
     "requirement": "F28  Display Box",
     "path": "tools/pack.mjs, brand/pack/",
     "entry": "Guide pp 6–13",
     "owner": "CV 021 · Packaging",
-    "controls": "Rigid tray and lid nets, stand concept and load protocol",
+    "controls": "Parametric tray, lid and locking stand, panel sequence, load protocol and inspection register",
     "dependency": "Physical samples / operating approval",
     "test": "npm test · F28",
     "evidence": "print.txt, pack.txt, verify.txt",
     "state": "future physical operation",
-    "blocker": "Measure envelopes, develop locking tooling and validate physical stack."
+    "blocker": "Sample locking tongue, shake, slip, load, scuff and pack-fit tests required."
   },
   "F29": {
     "requirement": "F29  Collector Cards",
@@ -541,27 +541,27 @@
   },
   "F41": {
     "requirement": "F41  021 × Local",
-    "path": "src/operations.ts",
+    "path": "src/operations.ts, src/office.ts, src/reconciliation.ts",
     "entry": "local, cv → Publishing",
     "owner": "CV 021 · Rights + finance",
-    "controls": "Local collaboration draft, rights reference, approval and split accounting",
-    "dependency": "Further implementation or verification",
+    "controls": "Seven collaborator categories, rights reference, separate marketing and finance approvals, per-SKU split and chargeback reversal",
+    "dependency": "Isolated catalog",
     "test": "npm test · F41",
     "evidence": "verify.txt",
-    "state": "incomplete",
-    "blocker": "Signed agreements and contributor-level approval chain absent."
+    "state": "verified local",
+    "blocker": "No signed collaborators or authorized commercial terms. Keep private."
   },
   "F42": {
     "requirement": "F42  Access",
     "path": "src/operations.ts",
     "entry": "club → referral",
     "owner": "CV 021 · Finance",
-    "controls": "Self, prior buyer and phone checks, attribution, fulfillment delay and reversal",
-    "dependency": "Further implementation or verification",
+    "controls": "Unique links, new-customer and phone checks, delayed credit, reversal and Club visibility",
+    "dependency": "Isolated catalog",
     "test": "npm test · F42",
     "evidence": "verify.txt",
-    "state": "incomplete",
-    "blocker": "Cross-device fraud analysis, real credit delivery and terms unverified."
+    "state": "verified local",
+    "blocker": "Test credit only. Cross-device fraud, actual payouts and commercial terms require review."
   },
   "F43": {
     "requirement": "F43  Care",
@@ -613,15 +613,15 @@
   },
   "F47": {
     "requirement": "F47  Team Orders",
-    "path": "src/service.ts",
+    "path": "src/service.ts, src/operations.ts, src/features.ts",
     "entry": "team-orders, account",
     "owner": "CV 021 · Purchasing",
-    "controls": "Roster counts, artwork, revision, approval, deposit, invoice and fulfillment gate",
-    "dependency": "Further implementation or verification",
+    "controls": "Size and count validation, base, artwork, color, quote revisions, customer approval, deposit, invoice and staff release workflow",
+    "dependency": "Isolated catalog",
     "test": "npm test · F47",
     "evidence": "verify.txt",
-    "state": "incomplete",
-    "blocker": "Per-person proofing, vendor manufacturing and physical group dispatch unverified."
+    "state": "verified local",
+    "blocker": "Only test production and dispatch events. No factory, supplier proof or real shipment."
   },
   "F48": {
     "requirement": "F48  Live Journey",
@@ -669,7 +669,7 @@
     "test": "See docs/VERIFICATION.md",
     "evidence": "cv-contract.txt, extended.txt, cv-build.txt",
     "state": "incomplete",
-    "blocker": "Schema isolation verified on disposable clone only. Staging credentials and audited grants absent. Full CMS, automation, role management, accounting review and store integration outstanding."
+    "blocker": "Schema isolation verified on disposable clone only. Staging credentials and audited grants absent. Full media management, automation, role lifecycle, accounting review and POS integration outstanding."
   },
   "07": {
     "requirement": "07  /  Produce the brand, packaging and launch kit",

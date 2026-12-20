@@ -1,1 +1,1 @@
-Digital QR round trip verified. 17 objects 12 layered SVG nets
+Digital QR round trip verified. 17 objects 17 layered SVG nets

@@ -76,7 +76,7 @@ export function prices(d: Data, v: Dict<string>, bag: Item[], owner: string): Qu
         !split,
       'Box fits 2–3 baseball caps / العلبة لكابين أو ثلاثة',
     )
-  if (wrap === 'gift' || wrap === 'black') check(n <= 3 && !split)
+  if (wrap === 'gift' || wrap === 'black') check(n === 1 && !split)
   if (wrap === 'gift')
     check(
       n === 1 && !pre && method !== 'cod',
@@ -253,7 +253,14 @@ export function hold(d: Data, u: string, v: Dict<string>, now = Date.now()) {
       eta: now + days * day,
       history: [{ at: now, stage: 'received', note: '' }],
     })),
-    attr: p.attr,
+    attr:
+      program?.kind === 'collab' &&
+      (program.state !== 'approved' ||
+        program.until <= now ||
+        program.at > now ||
+        !q.lines.some((l) => l.sku === program.data.sku))
+        ? ''
+        : p.attr,
     channel: 'online',
     location: d.cfg.location,
     receipt: '',
@@ -290,6 +297,7 @@ function confirm(d: Data, o: Order, now: number) {
     redemption.state = 'used'
     get(d, o.owner).attr = ''
   }
+  if (d.rows[o.attr]?.kind === 'referral') get(d, o.owner).attr = ''
   o.status = 'confirmed'
   o.pay = o.method === 'cod' ? 'cod' : o.paid < o.total ? 'deposit' : 'paid'
   const p = get(d, o.owner)

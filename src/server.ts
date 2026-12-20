@@ -196,7 +196,26 @@ app.get('/api/v1/catalog', async (req, res) => {
 })
 app.get('/api/v1/orders/:id', async (req, res) => {
   const s = session(req, res)
-  res.json(await tx((d) => own(d.orders[req.params.id], s.u)))
+  res.json(
+    await tx((d) => {
+      const o = own(d.orders[req.params.id], s.u)
+      return {
+        id: o.id,
+        status: o.status,
+        payment: o.pay,
+        currency: o.currency,
+        total: o.total,
+        paid: o.paid,
+        refunded: o.refunded,
+        items: o.lines.map(({ sku, qty, price, phase, parcel }) => ({ sku, qty, price, phase, parcel })),
+        parcels: o.parcels.map(({ stage, eta, history }) => ({
+          stage,
+          eta,
+          history: history.map(({ at, stage }) => ({ at, stage })),
+        })),
+      }
+    }),
+  )
 })
 app.get(/^\/(en|ar)(?:\/(.*))?$/, async (req, res) => {
   const { u, csrf, role, staff } = session(req, res),
@@ -216,7 +235,17 @@ app.get(/^\/(en|ar)(?:\/(.*))?$/, async (req, res) => {
       role,
       staff,
     )
-    if (q.src && /^[a-zA-Z0-9_-]{1,48}$/.test(q.src) && !c.p.ref && !d.rows[c.p.attr]) c.p.attr = q.src
+    if (q.src && /^[a-z0-9-]{1,48}$/.test(q.src) && !c.p.ref && !d.rows[c.p.attr] && !d.rows[q.src]) {
+      const campaign = all(d.rows).find(
+        (r) =>
+          r.kind === 'collab' &&
+          r.data.slug === q.src &&
+          r.state === 'approved' &&
+          r.at <= Date.now() &&
+          r.until > Date.now(),
+      )
+      d.profiles[u].attr = campaign?.id || q.src
+    }
     if (!path) return home(c)
     if (path === 'cv')
       return role
@@ -355,6 +384,7 @@ app.post('/:lang/do/:action', rateLimit({ limit: 70, windowMs: 60000 }), async (
     const c = context(d, u, lang, back, {}, csrf, role, staff),
       p = c.p
     if (body) {
+      check(act === 'case' || act === 'proof' || (act === 'cv' && b.op === 'capture'))
       const file = row(
         d,
         'private',

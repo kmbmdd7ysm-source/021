@@ -1,3 +1,4 @@
+import { copy as content } from './content.ts'
 import { launches } from './campaign-data.ts'
 import { all, check, own, type Dict } from './model.ts'
 import { e, field, select, shell, tick, img, type Ctx } from './ui.ts'
@@ -43,7 +44,7 @@ export function stories(c: Ctx, upload: string) {
     return show(
       t(en, ar),
       '<p>' +
-        t(enText, arText) +
+        e(content(d, page, lang, t(enText, arText), c.preview)) +
         '</p>' +
         (page === 'edit'
           ? '<div class="duo">' +
@@ -98,9 +99,12 @@ export function stories(c: Ctx, upload: string) {
       )
     return show(
       t('How can we help?', 'كيف نقدروا نساعدوك؟'),
-      `<div class="duo start"><div><form class="stack">${field('ask', t('Returns, delivery or order', 'الإرجاع أو التوصيل أو طلبك'), faq)}${list}<button class="btn">${t('Ask', 'اسأل')}</button></form>
+      '<p>' +
+        e(content(d, 'contact', lang, '', c.preview)) +
+        '</p>' +
+        `<div class="duo start"><div><form class="stack">${field('ask', t('Returns, delivery or order', 'الإرجاع أو التوصيل أو طلبك'), faq)}${list}<button class="btn">${t('Ask', 'اسأل')}</button></form>
 <p>${order ? e(order.id) + ' · ' + e(order.status) + ' · ' + e(order.pay) : /deliver|ship|توصيل|شحن/i.test(faq) ? t(copy.shipping[2], copy.shipping[3]) : /return|exchange|رج|بدل/i.test(faq) || page === 'returns' ? d.cfg.returns + t(' trial days after delivery. Keep tags and box for inspection.', ' يوم تجريبي بعد التوصيل. خلّي العلبة والبطاقة للفحص.') : t('Open a ticket for staff review. Changes require confirmation.', 'افتح طلب للفريق. أي تغيير يحتاج موافقة.')}</p></div>
-${form('case', select('request', t('Request', 'نوع الطلب'), { question: t('Question', 'سؤال'), return: t('Return', 'إرجاع'), exchange: t('Exchange', 'تبديل'), address: t('Address change', 'تعديل عنوان') }, page === 'returns' ? 'return' : 'question') + list + field('text', t('Details', 'التفاصيل'), faq) + tick('confirmed', t('Confirm staff review', 'تأكيد إحالة الطلب للفريق'), false, true), { kind: 'support' }, t('Open ticket', 'افتح طلب'))}</div>`,
+${form('case', select('request', t('Request', 'نوع الطلب'), { question: t('Question', 'سؤال'), return: t('Return', 'إرجاع'), exchange: t('Exchange', 'تبديل'), address: t('Address change', 'تعديل عنوان') }, page === 'returns' ? 'return' : 'question') + list + select('cause', t('Return or exchange reason', 'سبب الإرجاع أو التبديل'), { '': '—', size: t('Fit', 'المقاس'), condition: t('Condition', 'الحالة'), color: t('Color', 'اللون'), delay: t('Delay', 'تأخير'), other: t('Other', 'أخرى') }) + field('text', t('Details', 'التفاصيل'), faq) + tick('confirmed', t('Confirm staff review', 'تأكيد إحالة الطلب للفريق'), false, true), { kind: 'support' }, t('Open ticket', 'افتح طلب'))}</div>`,
     )
   }
   if (page === 'community' || page === 'spotted') {

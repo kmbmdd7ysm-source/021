@@ -1,0 +1,8 @@
+en two tabs synchronized, artwork preview redrew and position changed
+en F04 local style suggestion and manual palette correction
+en F23 three separate crops on a three-cap composite found the expected first SKU, no POST
+en 200% root text emulation at 640 CSS pixels on five routes, no horizontal document overflow
+ar two tabs synchronized, artwork preview redrew and position changed
+ar F04 local style suggestion and manual palette correction
+ar F23 three separate crops on a three-cap composite found the expected first SKU, no POST
+ar 200% root text emulation at 640 CSS pixels on five routes, no horizontal document overflow

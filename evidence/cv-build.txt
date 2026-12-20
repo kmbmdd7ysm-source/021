@@ -1,0 +1,8 @@
+├ ƒ /[locale]/app/021                        3.42 kB         106 kB
+> jest --runInBand cv021
+Test Suites: 1 passed, 1 total
+Ran all test suites matching cv021.
+Test Suites: 9 skipped, 71 passed, 71 of 80 total
+ apps/api/server-src/modules/cv021/cv021.module.ts | 70 +++++++++++++++++++++++
+ apps/api/server-src/modules/cv021/cv021.spec.ts   | 56 ++++++++++++++++++
+ apps/web/app/[locale]/app/021/page.tsx            | 37 ++++++++++++
