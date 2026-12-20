@@ -188,21 +188,39 @@ export function search(d: Data, p: Profile, q: Dict<string>) {
       (!(x.pre || q.pre) || (v.mode === 'pre' && stock(v) > 0)) &&
       (!q.min || v.price.LYD >= +q.min * 1000) &&
       (!q.max || v.price.LYD <= +q.max * 1000) &&
-      (!q.fit || fit(v, p.cm, adjustment(p, v))) &&
-      ['style', 'crown', 'thread', 'brim', 'collection', 'team', 'size', 'brand'].every(
-        (k) => !q[k] || v[k as keyof Variant] === q[k],
-      )
+      (!q.fit || (p.preferredSize ? v.size === p.preferredSize : fit(v, p.cm, adjustment(p, v)))) &&
+      [
+        'style',
+        'crown',
+        'thread',
+        'brim',
+        'collection',
+        'team',
+        'size',
+        'brand',
+        'model',
+        'league',
+        'curve',
+      ].every((k) => !q[k] || v[k as keyof Variant] === q[k])
     )
   })
+  const sold = new Map<string, number>()
+  if (q.sort === 'sales')
+    for (const v of all(d.variants)) sold.set(v.model, (sold.get(v.model) || 0) + (v.unitsSold || 0))
   const cmp = (a: Variant, b: Variant) =>
     Number(!stock(a)) - Number(!stock(b)) ||
-    (q.sort === 'low'
-      ? a.price.LYD - b.price.LYD
-      : q.sort === 'high'
-        ? b.price.LYD - a.price.LYD
-        : q.sort === 'new'
-          ? b.model.localeCompare(a.model)
-          : (a.sequence ?? 999) - (b.sequence ?? 999) || a.model.localeCompare(b.model)) ||
+    (q.sort === 'stock'
+      ? Number(a.mode !== 'ready') - Number(b.mode !== 'ready')
+      : q.sort === 'sales'
+        ? (sold.get(b.model) || 0) - (sold.get(a.model) || 0)
+        : q.sort === 'low'
+          ? a.price.LYD - b.price.LYD
+          : q.sort === 'high'
+            ? b.price.LYD - a.price.LYD
+            : q.sort === 'new'
+              ? (b.publishedAt || 0) - (a.publishedAt || 0) ||
+                b.model.localeCompare(a.model, undefined, { numeric: true })
+              : (a.sequence ?? 999) - (b.sequence ?? 999) || a.model.localeCompare(b.model)) ||
     a.id.localeCompare(b.id)
   return filtered.sort(cmp).filter((v, i) => filtered.findIndex((x) => x.model === v.model) === i)
 }

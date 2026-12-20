@@ -1,9 +1,10 @@
+import { options as paymentOptions } from './payments.ts'
 import { venues, visiblePhoto } from './field.ts'
 import { equipmentShelf } from './catalog.ts'
 import { copy as content } from './content.ts'
 import { launches } from './campaign-data.ts'
 import { all, check, own, type Dict } from './model.ts'
-import { e, field, select, shell, tick, img, type Ctx } from './ui.ts'
+import { days, icon, fold, emptyState, e, field, select, shell, tick, img, type Ctx } from './ui.ts'
 import { resolve } from './discovery.ts'
 export function stories(c: Ctx, upload: string) {
   const { t, d, u, path, q, a, form, lang, grid, models } = c
@@ -19,8 +20,8 @@ export function stories(c: Ctx, upload: string) {
     policies: [
       'Privacy & terms',
       'الخصوصية والشروط',
-      'Private trial only. Use invented details. Camera and palette stay in your browser. Private uploads expire in 30 days. Withdraw consent in your account.',
-      'تجربة خاصة ببيانات وهمية فقط. الكاميرا والألوان على جهازك. الصور تتمسح بعد شهر. تقدر تلغي الموافقة من حسابك.',
+      'Use sample details only in preview. Camera images and color analysis stay on your device. Private uploads expire after 30 days. Manage consent in your account.',
+      'استخدم بيانات تجريبية فقط في المعاينة. صور الكاميرا وتحليل الألوان على جهازك. الصور المرفوعة تنحذف بعد 30 يوم. تقدر تغيّر موافقتك من حسابك.',
     ],
     story: [
       'A place for caps',
@@ -43,19 +44,52 @@ export function stories(c: Ctx, upload: string) {
   }
   if (copy[page]) {
     const [en, ar, enText, arText] = copy[page]
+    const intro = '<p class="intro">' + e(content(d, page, lang, t(enText, arText), c.preview)) + '</p>'
+    const help = a('support', icon('help') + t('Get help', 'مركز المساعدة'), 'under')
+    const link = (url: string, key: string, text: string) =>
+      a(url, icon(key) + text + icon('forward'), 'linkRow')
+    const photo =
+      d.cfg.authority === 'center'
+        ? models[0]?.media[0]
+        : page === 'story'
+          ? '/p/look0.webp'
+          : '/p/look1.webp'
+    if (page === 'shipping') {
+      const routes = all(d.routes).filter((r) => r.active)
+      return show(
+        t(en, ar),
+        intro +
+          '<p>' +
+          t(
+            'Ready items use local delivery times. Pre-orders add ' +
+              d.cfg.days +
+              ' supplier days from ' +
+              (d.cfg.start === 'supplier' ? 'supplier confirmation' : 'verified payment') +
+              '. Choose one delivery, or ship ready items first with a separate fee for each parcel.',
+            'الجاهز يوصل حسب مدتك المحلية. الحجز يزيد ' +
+              d.cfg.days +
+              ' يوم توريد من ' +
+              (d.cfg.start === 'supplier' ? 'تأكيد المورّد' : 'تأكيد الدفع') +
+              '. تقدر تجمع الطلب، أو تشحن الجاهز أولاً وتحسب تكلفة كل شحنة بروحها.',
+          ) +
+          '</p><p>' +
+          t(
+            'Cash on delivery depends on your city and carrier. A cash deposit needs a verified collection point or approved courier.',
+            'الكاش عند الاستلام حسب المدينة والمندوب. العربون النقدي يحتاج نقطة تحصيل أو مندوب معتمد وتأكيد الاستلام.',
+          ) +
+          '</p>' +
+          `<div class="deliveryList">${routes.length ? routes.map((r) => `<div class="between">${icon('location')}<span>${e(c.ar ? r.ar : r.city)}<small>${t('Ready', 'جاهز')} · ${days(c, r.days)}<br>${t('Pre-order', 'بالحجز')} · ${days(c, r.days + Number(d.cfg.days))}${paymentOptions(d, r, 'ready').includes('cod') ? '<br>' + t('Cash on delivery', 'كاش عند الاستلام') : ''}</small></span>${c.money(r.rate, r.currency)}</div>`).join('') : emptyState('delivery', t('Delivery is unavailable.', 'التوصيل غير متاح حالياً.'))}</div>` +
+          help,
+      )
+    }
+    if (page === 'story' || page === 'edit')
+      return show(
+        t(en, ar),
+        `<div class="duo editorial">${photo ? img(photo, t(en, ar), 'portrait', true) : ''}<div>${intro}${page === 'edit' ? grid(models.slice(0, 2)) : link('collections', 'cap', t('Explore collections', 'اكتشف التشكيلات'))}${help}</div></div>`,
+      )
     return show(
       t(en, ar),
-      '<p>' +
-        e(content(d, page, lang, t(enText, arText), c.preview)) +
-        '</p>' +
-        (page === 'edit'
-          ? '<div class="duo">' +
-            img('/p/look1.webp', t('Studio portrait', 'صورة تجريبية'), 'portrait') +
-            grid([models[1], models[0]]) +
-            '</div>'
-          : page === 'care'
-            ? a('equipment', t('Care, storage and travel', 'العناية والتخزين والسفر'), 'chip')
-            : a('support', t('Get help', 'تواصل معانا'), 'chip')),
+      `<div class="reading">${intro}${page === 'care' ? link('equipment', 'box', t('Care, storage and travel', 'العناية والتخزين والسفر')) : link('account?view=security', 'security', t('Privacy settings', 'إعدادات الخصوصية')) + link('shipping', 'delivery', t('Shipping', 'التوصيل')) + link('returns', 'exchange', t('Returns & exchanges', 'الإرجاع والاستبدال'))}${help}</div>`,
     )
   }
   if (page === 'equipment') {
@@ -105,21 +139,90 @@ export function stories(c: Ctx, upload: string) {
         { '': '—', ...Object.fromEntries(orders.map((x) => [x.id, x.id])) },
         q.order,
       )
+    const returns = page === 'returns',
+      contact = page === 'contact'
+    const title = returns
+      ? t('Returns & exchanges', 'الإرجاع والاستبدال')
+      : contact
+        ? t('Contact 021', 'تواصل مع 021')
+        : t('How can we help?', 'كيف نقدروا نساعدوك؟')
+    const methods = e(content(d, 'contact', lang, '', c.preview))
+    const terms = !Number(d.cfg.returns)
+      ? t(
+          'Contact us to check your order’s return eligibility.',
+          'تواصل معانا لمراجعة إمكانية إرجاع طلبك.',
+        )
+      : (d.cfg.authority !== 'center'
+          ? t(
+              'Preview example only. Final policy is pending. ',
+              'شروط تجريبية للمعاينة. السياسة النهائية ما زالت قيد الاعتماد. ',
+            )
+          : '') +
+        t(
+          `Keep the box and tags. Request a return within ${d.cfg.returns} days of delivery.`,
+          `احتفظ بالعلبة والبطاقات وقدّم طلب الإرجاع خلال ${d.cfg.returns} يوم من الاستلام.`,
+        )
+    const nav = (url: string, key: string, label: string) =>
+      a(url, icon(key) + label + icon('forward'), 'linkRow')
+    const answer = order
+      ? e(order.id) + ' · ' + e(order.status) + ' · ' + e(order.pay)
+      : /deliver|ship|توصيل|شحن/i.test(faq)
+        ? t(copy.shipping[2], copy.shipping[3])
+        : /return|exchange|رج|بدل/i.test(faq)
+          ? terms
+          : faq
+            ? t('Send us the details below.', 'ابعثلنا التفاصيل.')
+            : ''
+    const ask = `<form class="stack">${field('ask', t('Ask about delivery, returns or an order', 'اسأل عن التوصيل أو الإرجاع أو طلبك'), faq)}${orders.length ? list : ''}<button class="btn">${icon('search')}${t('Search help', 'بحث في المساعدة')}</button></form>${answer ? '<p>' + answer + '</p>' : ''}`
+    const request = select(
+      'request',
+      t('How can we help?', 'نوع الطلب'),
+      {
+        question: t('Question', 'سؤال'),
+        return: t('Return', 'إرجاع'),
+        exchange: t('Exchange', 'استبدال'),
+        address: t('Address change', 'تعديل عنوان'),
+      },
+      returns ? 'return' : 'question',
+    )
+    const reason = select('cause', t('Reason', 'السبب'), {
+      '': '—',
+      size: t('Fit', 'المقاس'),
+      condition: t('Condition', 'الحالة'),
+      color: t('Color', 'اللون'),
+      delay: t('Delay', 'تأخير'),
+      other: t('Other', 'أخرى'),
+    })
+    const detail = `<label>${t('Message', 'الرسالة')}<textarea name="text" required rows="4">${e(faq)}</textarea></label>`
+    const send = form(
+      'case',
+      request +
+        (returns ? list + reason : fold(t('Order details', 'تفاصيل الطلب'), list + reason, !!order)) +
+        detail +
+        tick(
+          'confirmed',
+          t('Share this request with 021', 'أوافق على إرسال الطلب إلى 021'),
+          false,
+          true,
+        ),
+      { kind: 'support' },
+      returns ? t('Submit request', 'أرسل الطلب') : t('Send message', 'أرسل الرسالة'),
+    )
+    const links =
+      nav('orders', 'tracking', t('Track an order', 'تتبّع طلبك')) +
+      nav('shipping', 'delivery', t('Shipping', 'التوصيل')) +
+      (returns ? '' : nav('returns', 'exchange', t('Returns & exchanges', 'الإرجاع والاستبدال'))) +
+      (contact ? '' : nav('contact', 'contact', t('Contact us', 'تواصل معنا')))
     return show(
-      t('How can we help?', 'كيف نقدروا نساعدوك؟'),
-      '<p>' +
-        e(content(d, 'contact', lang, '', c.preview)) +
-        '</p>' +
-        `<div class="duo start"><div><form class="stack">${field('ask', t('Returns, delivery or order', 'الإرجاع أو التوصيل أو طلبك'), faq)}${list}<button class="btn">${t('Ask', 'اسأل')}</button></form>
-<p>${order ? e(order.id) + ' · ' + e(order.status) + ' · ' + e(order.pay) : /deliver|ship|توصيل|شحن/i.test(faq) ? t(copy.shipping[2], copy.shipping[3]) : /return|exchange|رج|بدل/i.test(faq) || page === 'returns' ? d.cfg.returns + t(' trial days after delivery. Keep tags and box for inspection.', ' يوم تجريبي بعد التوصيل. خلّي العلبة والبطاقة للفحص.') : t('Open a ticket for staff review. Changes require confirmation.', 'افتح طلب للفريق. أي تغيير يحتاج موافقة.')}</p></div>
-${form('case', select('request', t('Request', 'نوع الطلب'), { question: t('Question', 'سؤال'), return: t('Return', 'إرجاع'), exchange: t('Exchange', 'تبديل'), address: t('Address change', 'تعديل عنوان') }, page === 'returns' ? 'return' : 'question') + list + select('cause', t('Return or exchange reason', 'سبب الإرجاع أو التبديل'), { '': '—', size: t('Fit', 'المقاس'), condition: t('Condition', 'الحالة'), color: t('Color', 'اللون'), delay: t('Delay', 'تأخير'), other: t('Other', 'أخرى') }) + field('text', t('Details', 'التفاصيل'), faq) + tick('confirmed', t('Confirm staff review', 'تأكيد إحالة الطلب للفريق'), false, true), { kind: 'support' }, t('Open ticket', 'افتح طلب'))}</div>`,
+      title,
+      `<div class="duo start helpArea"><div>${methods ? '<p class="intro">' + methods + '</p>' : ''}${returns ? `<ol class="timeline"><li>${terms}</li><li>${t('Choose your order and reason.', 'اختار الطلب والسبب.')}</li><li>${t('Wait for confirmation before sending it back.', 'استنى التأكيد قبل إرجاع المنتج.')}</li></ol>` : contact ? icon('contact') : ask}${links}</div><div>${contact || returns ? send : fold(t('Send a request', 'أرسل طلب'), send, !!faq)}${contact || returns ? fold(t('Search help', 'بحث في المساعدة'), ask, !!faq) : ''}</div></div>`,
     )
   }
   if (page === 'community' || page === 'spotted') {
     const rows = all(d.rows).filter((r) => r.kind === 'submission' && r.until > Date.now())
     return show(
       t('021 on the streets', '021 في الشارع'),
-      `<div class="grid">${rows
+      `${rows.some((r) => visiblePhoto(d, r)) ? '' : emptyState('camera', t('No community photos yet.', 'ما فيش صور منشورة حالياً.'), a('edit', t('The 021 Edit', 'اختيارات 021'), 'under'))}<div class="grid">${rows
         .filter((r) => visiblePhoto(d, r))
         .map((r) =>
           a(
@@ -139,12 +242,26 @@ ${form('case', select('request', t('Request', 'نوع الطلب'), { question: 
               '</p>',
           ),
         )
-        .join('')}</div><h2>${t('On People', 'على الناس')}</h2>${form(
+        .join(
+          '',
+        )}</div><details><summary>${icon('upload')}${t('Share your look', 'شارك إطلالتك')}</summary>${form(
         'case',
         select(
           'sku',
           t('Model and size', 'الموديل والمقاس'),
-          c.variants.map((v) => v.id),
+          Object.fromEntries(
+            c.variants.map((v) => [
+              v.id,
+              [
+                v.name[c.L],
+                c.color(v.crown),
+                v.size === 'OS' ? t('One size', 'مقاس موحّد') : v.size,
+              ].join(' · '),
+            ]),
+          ),
+          '',
+          '',
+          Object.fromEntries(c.variants.map((v) => [v.id, v.media[0]])),
         ) +
           field('credit', t('Public credit', 'الاسم للنشر')) +
           field('location', t('Location', 'المكان')) +
@@ -158,7 +275,7 @@ ${form('case', select('request', t('Request', 'نوع الطلب'), { question: 
           ),
         { kind: 'submission' },
         t('Submit for moderation', 'إرسال للمراجعة'),
-      )}${rows
+      )}</details>${rows
         .filter((r) => r.owner === u)
         .map((r) => form('remove', '', { key: r.id }, t('Withdraw', 'سحب الصورة'), 'chip'))
         .join('')}`,
@@ -227,6 +344,52 @@ ${form('case', select('request', t('Request', 'نوع الطلب'), { question: 
     const date = Number(d.cfg.launch),
       active = date > 0 && date <= Date.now() + (c.p.member ? 21 * 60000 : 0)
     if (code) check(resolve(d, code, k).state === 'approved')
+    if (page === 'drops' && !campaign && !date && !code) {
+      const published = all(d.rows).filter(
+        (r) =>
+          r.kind === 'drop' &&
+          r.state === 'approved' &&
+          r.until > Date.now() &&
+          !r.data.invite &&
+          (!r.data.member || c.p.member),
+      )
+      return show(
+        title,
+        (published.length
+          ? published
+              .map(
+                (r) =>
+                  '<section class="release"><h2>' +
+                  e(r.data[lang]) +
+                  '</h2><p>' +
+                  e(r.data.text) +
+                  '</p></section>',
+              )
+              .join('')
+          : emptyState(
+              'bell',
+              t('No upcoming releases announced.', 'ما فيش إصدار جديد مُعلن حالياً.'),
+              a('new', t('New arrivals', 'وصل حديثاً'), 'btn'),
+            )) +
+          fold(
+            t('Invitations & notifications', 'الدعوات والإشعارات'),
+            form(
+              'access',
+              field('code', t('Invitation code', 'رمز الدعوة')),
+              { kind: k },
+              t('Redeem', 'استخدم الرمز'),
+            ) +
+              form(
+                'waitlist',
+                field('email', t('Email', 'البريد الإلكتروني'), '', 'email') +
+                  tick('consent', t('Join the waiting list', 'نبي نسجّل في قائمة الانتظار'), false, true),
+                {},
+                t('Join waiting list', 'سجّل اهتمامك'),
+              ),
+          ) +
+          a('support', t('Contact support', 'تواصل مع الدعم'), 'under'),
+      )
+    }
     return show(
       title,
       `<div class="duo">${img('/p/' + (copyLine?.[7] || 'look0') + '.webp', t('Private study', 'تجربة خاصة'), 'portrait')}<div><p>${e(campaign?.data.text || copyLine?.[2 + c.L] || '')}</p>${dest[page] && copyLine ? a(dest[page] + (dest[page].includes('?') ? '&' : '?') + 'src=' + page, e(copyLine[4 + c.L]), 'chip') : ''}

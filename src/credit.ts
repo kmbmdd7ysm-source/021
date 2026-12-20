@@ -36,7 +36,11 @@ export function elect(d: Data, u: string, key: string) {
       task.data.attempt === '0',
   )
   const o = d.orders[task.data.order]
-  check(o.owner === u && ['bank', 'cod'].includes(o.method) && Number(task.data.amount) > 0)
+  check(
+    o.owner === u &&
+      ['bank', 'cod'].includes(task.data.method || o.method) &&
+      Number(task.data.amount) > 0,
+  )
   storeCredit(d, o, Number(task.data.amount))
   task.data.destination = 'store credit'
   task.state = 'done'
@@ -55,12 +59,13 @@ export function balances({ d, p, t, u, money }: Ctx) {
 }
 export function choice(c: Ctx, o: Order) {
   const { t, d, p, u, form, money } = c
-  if (o.owner !== u || !p.member || !['bank', 'cod'].includes(o.method)) return ''
+  if (o.owner !== u || !p.member) return ''
   return all(d.jobs)
     .filter(
       (j) =>
         j.owner === u &&
         j.kind === 'refund' &&
+        ['bank', 'cod'].includes(j.data.method || o.method) &&
         j.state === 'queued' &&
         j.data.order === o.id &&
         !j.data.exception &&

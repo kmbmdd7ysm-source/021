@@ -25,7 +25,58 @@ export function renderNotice(d: Data, r: Row, channel: string, lang: string) {
   check(channels.includes(channel) && ['ar', 'en'].includes(lang) && Object.hasOwn(templates, r.kind))
   const text =
     d.cfg['template-' + channel + '-' + r.kind + '-' + lang] || templates[r.kind][lang === 'ar' ? 1 : 0]
-  return text.replace(/\{(order|state|sku|collection)\}/g, (_, k) => r.data[k] || '')
+  const o = d.orders[r.data.order]
+  const ar = lang === 'ar'
+  const labels: Dict<[string, string]> = {
+    received: ['Order received', 'استلمنا طلبك'],
+    deposit: ['Deposit confirmed', 'تأكد استلام العربون'],
+    paid: ['Paid', 'تم الدفع'],
+    cod: ['Cash on delivery', 'كاش عند الاستلام'],
+    balance: ['Balance available for payment', 'تقدر تدفع الباقي توا'],
+    supplier: ['Product secured', 'القطعة تأكدت عند المورّد'],
+    warehouse: ['Supplier processing', 'المورّد يجهّز القطعة'],
+    inbound: ['In transit', 'في الطريق'],
+    arrived: ['Arrived in Libya', 'وصلت ليبيا'],
+    packing: ['Preparing delivery', 'نجهّزوا في التوصيل'],
+    courier: ['Out for delivery', 'مع المندوب'],
+    delivered: ['Delivered', 'تم التوصيل'],
+    'balance paid': ['Balance paid', 'تسدّد الباقي'],
+    'payment received': ['Payment received', 'تم استلام الدفعة'],
+    'payment rejected': ['Payment declined', 'تعذّر اعتماد الدفعة'],
+  }
+  const eta =
+    o && r.kind === 'notice' && o.status === 'confirmed'
+      ? o.parcels
+          .map((p, i) => {
+            if (['cancelled', 'delivered', 'returned'].includes(p.stage)) return ''
+            const supplier = o.parcelDays[i] - o.route.days
+            return (
+              (ar ? 'الشحنة ' : 'Shipment ') +
+              (i + 1) +
+              ' · ' +
+              (supplier
+                ? supplier +
+                  (ar ? ' توريد + ' : ' supplier + ') +
+                  o.route.days +
+                  (ar ? ' توصيل · ' : ' local · ')
+                : '') +
+              o.parcelDays[i] +
+              (ar ? ' يوم' : ' days') +
+              (!p.eta
+                ? ar
+                  ? ' من تأكيد المورّد'
+                  : ' from supplier confirmation'
+                : ' · ' + new Date(p.eta).toLocaleDateString(lang, { timeZone: 'Africa/Tripoli' }))
+            )
+          })
+          .filter(Boolean)
+          .join(' / ')
+      : ''
+  return (
+    text.replace(/\{(order|state|sku|collection)\}/g, (_, k) =>
+      k === 'state' ? labels[r.data.state]?.[ar ? 1 : 0] || r.data.state || '' : r.data[k] || '',
+    ) + (eta ? ' · ' + eta : '')
+  )
 }
 export function eligibleNotice(d: Data, r: Row) {
   const p = get(d, r.owner)

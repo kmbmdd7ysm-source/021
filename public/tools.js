@@ -12,7 +12,7 @@ const colors = {
 }
 const ar = document.documentElement.lang === 'ar'
 function layout(n) {
-  for (const g of $$('.grid')) g.className = 'grid ' + ['gallery', '', 'compact'][n]
+  for (const g of $$('main .grid')) g.className = 'grid ' + ['gallery', '', 'compact'][n]
   for (const b of $$('[data-layout]')) b.setAttribute('aria-pressed', String(b.dataset.layout === n))
 }
 if ($('[data-layout]')) {
@@ -72,7 +72,7 @@ if (local) {
     w = Math.min(w, cn.width - x)
     h = Math.min(h, cn.height - y)
     if (w < 1 || h < 1) return
-    nearest(vector(cn, x, y, w, h))
+    if (document.body.dataset.page === 'visual') nearest(vector(cn, x, y, w, h))
     const pixels = ctx.getImageData(x, y, w, h).data,
       counts = {}
     const refs = Object.entries(colors).map(([name, h]) => [
@@ -125,6 +125,8 @@ if (local) {
       .map((x) => [...field.options].find((o) => o.value === x)?.text)
       .join(' · ')
     if ($('[name=shade]')) $('[name=shade]').value = field.value
+    for (const input of [field, style, $('[name=shade]')]) input?.dispatchEvent(new Event('change'))
+    if (field.closest('details')) field.closest('details').open = true
   }
   const clearFile = () => {
     epoch++
@@ -236,6 +238,32 @@ if ($('#design')) {
       ctx.fill()
       ctx.stroke()
     }
+    // Show the panel seams, top button and stitched brim on the embroidery proof.
+    ctx.save()
+    ctx.lineWidth = 1.5
+    ctx.strokeStyle = ['cream', 'stone'].includes(v.fabric) ? '#01133f65' : '#faeddd66'
+    ctx.fillStyle = ctx.strokeStyle
+    ctx.beginPath()
+    ctx.ellipse(240, 19, 12, 4, 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.setLineDash([4, 3])
+    for (const dir of [-1, 1]) {
+      ctx.beginPath()
+      ctx.moveTo(240, 22)
+      ctx.quadraticCurveTo(240 + dir * 96, 45, 240 + dir * 102, 218)
+      ctx.stroke()
+      ctx.beginPath()
+      ctx.ellipse(240 + dir * 125, 116, 4, 5, 0, 0, Math.PI * 2)
+      ctx.stroke()
+    }
+    if (v.placement !== 'back')
+      for (const inset of [0, 7, 14]) {
+        ctx.beginPath()
+        ctx.moveTo(67 + inset, 232)
+        ctx.bezierCurveTo(34 + inset, 357 - inset, 446 - inset, 357 - inset, 413 - inset, 232)
+        ctx.stroke()
+      }
+    ctx.restore()
     if (artwork) {
       const scale = Math.min(90 / artwork.width, 48 / artwork.height)
       const w = artwork.width * scale,
@@ -244,9 +272,23 @@ if ($('#design')) {
     }
     ctx.fillStyle = colors[v.thread]
     ctx.textAlign = 'center'
+    ctx.save()
+    ctx.globalAlpha = 0.28
+    ctx.setLineDash([2, 3])
+    ctx.strokeStyle = colors[v.thread]
+    ctx.strokeRect(v.placement === 'side' ? 76 : 144, 98, v.placement === 'side' ? 130 : 192, 86)
+    ctx.restore()
     ctx.font = 'bold 26px DM,Noto'
     ctx.fillText(v.text, v.placement === 'side' ? 140 : 240, 138, 210)
     ctx.fillText(v.number, 240, 177)
+    if (v.roster !== undefined) {
+      const counts = v.roster.split(',').map((line) => /^\s*[\w./ -]+\s*=\s*(\d+)\s*$/.exec(line)?.[1])
+      const qty = counts.every(Boolean) ? counts.reduce((n, x) => n + Number(x), 0) : 0
+      $('#estimate').textContent =
+        (qty ? qty + (ar ? ' قطعة · ' : ' units · ') : '') +
+        (ar ? 'التسعير بعد مراجعة الفريق' : 'Pricing follows a team quote')
+      return
+    }
     $('#estimate').textContent =
       (base[v.sku] +
         12000 +

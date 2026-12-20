@@ -54,11 +54,30 @@ try {
   assert.ok(!page.includes('data-office'))
   const csrf = page.match(/name="csrf" value="([^"]+)"/)[1]
   const data = { sku: 'C1-58', csrf }
+  assert.match(page, /data-section="4"/)
+  assert.doesNotMatch(page, /••/)
+  const filtered = await read('/en/shop?material=Wool&style=Fitted&size=58')
+  assert.match(filtered, /data-count="2"/)
+  assert.match(filtered, /data-product="C1-58"/)
+  assert.match(filtered, /data-quick/)
+  assert.match(filtered, /id="filters"/)
+  assert.doesNotMatch(filtered, /data-product="C1-56"/)
+  const details = await read('/ar/product/C1-58?city=Tripoli')
+  assert.match(details, /خلال يومين تقريباً/)
+  assert.match(details, /data-open="measure"/)
+  assert.match(details, /id="zoom"/)
+  assert.match(details, /mirror\/C1-58/)
+  const guest = await read('/en/account')
+  assert.doesNotMatch(guest, /Missing colors/)
+  assert.doesNotMatch(guest, /account\?view=(security|addresses|collection)/)
+  assert.match(guest, /Favorites on this device/)
+  assert.match(guest, /Track an order/)
   for (const page of [
     'shop',
     'collections',
     'product/C1-58',
     'discover',
+    'studio',
     'mirror/C1-58',
     'account',
     'fit',
@@ -84,13 +103,29 @@ try {
   const preview = await read('/en/checkout?city=Tripoli&method=bank')
   assert.match(preview, /297 LYD/)
   assert.match(preview, /data-preview-only="hold"/)
-  assert.doesNotMatch(preview, /do\/hold|data-office/)
+  assert.doesNotMatch(preview, /do\/hold|data-office|Local lab/)
+  assert.match(preview, /class="stepNo">5</)
+  assert.match(preview, /form="confirmOrder" disabled/)
+  assert.match(await read('/en/checkout?city=Benghazi&method=bank'), /305 LYD/)
   await read('/en/do/taste', { ...data, act: 'pass' })
   await read('/ar/do/join', { csrf })
-  assert.match(await read('/en/account'), /do\/logout/)
+  const member = await read('/en/account')
+  assert.match(member, /do\/logout/)
+  assert.match(member, /account\?view=security/)
+  assert.match(member, /My payments/)
   assert.equal(JSON.parse(await read('/ar/account/export.json')).orders.length, 0)
   await read('/ar/do/bag', { ...data, n: -1 })
   assert.match(await read('/en/bag'), /Your bag is empty/)
+  await read('/ar/do/add', { ...data, sku: 'C3-OS' })
+  const prepaid = await read('/ar/checkout?method=cod&schedule=split&second=bank')
+  assert.match(prepaid, /107.50 د.ل/)
+  assert.match(prepaid, /119.50 د.ل/)
+  assert.match(prepaid, /17 يوماً/)
+  assert.match(prepaid, /عربون كاش/)
+  assert.equal(prepaid.match(/name="second" value=/g)?.length, 4)
+  assert.match(await read('/en/payments'), /No order or payment/)
+  assert.equal(JSON.parse(await read('/ar/account/export.json')).orders.length, 0)
+  await read('/ar/do/payment-method', { csrf }, 404)
   const cat = JSON.parse(await read('/api/v1/catalog'))
   assert.equal(cat.demo, true)
   assert.equal(cat.commerce, false)

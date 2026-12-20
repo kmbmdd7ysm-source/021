@@ -379,7 +379,7 @@ export function insight(d: Data, now = Date.now()) {
         (o) =>
           o.status === 'confirmed' &&
           o.parcels.some(
-            (p) => !['delivered', 'returned', 'cancelled'].includes(p.stage) && p.eta < now,
+            (p) => !['delivered', 'returned', 'cancelled'].includes(p.stage) && p.eta > 0 && p.eta < now,
           ),
       )
       .map((x) => x.id),

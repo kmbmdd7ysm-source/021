@@ -31,6 +31,7 @@ export function publishProduct(d: Data, v: Variant, b: Dict<string>) {
         ),
       )
   }
+  if (b.state === 'published') v.publishedAt ??= Date.now()
   v.publication = b.state as Variant['publication']
 }
 export function duplicateProduct(d: Data, v: Variant, b: Dict<string>) {
@@ -231,7 +232,14 @@ export function overview(c: Ctx) {
       orders.filter((o) => ['confirmed', 'holding'].includes(o.status) && o.lines.some((l) => l.pre))
         .length,
     ],
-    [t('Bank review', 'حوالات للمراجعة'), orders.filter((o) => o.pay === 'review').length],
+    [
+      t('Bank review', 'حوالات للمراجعة'),
+      orders.filter((o) =>
+        o.installments
+          ? o.installments.some((p) => p.status === 'review' && p.method === 'bank')
+          : o.pay === 'review',
+      ).length,
+    ],
   ]
   let html = tiles(stats)
   if (allow(role, 'inventory') || allow(role, 'cost'))

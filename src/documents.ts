@@ -1,3 +1,4 @@
+import { outstanding } from './payments.ts'
 import { all, check, type Order } from './model.ts'
 import { e, type Ctx } from './ui.ts'
 import { allow } from './operations.ts'
@@ -100,7 +101,8 @@ export function documents(c: Ctx, o: Order) {
             ? t('Credit note', 'إشعار دائن')
             : x.debit === 'Refund payable'
               ? t('Refund receipt', 'إيصال استرداد')
-              : x.credit === 'Advances' && x.debit !== 'Discounts'
+              : (x.credit === 'Advances' && !['Discounts', 'COD receivable'].includes(x.debit)) ||
+                  (x.credit === 'COD receivable' && x.debit === 'Carrier cash')
                 ? t('Payment receipt', 'إيصال دفع')
                 : x.credit === 'COD receivable' && x.debit === 'Bank'
                   ? t('Cash settlement', 'تسوية نقدية')
@@ -174,7 +176,7 @@ export function documents(c: Ctx, o: Order) {
     '<p>' +
     t('Outstanding', 'الباقي') +
     ' ' +
-    price(Math.max(0, o.total - o.paid)) +
+    price(outstanding(o)) +
     ' · ' +
     t('Credits issued', 'ائتمانات صادرة') +
     ' ' +

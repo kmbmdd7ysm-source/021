@@ -1,3 +1,4 @@
+import { verifyPart, payable, collectable, outstanding } from './payments.ts'
 import { locations, pick, recount, transferUnits } from './locations.ts'
 import { asset, setStudio } from './studio.ts'
 import { noticePanel, setTemplate } from './notices.ts'
@@ -57,7 +58,7 @@ const groups: Dict<string[]> = {
   capture: ['capture'],
   administerTill: ['pos'],
   settle: ['closeShift', 'recovery', 'returnCost', 'remit', 'settle', 'statement', 'agreement'],
-  verify: ['verify'],
+  verify: ['verify', 'collectPart'],
   refund: ['refund', 'replay'],
   return: ['return'],
   quote: ['quote'],
@@ -350,7 +351,11 @@ export function operate(c: Ctx, b: Dict<string>) {
       )
       progress(d, o, n(), b.stage, reason)
       break
+    case 'collectPart':
+      verifyPart(d, o, b, staff)
+      break
     case 'verify': {
+      check(!o?.installments)
       check(o && ['holding', 'confirmed'].includes(o.status))
       check(o?.method === 'bank' && o.pay === 'review' && o.receipt && b.reference === o.receipt)
       const receipt = all(d.events).find(
@@ -496,6 +501,7 @@ export function operate(c: Ctx, b: Dict<string>) {
         days: 180,
         hold: 1800,
         deposit: 99,
+        paymentExpiry: 604800,
         wrap: 5000000,
         points: 100,
         expiry: 1000,
@@ -513,12 +519,36 @@ export function operate(c: Ctx, b: Dict<string>) {
       }
       if (Object.hasOwn(limits, key)) {
         const value = units(b.value, limits[key])
-        if (['fx', 'hold', 'expiry'].includes(key)) check(value >= 1)
+        if (['fx', 'hold', 'expiry', 'paymentExpiry', 'deposit'].includes(key)) check(value >= 1)
       } else if (key === 'valuation')
         check(['FIFO', 'WEIGHTED'].includes(b.value) && !all(d.rows).some((r) => r.kind === 'lot'))
       else if (key === 'start') check(['payment', 'supplier'].includes(b.value))
       else if (key === 'displayMode') check(['normal', 'maintenance', 'coming'].includes(b.value))
       else if (key === 'searchIndex') check(['on', 'off'].includes(b.value))
+      else if (
+        [
+          'fullPayment',
+          'splitPayment',
+          'deliveryCash',
+          'showCommunity',
+          'showDrops',
+          'showVoting',
+          'showPartners',
+          'showWardrobe',
+          'showCustom',
+          'showGifts',
+          'showFinder',
+        ].includes(key)
+      )
+        check(['on', 'off'].includes(b.value))
+      else if (['depositChecks', 'bankChecks'].includes(key)) check(['single', 'dual'].includes(b.value))
+      else if (key === 'balanceWindow') check(['arrival', 'packing'].includes(b.value))
+      else if (key === 'cashMode') check(['off', 'courier', 'point'].includes(b.value))
+      else if (key === 'shippingTiming') check(['now', 'delivery'].includes(b.value))
+      else if (['cashCities', 'cashCarriers', 'cashInstructions'].includes(key))
+        check(b.value.length <= 500 && !/[<>]/.test(b.value))
+      else if (['firstMethods', 'balanceMethods'].includes(key))
+        check(/^(card|local|bank|cod)(,(card|local|bank|cod))*$/.test(b.value))
       else if (key === 'methods') {
         check(
           b.value === '' ||
@@ -831,25 +861,93 @@ export function office(c: Ctx) {
       collect(
         k,
         [k, o.status, o.pay, o.route.city, o.method].join(' · '),
-        (can('settle')
-          ? code(openStatement(d, o)) +
-            action(
-              'statement',
-              k,
-              select('kind', t('Statement type', 'نوع كشف الحساب'), [
-                'card',
-                'bank',
-                'cod',
-                'refund',
-                'chargeback',
-              ]) +
-                field('reference', t('Unique remittance ID', 'رقم الحركة الفريد')) +
-                currency +
-                count(t('Gross minor units', 'الإجمالي بالوحدة الصغرى'), '0', 'amount') +
-                count(t('Fee', 'الرسوم'), '0', 'fee'),
-              t('Match statement', 'مطابقة كشف الحساب'),
-            )
+        (o.installments
+          ? code({
+              percent: o.schedule?.percent,
+              days: o.parcelDays,
+              remaining: outstanding(o),
+              cod: o.parcels.map((_, i) => collectable(o, i)),
+            }) +
+            o.installments
+              .map((p) => {
+                if (!can('verify') && !can('settle')) return ''
+                const file = all(d.rows).find(
+                  (r) =>
+                    r.kind === 'private' &&
+                    r.owner === o.owner &&
+                    r.data.order === k &&
+                    p.digest &&
+                    r.data.receipt === p.digest,
+                )
+                const info = code(p)
+                if (
+                  !can('verify') ||
+                  p.reviewed?.staff === staff ||
+                  !payable(o, p) ||
+                  !(p.method === 'cod' || (p.method === 'bank' && p.status === 'review' && file))
+                )
+                  return info
+                return (
+                  info +
+                  (file ? img('/private/' + file.id, t('Transfer proof', 'إثبات التحويل')) : '') +
+                  action(
+                    'collectPart',
+                    k,
+                    `<input type="hidden" name="installment" value="${e(p.id)}"><input type="hidden" name="digest" value="${e(p.digest || '')}">` +
+                      count(t('Actual amount in minor units', 'المبلغ المستلم بالوحدة الصغرى'), '') +
+                      field(
+                        'reference',
+                        t('Unique collection or transfer ID', 'مرجع التحصيل أو التحويل الفريد'),
+                        p.reviewed?.reference || '',
+                        'text',
+                        p.reviewed ? 'readonly' : 'maxlength="90"',
+                      ) +
+                      tick('reject', t('Reject', 'رفض')),
+                    p.reviewed
+                      ? t('Second approval', 'الاعتماد الثاني')
+                      : p.method === 'bank'
+                        ? t('Verify bank receipt', 'تحقق من الحوالة')
+                        : t('Verify cash received', 'تأكيد استلام الكاش'),
+                  )
+                )
+              })
+              .join('')
           : '') +
+          (can('settle')
+            ? code(openStatement(d, o)) +
+              action(
+                'statement',
+                k,
+                select('kind', t('Statement type', 'نوع كشف الحساب'), [
+                  'card',
+                  'bank',
+                  'cod',
+                  'refund',
+                  'chargeback',
+                ]) +
+                  (o.installments
+                    ? select('installment', t('Carrier collection', 'تحصيل المندوب'), {
+                        '': t('All pending settlements', 'كل التحصيلات المعلّقة'),
+                        ...Object.fromEntries(
+                          o.installments
+                            .filter(
+                              (p) =>
+                                p.status === 'paid' &&
+                                p.when === 'delivery' &&
+                                p.method === 'cod' &&
+                                !p.settlement,
+                            )
+                            .map((p) => [p.id, p.receipt!]),
+                        ),
+                      })
+                    : '') +
+                  field('reference', t('Unique remittance ID', 'رقم الحركة الفريد')) +
+                  currency +
+                  count(t('Gross minor units', 'الإجمالي بالوحدة الصغرى'), '0', 'amount') +
+                  count(t('Fee', 'الرسوم'), '0', 'fee'),
+                t('Match statement', 'مطابقة كشف الحساب'),
+              )
+            : '') +
           (can('service')
             ? action(
                 'orderNote',
@@ -971,7 +1069,7 @@ export function office(c: Ctx) {
                 t('Receive return', 'استلام مرتجع'),
               )
             : '') +
-          (can('verify') && o.pay === 'review' && proof
+          (can('verify') && !o.installments && o.pay === 'review' && proof
             ? img('/private/' + proof.id, 'Receipt') +
               action(
                 'verify',
@@ -981,7 +1079,7 @@ export function office(c: Ctx) {
                 t('Verify transfer', 'اعتماد الحوالة'),
               )
             : '') +
-          (can('settle') && o.method === 'cod'
+          (can('settle') && !o.installments && o.method === 'cod'
             ? action('settle', k, count(t('Fee', 'العمولة')), t('Settle COD', 'تسوية التحصيل'))
             : '') +
           '<button data-print>' +
@@ -1531,6 +1629,63 @@ export function office(c: Ctx) {
         t('Bank transfer details', 'بيانات التحويل المصرفي'),
       ),
     )
+    for (const [k, label, values] of [
+      ['fullPayment', t('Full prepayment', 'الدفع بالكامل'), ['on', 'off']],
+      ['splitPayment', t('Split payments', 'تقسيم الدفعات'), ['on', 'off']],
+      ['deliveryCash', t('Cash on delivery', 'كاش عند الاستلام'), ['on', 'off']],
+      [
+        'bankChecks',
+        t('Bank receipt verification · staff required', 'اعتماد الحوالة من موظف أو اثنين'),
+        ['single', 'dual'],
+      ],
+      [
+        'depositChecks',
+        t('Initial collection · staff required', 'اعتماد الدفعة الأولى من موظف أو اثنين'),
+        ['single', 'dual'],
+      ],
+      ['balanceWindow', t('Open balance payment at', 'فتح سداد الباقي عند'), ['arrival', 'packing']],
+      ['shippingTiming', t('Split payment shipping fee', 'تحصيل شحن الدفع المقسّم'), ['delivery', 'now']],
+      ['cashMode', t('Cash deposit collection', 'استلام العربون النقدي'), ['off', 'point', 'courier']],
+      ['cashInstructions', t('Collection locations and instructions', 'مواقع وتعليمات التحصيل'), []],
+      [
+        'cashCities',
+        t('Cash cities · comma separated, blank for all', 'مدن الكاش بفاصلة إنجليزية، فارغ للكل'),
+        [],
+      ],
+      [
+        'cashCarriers',
+        t('Cash carriers · comma separated, blank for all', 'شركات التحصيل بفاصلة إنجليزية، فارغ للكل'),
+        [],
+      ],
+      ['firstMethods', t('First methods', 'وسائل الدفعة الأولى'), []],
+      ['balanceMethods', t('Balance methods', 'وسائل دفع الباقي'), []],
+      ['paymentExpiry', t('Payment expiry in seconds', 'مهلة الدفع بالثواني'), []],
+      ...['Community', 'Drops', 'Voting', 'Partners', 'Wardrobe', 'Custom', 'Gifts', 'Finder'].map(
+        (x) => ['show' + x, t('Visibility', 'ظهور') + ' · ' + x, ['on', 'off']] as const,
+      ),
+    ] as const) {
+      const val = d.cfg[k] ?? (k.endsWith('Methods') ? 'card,local,bank,cod' : values[0] || '')
+      collect(
+        k,
+        label + ' · ' + val,
+        action(
+          'config',
+          k,
+          values.length
+            ? select('value', label, [...values], val)
+            : field('value', label, val, 'text', k.startsWith('cash') ? 'maxlength="500"' : 'required'),
+          t('Update', 'تعديل'),
+        ),
+      )
+    }
+    actions.push(
+      '<p>' +
+        t(
+          'Deposits require a verified receipt. Set cash collection instructions before enabling collection.',
+          'تأكيد العربون مشروط بالتحقق من الاستلام. اكتب تعليمات استلام الكاش قبل التفعيل.',
+        ) +
+        '</p>',
+    )
     for (const k of [
       'days',
       'start',
@@ -1561,8 +1716,13 @@ export function office(c: Ctx) {
     ])
       collect(
         k,
-        k + ' · ' + (d.cfg[k] || '—'),
-        action('config', k, field('value', k, d.cfg[k]), t('Update', 'تعديل')),
+        k + ' · ' + (k === 'deposit' && !Number(d.cfg[k]) ? '50' : d.cfg[k] || '—'),
+        action(
+          'config',
+          k,
+          field('value', k, k === 'deposit' && !Number(d.cfg[k]) ? '50' : d.cfg[k]),
+          t('Update', 'تعديل'),
+        ),
       )
     actions.push(
       action(
