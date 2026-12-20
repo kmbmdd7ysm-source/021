@@ -1,3 +1,4 @@
+import { browseActions } from './environment.ts'
 import { restricted, listed } from './releases.ts'
 import { metadata, publicOrigin } from './contracts.ts'
 import { copy } from './content.ts'
@@ -79,8 +80,20 @@ export function context(
   const url = (path: string) => '/' + lang + '/' + path
   const a = (path: string, text: string, cls = '') =>
     `<a class="${cls}" href="${e(url(path))}">${text}</a>`
-  const form = (act: string, body: string, data: Dict<string>, text: string, cls = 'btn') =>
-    `<form method="post" action="/${lang}/do/${act}" class="${body ? 'stack' : 'inline'}">${hidden({ ...data, csrf, back: path + (Object.keys(q).length ? '?' + new URLSearchParams(q) : '') })}${body}<button class="${cls}">${text}</button></form>`
+  const form = (act: string, body: string, data: Dict<string>, text: string, cls = 'btn') => {
+    if (d.cfg.authority === 'demo') {
+      if (!browseActions.has(act)) {
+        const note =
+          act === 'hold'
+            ? t('Preview only · Ordering is closed', 'معاينة فقط · الطلب مقفول')
+            : t('Preview only', 'معاينة فقط')
+        return `<form method="dialog" class="${body ? 'stack' : 'inline'}" data-preview-only="${act}">${body.replace(/<(input|textarea)\b(?=[^>]*\b(?:type="(?:password|email|tel)"|name="(?:address|phone|access)"))/g, '<$1 disabled')}<button type="button" class="${cls}" disabled>${act === 'hold' ? note : text + ' · ' + note}</button></form>`
+      }
+      if (act === 'settings')
+        body = body.replace(/<input name="(address|birthday)"/g, '<input disabled name="$1"')
+    }
+    return `<form method="post" action="/${lang}/do/${act}" class="${body ? 'stack' : 'inline'}">${hidden({ ...data, csrf, back: path + (Object.keys(q).length ? '?' + new URLSearchParams(q) : '') })}${body}<button class="${cls}">${text}</button></form>`
+  }
   const state = (v: Variant) =>
     v.mode === 'soon'
       ? t('Coming soon', 'قريباً')
@@ -228,7 +241,7 @@ export function shell(c: Ctx, title: string, html: string, home = false) {
     `<title>${e(title)} · 021</title><meta name="description" content="${e(title)} · ${e(product?.description?.[c.L] || copy(c.d, 'seo', lang, c.d.cfg.authority === 'center' ? title : t('Private sample store', 'نسخة تجريبية خاصة'), c.preview))}"><meta property="og:image" content="${product?.media[0] ? e(domain + product.media[0]) : c.d.cfg.authority === 'center' ? '/logo.png' : '/p/hero-sm.webp'}">`
   return `<!doctype html><html lang="${lang}" dir="${ar ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="${canonical ? 'index,follow' : 'noindex,nofollow'}"><link rel="icon" href="/favicon.png"><link rel="preload" as="font" href="/${ar ? 'arabic' : 'latin'}.woff2" crossorigin>${meta}<link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head><body>
 <a href="#main" class="skip">${t('Skip to content', 'تجاوز إلى المحتوى')}</a>
-<header><div class="row"><button class="menu" data-open="drawer" aria-label="${t('Menu', 'القائمة')}">${icon('menu')}</button><nav>${links(primary.slice(0, 3))}</nav></div>
+<header>${c.d.cfg.authority === 'demo' ? `<small data-browse-only style="position:absolute;inset-inline:0;bottom:2px;line-height:1.1;text-align:center;pointer-events:none">${t('Demo · No sales', 'عرض تجريبي · بدون بيع')}</small>` : ''}<div class="row"><button class="menu" data-open="drawer" aria-label="${t('Menu', 'القائمة')}">${icon('menu')}</button><nav>${links(primary.slice(0, 3))}</nav></div>
 ${a('', '<img class="logo" width="112" height="30" src="/logo.png" alt="021">', 'mark')}
 <div class="row utilities"><nav>${links(primary.slice(3))}${langLink}</nav><button data-open="search" aria-label="${t('Search', 'بحث')}">${icon('search')}</button><nav>${nav('account', 'account', 'Account', 'حسابي')}${nav('favorites', 'heart', 'Favorites', 'المفضلة')}</nav>${a('bag', icon('bag', t('Bag', 'السلة')) + (p.bag.length ? '<b>' + p.bag.reduce((s, i) => s + i.qty, 0) + '</b>' : ''), 'ico bag')}</div></header>
 <dialog id="drawer">${close}${langLink}${links([...primary, ...more, ...service])}</dialog>
@@ -236,5 +249,5 @@ ${a('', '<img class="logo" width="112" height="30" src="/logo.png" alt="021">', 
 <div id="message" role="status" hidden></div>
 ${c.preview ? '<aside class="row">' + a('cv?tab=content', t('Preview · Back to publishing', 'معاينة · ارجع للنشر'), 'chip') + '</aside>' : ''}
 <main id="main"  class="${home ? 'home' : 'page'}">${home ? '' : '<h1>' + e(title) + '</h1>'}${html}</main>
-<footer><div><img src="/reverse.png" width="147" height="40" alt="021"><p>${c.d.cfg.authority === 'center' ? t('IT’S ALWAYS 021.', 'ديما 021.') : t('Private studio · Sandbox only', 'تجربة خاصة · بدون بيع حقيقي')}</p>${langLink}</div>${footer}</footer></body></html>`
+<footer><div><img src="/reverse.png" width="147" height="40" alt="021"><p>${c.d.cfg.authority === 'center' ? t('IT’S ALWAYS 021.', 'ديما 021.') : c.d.cfg.authority === 'demo' ? t('Sample products and prices · Browsing only', 'منتجات وأسعار تجريبية · للتصفّح فقط') : t('Private studio · Sandbox only', 'تجربة خاصة · بدون بيع حقيقي')}</p>${langLink}</div>${footer}</footer></body></html>`
 }

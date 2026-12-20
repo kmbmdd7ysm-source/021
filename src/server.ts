@@ -1,3 +1,4 @@
+import { browseRoute, browseVisit } from './browse.ts'
 import { mediaOrigin } from './studio.ts'
 import { hostedPayment, stripe, testAccount } from './stripe.ts'
 import { requestBucket } from './requests.ts'
@@ -29,7 +30,7 @@ import QRCode from 'qrcode'
 import { exportProducts } from './desk.ts'
 import { mode, launchPage } from './environment.ts'
 import { centerAdapter } from './center.ts'
-const { hosted, production, prelaunch, live, center, edge, remote: stage } = mode(process.env)
+const { hosted, production, prelaunch, live, showcase, center, edge, remote: stage } = mode(process.env)
 const connected = center
   ? centerAdapter(center, process.env.CV021_SERVICE_SECRET!, live ? 'live' : 'prelaunch')
   : undefined
@@ -71,6 +72,7 @@ async function tx<T>(work: (d: Data) => T) {
 function authorizedImage(select: (d: Data) => Row) {
   return gateway ? gateway.media(select) : tx((d) => select(d).data.body)
 }
+const visits = new WeakMap<express.Request, ReturnType<typeof browseVisit>>()
 const app = express()
 export default app
 if (hosted) app.set('trust proxy', 1)
@@ -134,6 +136,11 @@ else {
       (req.get('origin') !== process.env.CV021_STOREFRONT_ORIGIN || !req.get('origin'))
     )
       return res.sendStatus(403)
+    if (showcase && url === '/' && ['GET', 'HEAD'].includes(req.method)) return res.redirect(302, '/ar/')
+    if (showcase && browseRoute(req.method, url)) {
+      visits.set(req, browseVisit(req, res, key))
+      return next()
+    }
     if (prelaunch) {
       if (url === '/api/v1/health' && !connected)
         return res.json({ ready: true, mode: 'prelaunch', connected: false })
@@ -163,7 +170,7 @@ app.get('/', (_, res) => res.redirect('/en/'))
 app.use(
   rateLimit({ limit: 300, windowMs: 60000 }),
   async (req, res, next) => {
-    if (gateway) {
+    if (gateway && !visits.has(req)) {
       try {
         const retry = await gateway.admit(requestBucket(req.ip || '', req.method, req.path, key))
         if (retry)
@@ -269,6 +276,8 @@ function hasGrant(req: express.Request) {
   }
 }
 function session(req: express.Request, res: express.Response) {
+  const visit = visits.get(req)
+  if (visit) return visit.session
   const cookies = Object.fromEntries(
     (req.get('cookie') || '').split(';').map((x) => x.trim().split('=')),
   )
@@ -288,6 +297,7 @@ function session(req: express.Request, res: express.Response) {
   return { u, role: valid ? role : '', staff: valid ? staff : '', csrf: sign('csrf:' + u, key), options }
 }
 app.use(async (req, res, next) => {
+  if (visits.has(req)) return next()
   if (database && 'authorized' in database && req.get('cookie')?.includes('cv021staff=')) {
     const cookies = Object.fromEntries(
       (req.get('cookie') || '').split(';').map((x) => x.trim().split('=')),
@@ -351,7 +361,7 @@ app.get('/:lang/cv/label/:order/:parcel', async (req, res) => {
 })
 app.get('/:lang/account/export.json', async (req, res) => {
   const { u } = session(req, res)
-  const data = await tx((d) => ({
+  const data = await (visits.get(req)?.tx ?? tx)((d) => ({
     profile: d.profiles[u] ?? null,
     addresses: all(d.rows)
       .filter((r) => r.owner === u && r.kind === 'delivery address')
@@ -500,7 +510,11 @@ app.get('/api/v1/health', async (_req, res) => {
     const ready = gateway ? await gateway.health() : await tx((d) => Object.keys(d.cfg).length > 0)
     res
       .status(ready ? 200 : 503)
-      .json({ ready, ...(production ? { mode: live ? 'live' : 'prelaunch', connected: ready } : {}) })
+      .json({
+        ready,
+        ...(production ? { mode: live ? 'live' : 'prelaunch', connected: ready } : {}),
+        ...(showcase ? { storefront: 'browse', commerce: false } : {}),
+      })
   } catch {
     console.error('021 health check failed')
     res.status(503).json({ ready: false })
@@ -509,6 +523,8 @@ app.get('/api/v1/health', async (_req, res) => {
 app.get('/api/v1/catalog', async (req, res) => {
   const { u } = session(req, res)
   check(!req.get('x-cv-brand-id') || req.get('x-cv-brand-id') === '021')
+  const visit = visits.get(req)
+  if (visit) return res.json({ demo: true, commerce: false, ...(await visit.tx((d) => catalog(d, u))) })
   res.json(gateway ? await gateway.catalog(u) : await tx((d) => catalog(d, u)))
 })
 app.get('/api/v1/orders/:id', async (req, res) => {
@@ -618,7 +634,12 @@ app.get(/^\/(en|ar)(?:\/(.*))?$/, async (req, res) => {
     res.status(404)
     return shell(c, '404', c.a('shop', c.t('Back to the gallery', 'ارجع للمتجر'), 'btn'))
   }
-  const output = browse && connected ? await connected.projection(u, render) : await tx(render)
+  const visit = visits.get(req)
+  const output = visit
+    ? await visit.tx(render)
+    : browse && connected
+      ? await connected.projection(u, render)
+      : await tx(render)
   if (
     live &&
     !role &&
@@ -651,6 +672,20 @@ app.post('/:lang/do/:action', rateLimit({ limit: 70, windowMs: 60000 }), async (
   if (production) {
     check(!['staff', 'sandbox', 'payquote', 'gift-difference', 'hosted'].includes(act))
     if (act === 'cv') check(!['stripeRefund', 'pos'].includes(req.body.op))
+  }
+  const visit = visits.get(req)
+  if (visit) {
+    check(browseRoute(req.method, req.path) && !req.body.photo && !req.body.media)
+    if (act === 'logout') {
+      visit.clear()
+      return res.redirect(303, '/' + lang + '/')
+    }
+    if (act === 'join') {
+      await visit.tx((d) => {
+        d.profiles[u].member = true
+      })
+      return res.redirect(303, '/' + lang + '/club')
+    }
   }
   const file = req.body.photo
   delete req.body.photo
@@ -808,7 +843,7 @@ app.post('/:lang/do/:action', rateLimit({ limit: 70, windowMs: 60000 }), async (
     return res.redirect(303, '/' + lang + '/')
   }
   const body = file ? await safeImage(file) : ''
-  const dest = await tx((d) => {
+  const dest = await (visit?.tx ?? tx)((d) => {
     expire(d)
     if (hosted) {
       notify(d)
