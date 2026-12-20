@@ -91,7 +91,7 @@ function confirm(d:Data,o:Order,now:number){
 }
 export function expire(d:Data,now=Date.now()){
 for(const o of all(d.orders))if(o.status==='holding'&&o.expires<=now)cancel(d,o,-1,true)
-for(const r of all(d.rows))if(r.until&&r.until<=now&&['private','wardrobe','packing','submission'].includes(r.kind))delete d.rows[r.id]
+for(const r of all(d.rows))if(r.until&&r.until<=now&&['private','wardrobe','packing','submission','search','waitlist','recipient'].includes(r.kind))delete d.rows[r.id]
 }
 export function refund(d:Data,o:Order,n:number,from='Advances'){
  if(!n)return

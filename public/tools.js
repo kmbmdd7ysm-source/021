@@ -1,0 +1,45 @@
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)]
+const colors={navy:'#141d36',forest:'#174838',burgundy:'#762638',chocolate:'#55332a',stone:'#bba789','washed black':'#343438',cream:'#f6e4c8',blue:'#1738a0'}
+const ar=document.documentElement.lang==='ar'
+function layout(n){for(const g of $$('.grid'))g.className='grid '+['gallery','','compact'][n];for(const b of $$('[data-layout]'))b.setAttribute('aria-pressed',String(b.dataset.layout===n))}
+if($('[data-layout]')){layout(localStorage.getItem('021:layout')||'1');for(const b of $$('[data-layout]'))b.onclick=()=>{localStorage.setItem('021:layout',b.dataset.layout);layout(b.dataset.layout)}}
+for(const b of $$('[data-view]'))b.onclick=()=>$$('.sync').forEach(img=>img.src=img.src.replace(/b?\.webp$/,b.dataset.view==='1'?'b.webp':'.webp'))
+if($('.focus .pass')){let x;$('.focus').addEventListener('touchstart',e=>x=e.touches[0].clientX);$('.focus').addEventListener('touchend',e=>{const distance=x-e.changedTouches[0].clientX;if(Math.abs(distance)>70)$(distance>0?'.pass':'.focus button.save').click()})}
+if($('[data-poll]'))setInterval(async()=>{if(document.hidden)return;try{const res=await fetch(location.href),doc=new DOMParser().parseFromString(await res.text(),'text/html');if(!doc.querySelector('[data-poll]'))return location.reload();$$('main strong').forEach((el,i)=>el.textContent=doc.querySelectorAll('main strong')[i].textContent)}catch{ /* Retain last confirmed vote count while offline. */ }},5000)
+const local=$('[name=local]'),cn=$('canvas')
+if(local){
+const ctx=cn.getContext('2d',{willReadFrequently:true})
+let start,original
+const xy=e=>[Math.max(0,Math.floor(e.offsetX*cn.width/cn.clientWidth)),Math.max(0,Math.floor(e.offsetY*cn.height/cn.clientHeight))]
+function detect(x,y,w,h){
+ const pixels=ctx.getImageData(x,y,w,h).data,counts={}
+ const refs=Object.entries(colors).map(([name,h])=>[name,...h.slice(1).match(/../g).map(n=>parseInt(n,16))])
+ for(let i=0;i<pixels.length;i+=28){const [r,g,b,a]=pixels.slice(i,i+4);if(a<100)continue
+ let hit='',dist=Infinity
+ for(const [name,cr,cg,cb] of refs){const delta=(r-cr)**2+(g-cg)**2+(b-cb)**2;if(delta<dist){dist=delta;hit=name}}
+ counts[hit]=(counts[hit]||0)+1}
+ const sorted=Object.keys(counts).sort((a,b)=>counts[b]-counts[a])
+ const field=$('[name=color]');field.value=sorted[0]||''
+ $('#palette').textContent=sorted.slice(0,3).map(x=>[...field.options].find(o=>o.value===x)?.text).join(' · ')
+ if($('[name=shade]'))$('[name=shade]').value=field.value
+}
+local.onchange=async()=>{
+ const f=local.files[0]
+ try{if(!f||f.size>6000000||!['image/jpeg','image/png','image/webp'].includes(f.type))throw Error()
+ const photo=await createImageBitmap(f);cn.hidden=false;cn.height=Math.min(800,cn.width*photo.height/photo.width);ctx.drawImage(photo,0,0,cn.width,cn.height);photo.close();original=ctx.getImageData(0,0,cn.width,cn.height);detect(0,0,cn.width,cn.height)
+ }catch{cn.hidden=true;$('#palette').textContent=ar?'اختار اللون يدوياً':'Choose a color manually.'}}
+cn.onpointerdown=e=>{start=xy(e);cn.setPointerCapture(e.pointerId)}
+cn.onpointermove=e=>{if(start){ctx.putImageData(original,0,0);const [x,y]=xy(e);ctx.strokeStyle='white';ctx.lineWidth=3;ctx.strokeRect(...start,x-start[0],y-start[1])}}
+cn.onpointerup=e=>{if(!start)return;const [x,y]=xy(e);ctx.putImageData(original,0,0);detect(start[0],start[1],x-start[0]||1,y-start[1]||1);start=null}
+}
+if($('#design')){
+ const ctx=cn.getContext('2d'),form=$('main form'),base=JSON.parse(cn.dataset.prices)
+ const draw=()=>{
+ const v=Object.fromEntries(new FormData(form));ctx.clearRect(0,0,480,340)
+ ctx.fillStyle=colors[v.fabric];ctx.strokeStyle='#01133f';ctx.beginPath();ctx.moveTo(60,230);ctx.bezierCurveTo(55,-50,425,-50,420,230);ctx.quadraticCurveTo(240,195,60,230);ctx.fill();ctx.stroke()
+ if(v.placement!=='back'){ctx.beginPath();ctx.moveTo(60,230);ctx.bezierCurveTo(15,370,465,370,420,230);ctx.quadraticCurveTo(240,195,60,230);ctx.fill();ctx.stroke()}
+ ctx.fillStyle=colors[v.thread];ctx.textAlign='center';ctx.font='bold 26px DM,Noto';ctx.fillText(v.text,v.placement==='side'?140:240,138,210);ctx.fillText(v.number,240,177)
+ $('#estimate').textContent=(base[v.sku]+12000+(v.text.length+v.number.length)*1500+(form.querySelector('[type=file]').files.length?25000:0))/1000+' LYD / '+(ar?'قطعة':'unit')
+ };form.oninput=draw;draw()
+}
+

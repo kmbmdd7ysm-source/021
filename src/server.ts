@@ -6,15 +6,17 @@ import sharp from 'sharp'
 import {z} from 'zod'
 import {Secret,TOTP} from 'otpauth'
 import {store} from './store.ts'
-import {all,check,day,hash,id,own,Problem,row,type Dict} from './model.ts'
+import {all,check,day,hash,id,own,Problem,row} from './model.ts'
 import {add,callback,cancel,expire,hold,proof,sign,signed} from './commerce.ts'
 import {home,commerce} from './shop.ts'
 import {context,e,shell,field} from './ui.ts'
 import {extra,action} from './features.ts'
+import bwip from 'bwip-js'
+import {notify,rewards,rotate} from './operations.ts'
 import {office,operate} from './office.ts'
 import QRCode from 'qrcode'
 if(process.env.NODE_ENV==='production')throw Error('Fixture environment only')
-const root='runtime/021'
+const root=process.env.TEST_LAB==='1'?'runtime/test':'runtime/021'
 fs.mkdirSync(root,{recursive:true,mode:0o700})
 function secret(name:string,value:string){
 const f=root+'/'+name
@@ -53,6 +55,15 @@ function session(req:express.Request,res:express.Response){
  res.set('Cache-Control','private, no-store')
  return {u,role:valid?role:'',staff:valid?staff:'',csrf:sign('csrf:'+u,key),options}
 }
+app.get('/barcode/:value',(req,res)=>{
+check(/^\d{6,18}$/.test(req.params.value))
+res.type('svg').send(bwip.toSVG({bcid:'code128',text:req.params.value,includetext:true,height:12}))
+})
+app.get('/community/:code',async(req,res)=>{
+const pic=await tx(d=>{const r=all(d.rows).find(r=>r.link===req.params.code&&r.kind==='submission'&&r.state==='approved'&&r.until>Date.now());check(r&&r.data.rights&&r.data.confirmed)
+const f=d.rows[r.data.media];check(f?.kind==='private'&&f.owner===r.owner&&f.until>Date.now());return f.data.body})
+res.set('Cache-Control','no-store').type('image/webp').send(Buffer.from(pic,'base64'))
+})
 app.get('/private/:id',async(req,res)=>{
 const {u,role}=session(req,res)
 const img=await tx(d=>{const r=d.rows[req.params.id];check(r&&r.until>Date.now()&&(
@@ -74,11 +85,11 @@ app.get('/api/v1/orders/:id',async(req,res)=>{
 app.get(/^\/(en|ar)(?:\/(.*))?$/,async(req,res)=>{
 const {u,csrf,role,staff}=session(req,res),lang=req.params[0],path=req.params[1]||'',q=schema.parse(req.query)
 const body=await tx(d=>{
-expire(d)
+expire(d);rotate(d)
 const c=context(d,u,lang,path,q,csrf,role,staff)
 if(q.src&&/^[a-zA-Z0-9_-]{1,48}$/.test(q.src))c.p.attr=q.src
 if(!path)return home(c)
-if(path==='cv')return role?office(c):shell(c,'Center Vision · 021',c.form('staff',field('otp',c.t('Sandbox authenticator code','رمز التحقق التجريبي')),{},c.t('Continue','متابعة')))
+if(path==='cv')return role?office(c):shell(c,'Center Vision · 021',c.form('staff',field('otp',c.t('Sandbox authenticator code','رمز التحقق التجريبي')),{},c.t('Continue','متابعة'))+c.form('ticket',field('ticket','CV · 021','','password'),{},c.t('Use Center Vision code','استخدم رمز سنتر فيجن')))
 const html=commerce(c)??extra(c)
 if(path.startsWith('product/')&&d.variants[path.slice(8)]&&c.p.personal)c.p.recent=[path.slice(8),...c.p.recent.filter(x=>x!==path.slice(8))].slice(0,4)
 if(html)return html
@@ -97,7 +108,7 @@ app.post('/:lang/do/:action',rateLimit({limit:70,windowMs:60000}),async(req,res)
 const s=session(req,res),{u,role,staff,csrf}=s,lang=String(req.params.lang),act=String(req.params.action)
 check(['ar','en'].includes(lang)&&req.body.csrf===csrf&&req.get('sec-fetch-site')!=='cross-site')
 const file=req.body.photo;delete req.body.photo
-const b=schema.parse(req.body);delete b.csrf
+const b=schema.parse(req.body);delete b.csrf;delete b.media
 check(!b.back||/^[a-zA-Z0-9/?_&=+%.-]*$/.test(b.back))
 const back=b.back||'';delete b.back
 if(act==='staff'||act==='ticket'){
@@ -108,7 +119,7 @@ if(act==='staff'||act==='ticket'){
  const ticket=JSON.parse(Buffer.from(raw,'base64url').toString())
  check(ticket.tenant==='021'&&ticket.exp>Date.now()&&roleSet.has(ticket.role)&&/^[\w-]+$/.test(ticket.sub))
  await tx(d=>{check(!d.cfg['used-'+ticket.nonce]);d.cfg['used-'+ticket.nonce]='1'})
- r=ticket.role;name=ticket.sub;exp=Math.min(exp,ticket.exp)
+ r=ticket.role;name=ticket.sub;exp=Date.now()+5*60000
  }
  res.cookie('cv021staff',[r,name,exp,sign([u,r,name,exp].join(':'),key)].join('.'),{...s.options,sameSite:'strict',maxAge:exp-Date.now()})
  return res.redirect(303,'/'+lang+'/cv')
@@ -116,9 +127,9 @@ if(act==='staff'||act==='ticket'){
 if(act==='exit'){res.clearCookie('cv021staff');return res.redirect(303,'/'+lang+'/')}
 const body=file?await safeImage(file):''
 const dest=await tx(d=>{
-expire(d)
+expire(d);rotate(d)
 const c=context(d,u,lang,back,{},csrf,role,staff),p=c.p
-if(body){const file=row(d,'private',u,{body,role:act==='proof'?'finance':'service'},'private',Date.now()+30*day);b.media=file.id}
+if(body){const file=row(d,'private',u,{body,role:act==='proof'?'finance':'service'},'private',Date.now()+30*day);b.media=file.id;if(b.kind==='submission')file.data.role='marketing'}
 if(act==='cv'){operate(c,b);return back}
 if(act==='like'||act==='compare'){
 check(d.variants[b.sku]);const items=act==='like'?p.likes:p.compare
@@ -148,6 +159,7 @@ const ar=req.path.startsWith('/ar')
 if(!(err instanceof Problem)&&!(err instanceof z.ZodError))console.error('021 request failure',err instanceof Error?err.name:'unknown')
 res.status(400).send(`<!doctype html><html lang="${ar?'ar':'en'}" dir="${ar?'rtl':'ltr'}"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>021</title><link rel="stylesheet" href="/style.css"><main class="page"><h1>${ar?'راجع البيانات':'Check details'}</h1><p>${e(err instanceof Problem?err.message:'Please retry / عاود المحاولة')}</p><a class="btn" href="/${ar?'ar':'en'}/bag">${ar?'السلة':'Bag'}</a> <a href="/">021</a></main></html>`)
 })
-setInterval(()=>tx(d=>expire(d)).catch(()=>console.error('021 worker failed')),30000).unref()
+setInterval(()=>tx(d=>{expire(d);notify(d);rewards(d);rotate(d)}).catch(()=>console.error('021 worker failed')),30000).unref()
+await tx(d=>expire(d))
 app.listen(Number(process.env.PORT||3000),process.env.HOST||'0.0.0.0',()=>console.log('021 isolated sandbox'))
 

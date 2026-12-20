@@ -51,3 +51,20 @@ if(performance.getEntriesByType('navigation')[0]?.type==='back_forward'||session
 for(const a of $$('.lang'))a.onclick=()=>sessionStorage.setItem('021:restore',loc)
 for(const file of ['tools','mirror','office'])if($('[data-'+file+']')) import('/'+file+'.js').catch(()=>message(t('Unavailable. Try the manual options.','جرّب الاختيارات اليدوية.')))
 
+
+for(const file of $$('input[name=photo]')){
+ file.removeAttribute('name')
+ file.onchange=async()=>{
+ const blob=file.files[0]
+ file.form.querySelector('input[type=hidden][name=photo]')?.remove()
+ if(!blob)return
+ if(blob.size>2800000||!/^image\/(png|jpeg|webp)$/.test(blob.type)){file.value='';message(t('Use a smaller JPEG, PNG or WebP.','اختار صورة أصغر.'));return}
+ const reader=new FileReader(),node=document.createElement('input')
+ node.type='hidden';node.name='photo';file.form.append(node)
+ const btn=file.form.querySelector('button');btn.disabled=true
+ reader.onload=()=>{node.value=reader.result;btn.disabled=false}
+ reader.onerror=()=>{file.value='';btn.disabled=false}
+ reader.readAsDataURL(blob)
+ }
+}
+

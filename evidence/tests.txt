@@ -1,0 +1,37 @@
+
+> test
+> node --test test/*.test.ts
+
+5 grounded query samples · ms 1.8393920000000037 external model calls 0
+✔ F01, F15 | chart boundary, inches, known, no chart and fit memory (13.056752ms)
+✔ F21 | dialect, natural ceiling, mixed and typo; F17 triple facets (3.910813ms)
+✔ F03 | Finder stock first, case, private quote expiry and reprice (4.836567ms)
+✔ F04 F22 F23 F24 F25 | rank, total budget, wardrobe and deletion (1.137684ms)
+✔ F05 F47 | embroidery limits, team sizes and proof approvals (1.929317ms)
+✔ F06 F09 F29 F32 F40 | fulfillment, numbered passport, scoped QR, annual share and revoke (11.928332ms)
+✔ F07 | gift size swap, private destination and expiration (1.796637ms)
+✔ F08 F11 F12 F13 | compare two matching views, like, undo, opt out (1.422192ms)
+✔ F14 F33 | moderation and removal require consent (0.708367ms)
+✔ F16 F39 | ballot dedup, revocation and expired week (0.66363ms)
+✔ F19 | target threshold, consent, dedup and quiet hours (0.676349ms)
+✔ F20 F31 | compatible two pack, real saving and Black eligibility (0.714967ms)
+✔ F26 F49 | service authorization, private packing order confirmation, expiry (2.020083ms)
+✔ F27 | permission denials, bulk count preview and drift evidence (1.157083ms)
+✔ F36 F37 F38 F41 F42 | codes, caps, self-referral, held commission and return (8.205553ms)
+✔ F43 F44 F45 F46 | material guide, prototype capacity and intake gate (1.389824ms)
+✔ CV CMS invalid links, schedule, rollback, barcode shift and close (0.717261ms)
+✔ two lots and landed costs, split advance, fulfillment, return, settlement (2.119213ms)
+✔ F18 | serializable PostgreSQL last unit and cross-tenant isolation (3254.542892ms)
+✔ stale quote, unavailable size, COD zone, duplicate tab submission, secure ownership (2.409065ms)
+✔ abandon, late signed event, duplicate and out-of-order reversal prevention (2.453263ms)
+✔ transfer review, rejected deposit, duplicate digest, cart preserved (0.936441ms)
+✔ F48 | split parcel, partial cancel, return exchange, F10 reversal, failed refund retry (1.907524ms)
+✔ COD settlement and append-only corrections (0.875789ms)
+ℹ tests 24
+ℹ suites 0
+ℹ pass 24
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3488.091968

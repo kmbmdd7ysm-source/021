@@ -1,5 +1,185 @@
-import {shell,type Ctx} from './ui.ts'
-import {check,type Dict} from './model.ts'
-export function extra(c:Ctx){const {path,grid,models,t}=c;if(['shop','new','ready'].includes(path))return shell(c,t('Shop','تسوّق'),grid(models))}
-export function action(_c:Ctx,_act:string,_b:Dict<string>,_back:string):string{check(false)}
+import {all,check,day,own,row,shades,stock,taxonomy,type Dict,type Variant} from './model.ts'
+import {fit,measure,search,rank,customize,share,resolve,vote,issueGift,claim,access} from './discovery.ts'
+import {points,tier,add} from './commerce.ts'
+import {shell,e,field,select,tick,fold,img,icon,icons,styles,type Ctx} from './ui.ts'
+import {stories} from './stories.ts'
+export function extra(c:Ctx){
+const {t,d,u,path,q,p,form,a,name,grid,models,variants,money,color,lang,state}=c
+const [page,code]=path.split('/'),show=(title:string,html:string)=>shell(c,title,html)
+const mine=all(d.rows).filter(r=>r.owner===u)
+const orders=all(d.orders).filter(o=>o.owner===u)
+const passes=mine.filter(r=>r.kind==='passport'),owned=passes.filter(r=>r.state==='owned')
+const options=(arr:Variant[])=>Object.fromEntries(arr.map(v=>[v.id,[v.name[c.L],color(v.crown),v.size].join(' · ')]))
+const cNames=Object.fromEntries(Object.keys(shades).map(x=>[x,color(x)]))
+const any=t('Any','الكل'),choose=t('Choose','اختار')
+const styleList=Object.fromEntries(taxonomy.styles.map(x=>[x,t(x,styles[x])]))
+const sel=(k:string,label:string,items:Dict<string>)=>select(k,label,{'':any,...items},q[k])
+const stylesField=sel('style',t('Style','النوع'),styleList)
+const colors=sel('color',t('Color','اللون'),cNames)
+const budget=field('budget',t('Budget · LYD','الميزانية · د.ل'),q.budget,'number','min="1"')
+const occasion=sel('occasion',t('Occasion','المناسبة'),{court:t('On court','الملعب'),travel:t('Travel','سفر'),daily:t('Everyday','يومي')})
+const find=a('finder',t('Ask Finder','اسألنا على كاب'),'chip')
+const browse=a('shop',t('Browse caps','تسوّق الكابات'),'chip')
+const upload=field('photo',t('Private image · max 2.8 MB','صورة خاصة · حد 2.8 ميغا'),'','file','accept="image/png,image/webp,image/jpeg"')+tick('rights',t('I can share this image for review for 30 days.','نوافق على مراجعة صورتي لمدة 30 يوم وعندي حق استخدامها.'))
+const empty=t('Nothing saved yet.','ما حفظتش شي توا.')
+const filter=`<div class="filters">${field('q',t('Search','ابحث'),q.q,'search','maxlength="140"')}${stylesField}${sel('crown',t('Crown','التاج'),cNames)}${sel('thread',t('Embroidery','التطريز'),cNames)}${sel('brim',t('Brim','الحافة'),cNames)}${field('min',t('From · LYD','من · د.ل'),q.min,'number','min="0"')}${field('max',t('Up to · LYD','إلى · د.ل'),q.max,'number','min="0"')}${select('sort',t('Sort','الترتيب'),{new:t('Newest','الأحدث'),low:t('Lowest price','الأرخص'),high:t('Highest price','الأغلى')},q.sort)}
+${tick('ready',t('Ready now','متوفر توا'),!!q.ready)}${tick('pre',t('Pre-order','طلب مسبق'),!!q.pre)}${p.cm?tick('fit',t('My size','مقاسي'),!!q.fit):a('fit',t('Find my fit','اعرف مقاسي'))}
+${sel('collection',t('Collection','التشكيلة'),{Coast:t('Coast','الساحل'),'After Hours':t('After Hours','بعد الدوام')})}</div>`
+if(['shop','new','search','ready','color','styles','collections','brands','teams'].includes(page)){
+const title:Dict<string>={shop:t('Shop','المتجر'),new:t('New Arrivals','وصل حديثاً'),search:t('Search','بحث'),ready:t('Ready to ship','جاهز للشحن'),color:t('Color Room','غرفة الألوان'),styles:t('By style','حسب النوع'),collections:t('Collections','التشكيلات'),brands:t('Brands','الماركات'),teams:t('Teams','الفرق')}
+const links=page==='collections'?['Coast','After Hours'].map(x=>a('shop?collection='+encodeURIComponent(x),x,'chip')).join(''):page==='styles'?Object.entries(styleList).map(([k,v])=>a('shop?style='+encodeURIComponent(k),v,'chip')).join(''):''
+if(page==='teams'||page==='brands')return show(title[page],'<p>'+t('Sourcing requests only. No affiliation or stock implied.','للطلب الخاص بس. التوفر يحتاج تأكيد.')+'</p><div class="row">'+(page==='teams'?taxonomy.teams:taxonomy.brands.concat(taxonomy.models)).map(k=>a('finder?q='+encodeURIComponent(k),k,'chip')).join('')+'</div>')
+const results=search(d,p,{sort:page==='new'?'new':'',...q,...page==='ready'?{ready:'1'}:{}})
+if(page==='search'&&q.q&&p.personal)row(d,'search',u,{matches:String(results.length),q:q.q.slice(0,96).replace(/\d{6,}/g,'…')},results.length?'match':'miss',Date.now()+30*day)
+const offset=Math.max(0,+q.offset||0)
+const jump=(n:number)=>a(page+'?'+new URLSearchParams({...q,offset:String(n)}),n>offset?t('Next','التالي'):t('Previous','السابق'),'chip')
+return show(title[page],`<div class="row">${links}${page==='color'?Object.keys(shades).map((x,i)=>a('color?crown='+encodeURIComponent(x),'<i class="sw s'+i+'"></i>'+color(x),'chip')).join(''):''}</div>
+<div data-tools class="between"><form class="refine">${fold(t('Filters & sort','تصفية وترتيب'),filter+'<button class="btn">'+t('Apply','تطبيق')+'</button> '+a(page,t('Clear','مسح')),page==='color'||page==='search')}</form><div class="row">${[t('Gallery','معرض'),t('Grid','شبكة'),t('Compact','مصغّر')].map((s,i)=>`<button data-layout="${i}">${s}</button>`).join('')}</div></div>
+<p>${results.length} ${t('styles','موديلات')} · ${t('Test catalog','كتالوج تجريبي')}</p>${grid(results.slice(offset,offset+8))}
+<div class="row">${offset?jump(offset-8):''}${results.length>offset+8?jump(offset+8):''}${!results.length?a('shop',t('Remove all constraints','إلغاء القيود'),'chip'):''}${find}${a('visual',t('Search by image','بحث بالصورة'),'chip')}</div>`)
+}
+if(page==='fit'){
+const matches=variants.filter(v=>fit(v,p.cm,p.feedback[v.model])&&(!q.model||q.model===v.model))
+return show(t('021 Fit','مقاسك مع 021'),`<div class="duo start"><div><p>${t('Measure level around the head just above both ears. Between sizes? Try both. Studio chart 1.0 only.','قيس محيط راسك فوق الأذنين بشوية. بين مقاسين؟ جرّب الاثنين. جدول تجريبي 1.0 فقط.')}</p>${form('fit',field('cm',t('Circumference','المحيط'),String(p.cm||''),'number','step=".01" min="1"')+select('unit',t('Unit','الوحدة'),['cm','in'])+select('known',t('Or a size you own','أو مقاس عندك'),{'':'—',...options(variants.filter(v=>v.size!=='OS'))}),{},t('Recommend','اعرف مقاسي'))}</div><div>${p.cm?'<b>'+p.cm+' cm</b>'+grid(matches)+a('shop?fit=yes',t('Shop my size','تسوّق مقاسي'),'btn'):''}</div></div>`)
+}
+if(page==='compare'){
+ const list=p.compare.map(k=>d.variants[k])
+ const attrs=[['style','Silhouette','الشكل'],['fit','Fit','المقاس'],['height','Crown','التاج'],['curve','Brim','الحافة'],['material','Fabric','الخامة']]
+ return show(t('Side by side','قارن'),`<div data-tools class="row"><button data-view="0">${t('Front','الأمام')}</button><button data-view="1">${t('Back','الخلف')}</button>${browse}</div><div class="comparison">${list.map(v=>'<div>'+img(v.media[0],name(v),'sync')+'<h3>'+name(v)+'</h3>'+attrs.map(([k,en,ar])=>'<p>'+t(en,ar)+'<br><b>'+e(v[k as keyof Variant])+'</b></p>').join('')+money(v.price.LYD)+'<p>'+state(v)+'</p>'+a('product/'+v.id,t('Details','التفاصيل'))+form('compare','',{sku:v.id},icon('close',t('Remove','احذف')),'')+'</div>').join('')}</div><p>${t('Fitted has a fixed circumference. Adjustable and snapback allow fine tuning. Select two or three from product pages.','المقاس الثابت ما يتعدّلش. السناب باك يتوسّع ويتضيّق. اختار اثنين أو ثلاثة من صفحة المنتج.')}</p>`)
+}
+if(['discover','favorites','account','club','orders-more'].includes(page)){
+ const links=(ls:string[][])=>'<div class="row">'+ls.map(([k,en,ar])=>a(k,t(en,ar),'chip')).join('')+'</div>'
+ if(page==='discover'){
+ const v=models.find(x=>stock(x)&&!p.passes.includes(x.id)&&!p.likes.includes(x.id))
+ return show(t('Discover','اكتشف'),links([['color','Color Room','غرفة الألوان'],['stylist','Stylist','منسّقك'],['match','Match','نسّق'],['visual','Visual search','بحث بصري'],['compare','Compare','قارن'],['advisor','Gift advisor','هدايا'],['battle','Style battle','التصويت']])+`<div data-tools class="focus">${v?c.card(v)+['pass','save'].map((act,i)=>form('taste','',{sku:v.id,act},i?t('Like','عجبني'):t('Pass','تخطّي'),'chip '+act)).join(''):browse}${form('taste','',{act:'undo'},t('Undo','تراجع'),'chip')}</div>${p.likes.length+p.passes.length>=3?'<h2>'+t('For you','ليك')+'</h2>'+grid(rank(d,p,{})):''}`)
+ }
+ const shared=mine.filter(r=>['vote','collection','year','referral'].includes(r.kind)&&r.state!=='revoked').map(r=>a('shared/'+r.link+'?kind='+r.kind,e(r.kind)+' ↗','chip')+form('remove','',{key:r.id},t('Revoke','إلغاء المشاركة'),'chip')).join('')
+ if(page==='favorites')return show(t('Favorites','المفضلة'),grid(p.likes.map(k=>d.variants[k]))+`<h2>${t('Ask your friends','اسأل أصحابك')}</h2>${p.likes.length>=2?form('share','',{kind:'vote'},t('Create a 7-day poll','تصويت لمدة أسبوع')):t('Save at least two.','احفظ اثنين على الأقل.')}${shared}
+<h2>${t('Price watch','مراقبة السعر')}</h2>${form('watch',select('sku',choose,options(variants))+select('currency',t('Currency','العملة'),['LYD','USD'])+field('value',t('Target','الهدف'),'','number','min="0.001" step="0.001" required')+tick('consent',t('Notify me once','نبّهني مرة وحدة'),false,true),{},t('Watch','راقب السعر'))}${mine.filter(r=>r.kind==='watch').map(r=>e(r.data.sku)+' '+r.state+form('remove','',{key:r.id},t('Stop','إيقاف'),'chip')).join('')}`)
+ const levels=['Member','Insider','VIP','021 Black']
+ if(page==='club')return show('021 Club','<h2>'+levels[tier(d,u)]+' · '+points(d,u)+'</h2>'+d.cfg.tiers.split(',').map((n,i)=>'<p>'+levels[i]+' · '+n+' +</p>').join('')+(p.member?t('Joined','مشترك'):form('join','',{},t('Join free in sandbox','اشترك في التجربة')))+links([['account','My collection','مجموعتي'],['drops','Secret drops','الإصدارات الخاصة'],['hunt','The 021 Hunt','تحدّي 021']])+form('share','',{kind:'referral'},t('Create referral','رابط دعوة'),'chip')+shared)
+ const gaps=Object.keys(shades).filter(k=>!owned.some(r=>d.variants[r.data.sku].crown===k))
+ return show(t('Private Room','مساحتك'),links([['orders','Orders','طلباتي'],['favorites','Favorites','المفضلة'],['fit','Fit','مقاسي'],['wardrobe','Wardrobe','خزانتي'],['club','Club','النادي'],['support','Support','الدعم'],['drops','Drops','إصدارات']])+
+ fold(t('Preferences','تفضيلاتي'),form('settings',field('address',t('Saved address','عنوان محفوظ'),p.address,'text','')+field('birthday',t('Birthday · optional','عيد الميلاد · اختياري'),p.birthday,'date','')+tick('personal',t('Personalize','تخصيص'),p.personal)+tick('consent',t('Updates','التحديثات'),p.consent),{},t('Save','احفظ'))+form('reset','',{},t('Clear preferences','مسح التفضيلات'),'chip'))+
+ '<h2>'+t('My 021','مجموعتي')+'</h2>'+ (passes.length?passes.map(r=>{const v=d.variants[r.data.sku];return fold('#'+r.data.card+' · '+name(v)+' · '+r.state,a('passport/'+r.link,img('/qr/'+r.link,'QR'),'qr')+form('memory',select('feel',t('Fit','الراحة'),{'0':t('Just right','مناسب'),'1':t('Tight','ضيّق'),'-1':t('Loose','واسع')}),{key:r.id},t('Remember','احفظ'))+form('review',field('text',t('Review','رأيك')),{key:r.id},t('Submit review','إرسال التقييم'))+(r.state!=='returned'?form('ownership','',{key:r.id},t('Change ownership','تعديل الملكية'),'chip'):''))}).join(''):empty)+
+ '<p>'+t('Missing colors','الألوان الناقصة')+' · '+gaps.map(color).join(' / ')+'</p>'+ (owned.length?['collection','year'].map(kind=>form('share',owned.map(r=>tick('item'+r.id,name(d.variants[r.data.sku]),true)).join(''),{kind},kind==='year'?t('Share Year in Style','شارك ملخّص السنة'):t('Share collection','شارك المجموعة'))).join(''):'')+shared+
+ '<h2>'+t('Your requests','طلبات الخدمة')+'</h2>'+mine.filter(r=>['finder','custom','team','support','reminder','waitlist','exchange','restore'].includes(r.kind)).map(r=>fold(e(r.kind)+' · '+r.state,e(r.data.text||'')+' '+e(r.data.response||'')+(r.state==='quoted'?a('quote/'+r.link,t('Review quote','راجع العرض'),'btn'):'')+(r.state==='proof'?form('approve','',{key:r.id},t('Approve proof','موافقة')):''))).join('')+(p.personal?'<h2>'+t('For your size','لمقاسك')+'</h2>'+grid(rank(d,p,{}))+grid(p.recent.map(k=>d.variants[k])):''))
+}
+if(page==='shared'||page==='battle'){
+ const kind=page==='battle'?'battle':q.kind
+ check(['battle','vote','collection','year','referral'].includes(kind))
+ const r=page==='battle'?all(d.rows).find(x=>x.kind==='battle'&&x.until>Date.now()):resolve(d,code,kind)
+ if(!r)return show(t('Style Battle','تحدي الستايل'),t('Voting is closed.','التصويت مسكّر.'))
+ const items=r.data.skus.split(',').map(x=>d.variants[x]).filter(Boolean)
+ const voted=all(d.rows).some(x=>x.kind==='ballot'&&x.data.poll===r.id&&x.owner===u)
+ return show(kind==='year'?t('Year in Style','سنتك مع 021'):kind==='battle'?'Style Battle':t('Shared selection','اختيارات مشتركة'),(kind==='referral'?r.owner!==u?form('refer','',{code},t('Accept referral','قبول الدعوة')):t('Copy this private URL.','انسخ الرابط الخاص.'):`<p>${items.length} · ${items.map(x=>[name(x),color(x.crown),e(x.team)].join(' ')).join(' / ')}</p><div class="grid">${items.map(v=>'<div>'+c.card(v)+(['vote','battle'].includes(kind)?'<strong>'+all(d.rows).filter(x=>x.data.poll===r.id&&x.data.sku===v.id).length+'</strong> '+(!voted&&r.owner!==u?form('vote','',{code:r.link,sku:v.id,kind},t('Vote','صوّت'),'chip'):''):'')+'</div>').join('')}</div>`)+(kind==='vote'?'<div data-tools data-poll></div>':''))
+}
+if(page==='passport'){
+ const r=resolve(d,code,'passport'),v=d.variants[r.data.sku],o=d.orders[r.data.order]
+ return show('021 Passport','#'+r.data.card+' · '+new Date(r.at).toLocaleDateString(lang)+'<p>'+e(v.care[c.L])+'</p>'+t('A QR alone cannot establish authenticity.','الرمز بروحه ما يثبتش الأصالة.')+grid([v])+a('club','021 Club','chip')+(r.owner===u?a('order/'+o.id,t('Receipt and reorder','الإيصال وإعادة الطلب'),'btn')+a('returns?order='+o.id,t('Exchange','تبديل'),'chip')+a('account',t('Collection','مجموعتي'),'chip'):''))
+}
+if(page==='gift'){
+const eligible=orders.filter(o=>o.wrap==='gift'&&o.pay==='paid'&&!mine.some(r=>r.kind==='gift'&&r.data.order===o.id))
+if(code){const r=resolve(d,code,'gift'),v=d.variants[r.data.sku]
+ return show(t('A gift for you','هدية ليك'),'<p>'+e(r.data.message)+'</p>'+img(v.media[0],name(v),'focus')+(r.state==='waiting'?form('claim',select('sku',choose,options(variants.filter(x=>x.model===v.model&&(x.available>0||x===v))))+select('city',t('City','المدينة'),all(d.routes).filter(x=>x.active&&x.currency===d.orders[r.data.order].currency).map(x=>x.city))+field('address',t('Your private address','عنوانك الخاص'))+field('phone',t('Phone','الهاتف')),{code},t('Accept gift','قبول الهدية')):e(r.state)))}
+return show(t('Gift','هدية'),'<p>'+t('Choose gift wrap and pay for one style in full. Use your billing address. Share a private link valid for 14 days. We hold dispatch for size, address and shipping differences.','اختار تغليف هدية وادفع كامل قيمة موديل واحد. اكتب عنوانك وشارك رابط خاص صالح لأسبوعين. الشحن بعد تأكيد المقاس والعنوان وفرق التوصيل.')+'</p>'+a('bag',t('Bag','السلة'),'chip')+eligible.map(o=>form('gift',field('message',t('Gift message','رسالة الهدية')),{order:o.id},o.id)).join('')+mine.filter(r=>r.kind==='gift').map(r=>a('gift/'+r.link,e(r.state)+' ↗','chip')).join(''))
+}
+if(page==='mirror'){
+ const v=d.variants[code]||models[0]
+ return show(t('Mirror','المراية'),`<div data-mirror class="duo"><div><video hidden playsinline muted></video><canvas width="640" height="480" hidden></canvas>${img(v.media[2]||models[0].media[2],t('Studio example','مثال تجريبي'),'portrait example')}</div><div class="stack"><p>${t('Style preview only. Two prepared silhouettes. Camera stays on your device. Use the slider to align the temples. No size measurement.','جرّب الشكل بس. الكاميرا على جهازك. عدّل العرض لين تضبطه على الصدغين. التجربة ما تقيسش المقاس.')}</p>${select('cap',choose,{'0':'Meridian','1':'Field Club','2':'Meridian Blue'})}${field('width',t('Calibrate width','ضبط العرض'),'112','range','min="80" max="145"')}<button class="btn" data-start>${t('Allow camera','شغّل الكاميرا')}</button><p role="status" id="cameraState"></p><div hidden id="capture"><button data-stop>${t('Stop','وقّف')}</button><button data-snap>${t('Capture','صوّر')}</button><button data-share>${t('Share latest','شارك الأخيرة')}</button></div><div class="comparison" id="shots"></div>${a('compare',t('Compare stills','قارن الصور'),'chip')}</div></div>`)
+}
+if(['match','visual','wardrobe','stylist','advisor','finder'].includes(page)){
+ const title:Dict<string>={match:t('Match','نسّق'),visual:t('Visual search','بحث بالصورة'),wardrobe:t('Wardrobe','خزانتي'),stylist:t('AI Stylist','منسّقك'),advisor:t('Gift advisor','مستشار الهدايا'),finder:t('Finder','دور على كاب')}
+ const pool=page==='finder'?search(d,p,q).filter(stock):rank(d,p,q,page==='stylist')
+ const image=['match','visual','wardrobe','finder'].includes(page)?`<div data-tools class="stack"><p>${t('Choose a photo to process locally. Drag over one item to sample its palette, then correct the color below.','اختار صورة للتحليل على جهازك. حدّد القطعة بالسحب وعدّل اللون تحت.')}</p>${field('local',t('Local image','صورة على جهازك'),'','file','accept="image/png,image/jpeg,image/webp"')}<canvas width="500" height="300" hidden></canvas><output id="palette"></output></div>`:''
+ const fields=colors+stylesField+occasion+budget+(page==='advisor'?field('age',t('Age group','الفئة العمرية'),'','text','')+sel('team',t('Team','الفريق'),Object.fromEntries(taxonomy.teams.map(x=>[x,x]))):'')+(page==='finder'?field('q',t('Model or search','الموديل أو الوصف'),q.q,'search',''):'')
+ const results=page==='visual'?'<h3>'+t('Possible matches · color only, unverified','تطابق محتمل حسب اللون فقط')+'</h3>'+grid(pool.filter(v=>v.crown===q.color))+'<h3>'+t('Similar','شبيه')+'</h3>'+grid(pool.filter(v=>v.crown!==q.color)):grid(pool)+pool.map(v=>'<p>'+name(v)+' · '+color(v.crown)+' · '+v.fit+' · '+e(v.material)+' · '+state(v)+'</p>').join('')
+ return show(title[page],`<div class="duo start"><div>${image}<form class="stack">${fields}<button class="btn">${t('Find matches','دور على المناسب')}</button></form></div><div>${results}${page==='advisor'?a('gift',t('Send a gift','ابعث هدية'),'chip'):find}</div></div>`+
+ (page==='finder'?fold(t('Request sourcing','طلب توفير'),form('case',field('text',t('Describe the cap and size','وصف الكاب والمقاس'),q.q)+field('url',t('Reference link','رابط مرجعي'),'','url','')+upload,{kind:'finder'},t('Send to staff','اطلب من الفريق')),true):'')+
+ (page==='wardrobe'?form('wardrobe',field('text',t('Item','القطعة'))+select('shade',choose,cNames,q.color)+tick('consent',t('Save color only for 30 days','احفظ اللون بس لمدة شهر'),false,true),{},t('Save','احفظ'))+mine.filter(r=>r.kind==='wardrobe').map(r=>'<p>'+e(r.data.text)+' · '+color(r.data.shade)+' · '+models.filter(v=>v.crown===r.data.shade||v.brim===r.data.shade).length+'</p>'+a('match?color='+encodeURIComponent(r.data.shade),t('Match this color','نسّق اللون'),'chip')+form('remove','',{key:r.id},t('Delete','امسح'),'chip')).join(''):''))
+}
+if(page==='custom'||page==='team-orders'){
+ const group=page==='team-orders'
+ const inputs=select('sku',t('Base','الموديل'),options(variants.filter(stock)))+select('fabric',t('Fabric','القماش'),cNames)+select('thread',t('Thread','الخيط'),cNames,'cream')+field('text',t('Name','الاسم'),'','text','required maxlength="12"')+field('number',t('Number','الرقم'),'','text','maxlength="2"')+select('placement',t('Placement','المكان'),{front:t('Front','قدّام'),back:t('Back','ورا'),side:t('Side','جنب')})+(group?field('roster',t('Sizes and counts · 56=2,58=3','المقاسات والعدد · 56=2,58=3')):'')+upload
+ return show(t(group?'Team orders':'Custom','تطريز '+(group?'الفرق':'خاص')),`<div data-tools class="duo"><div>${form('case',inputs,{kind:group?'team':'custom'},t('Request proof','اطلب عيّنة'))}</div><div><canvas width="480" height="340" id="design" data-prices="${e(JSON.stringify(Object.fromEntries(variants.map(v=>[v.id,v.price.LYD]))))}"></canvas><output id="estimate"></output></div></div>`)
+}
+if(page==='quote'){
+const r=own(all(d.rows).find(r=>r.link===code),u)
+check(r.state==='quoted'&&r.until>Date.now())
+return show(t('Private quote','عرض خاص'),e(r.data.response)+' · '+e(r.data.amount)+' LYD '+form('accept',tick('confirmed',t('Approve this revision','موافق على النسخة هذي'),false,true),{key:r.id,version:r.data.version},t('Approve and continue','وافق وكمّل')))
+}
+if(page==='showcase')return show('021 · UI',icons.map(k=>icon(k,k)).join(' ')+grid(models.slice(0,4))+'<button class="btn" disabled>021</button><button class="chip active">021</button>')
+return stories(c,upload)
+}
 
+
+export function action(c:Ctx,act:string,b:Dict<string>,back:string):string{
+const {d,p,u}=c,k=b.sku,now=Date.now(),mine=all(d.rows).filter(r=>r.owner===u)
+const record=()=>own(d.rows[b.key],u)
+if(b.media)check(b.rights&&own(d.rows[b.media],u).kind==='private')
+switch(act){
+case 'fit':p.cm=measure(d,b);return back
+case 'join':p.member=true;return 'club'
+case 'taste':{
+const last=mine.filter(x=>x.kind==='taste').sort((a,b)=>b.at-a.at)[0]
+if(b.act==='undo'){if(last){const n=last.data.act==='pass'?'passes':'likes';p[n]=p[n].filter(x=>x!==last.data.sku);delete d.rows[last.id]}}
+else{check(d.variants[k]);const list=b.act==='pass'?p.passes:p.likes;if(!list.includes(k))list.push(k);row(d,'taste',u,{sku:k,act:b.act})}
+return 'discover'}
+case 'settings':p.personal=!!b.personal;p.consent=!!b.consent;p.address=b.address;p.birthday=b.birthday;if(!p.consent)for(const r of mine)if(['reminder','waitlist','watch'].includes(r.kind))r.state='revoked';return 'account'
+case 'reset':Object.assign(p,{personal:false,consent:false,feedback:{},recent:[],likes:[],passes:[],cm:0,birthday:'',address:'',phone:''});for(const r of mine)if(['taste','wardrobe','watch','reminder','search','waitlist'].includes(r.kind))delete d.rows[r.id];return 'account'
+case 'remind':case 'waitlist':
+if(k)check(d.variants[k])
+if(act==='waitlist')check(b.consent&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email))
+p.consent=true;row(d,act==='remind'?'reminder':'waitlist',u,{sku:k||'',email:b.email||''},'active',now+90*day);return 'account'
+case 'watch':{
+check(d.variants[k]&&b.consent&&['LYD','USD'].includes(b.currency))
+const target=Math.round(+b.value*(b.currency==='USD'?100:1000))
+check(target>0&&target<d.variants[k].price[b.currency as 'LYD'|'USD'])
+p.consent=true;row(d,'watch',u,{sku:k,target:String(target),currency:b.currency},'active');return back}
+case 'wardrobe':check(shades[b.shade]&&b.consent);row(d,'wardrobe',u,{shade:b.shade,text:b.text},'saved',now+30*day);return back
+case 'share':{
+const items=mine.filter(r=>r.kind==='passport'&&r.state==='owned'&&b['item'+r.id]&&(b.kind!=='year'||now-r.at<365*day)).map(r=>r.data.sku)
+const r=share(d,u,b.kind,b.kind==='vote'?p.likes.slice(0,6):items)
+return 'shared/'+r.link+'?kind='+b.kind}
+case 'remove':{
+const r=record();check(['vote','collection','year','referral','watch','wardrobe','submission','private'].includes(r.kind))
+if(['wardrobe','private','submission'].includes(r.kind)){if(r.kind==='submission'&&r.data.media)delete d.rows[r.data.media];delete d.rows[r.id]}else r.state='revoked'
+return back}
+case 'memory':case 'ownership':case 'review':{
+const r=record();check(r.kind==='passport'&&r.state!=='returned')
+if(act==='memory'){check(['0','1','-1'].includes(b.feel));p.feedback[d.variants[r.data.sku].model]=+b.feel}
+if(act==='ownership')r.state=r.state==='owned'?'archived':'owned'
+if(act==='review')row(d,'review',u,{sku:r.data.sku,text:b.text},'moderation')
+return 'account'}
+case 'vote':check(['vote','battle'].includes(b.kind));vote(d,u,b.code,k,b.kind);return back
+case 'refer':{const r=resolve(d,b.code,'referral');check(r.owner!==u&&!p.ref&&!all(d.orders).some(x=>x.owner===u));p.ref=r.owner;p.attr=r.id;return 'club'}
+case 'access':access(d,u,b.code,b.kind);return 'account'
+case 'gift':issueGift(d,u,b.order,b.message);return back
+case 'claim':claim(d,u,b);return back
+case 'case':{
+const kind=b.kind;check(['finder','custom','team','support','submission','restore'].includes(kind)&&b.text)
+if(b.url)check(/^https:\/\/[a-z0-9.-]+\//i.test(b.url))
+if(b.order)own(d.orders[b.order],u)
+if(kind==='support')check(b.confirmed&&(b.request==='question'||b.order))
+if(kind==='submission')check(b.confirmed&&b.media&&b.rights&&b.credit&&d.variants[k])
+if(kind==='restore')check(d.cfg.trained==='sandbox'&&b.media&&b.confirmed)
+const data:Dict<string>={}
+for(const f of ['text','request','order','url','media','sku','fabric','thread','placement','number','roster','rights','credit','location','confirmed'])if(b[f])data[f]=b[f]
+if(kind==='custom'||kind==='team'){
+ const amount=customize(d,b)
+ let qty=1
+ if(kind==='team'){check(/^((5[68]|60|OS)=[1-9]\d{0,2},)*(5[68]|60|OS)=[1-9]\d{0,2}$/.test(b.roster));qty=b.roster.split(',').reduce((s,x)=>s+Number(x.split('=')[1]),0);check(qty>=2)}
+ data.estimate=String(qty*amount)
+}
+row(d,kind,u,data,kind==='submission'?'moderation':'open',kind==='submission'?now+30*day:0)
+return 'account'}
+case 'approve':case 'accept':{
+const r=record()
+if(act==='approve'){check(r.kind==='custom'&&r.state==='proof');r.state='approved'}
+else{check(b.confirmed&&r.state==='quoted'&&r.until>now&&r.data.version===b.version)
+ if(r.kind==='finder'){check(+r.data.amount*1000===d.variants[r.data.sku].price.LYD);add(d,u,r.data.sku,1);r.state='accepted';return 'bag'}
+ r.state='approved'
+}return 'account'}
+default:check(false)
+}
+}

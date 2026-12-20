@@ -1,0 +1,97 @@
+import {all,check,day,get,hash,row,shades,stock,taxonomy,type Data,type Dict,type Profile,type Variant} from './model.ts'
+export function fit(v:Variant,cm:number,preference=0){
+ if(!v.chart||v.cm.length!==2||!cm)return false
+ const n=cm+Math.sign(preference)*.6
+ return n>=v.cm[0]&&n<=v.cm[1]
+}
+export function measure(d:Data,b:Dict<string>){
+ const known=d.variants[b.known]
+ if(b.known)check(known?.chart&&known.size!=='OS','Unknown chart / جدول غير معروف')
+ const cm=b.known?+known.size:+b.cm*(b.unit==='in'?2.54:1)
+ check(cm>=40&&cm<=80)
+ return Math.round(cm*100)/100
+}
+const normalize=(s:string)=>s.toLowerCase().replace(/[٠-٩]/g,c=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(c))).replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/[\u064b-\u065f]/g,'')
+function near(a:string,b:string){
+ if(a===b)return true
+ if(Math.abs(a.length-b.length)>1||a.length<4)return false
+ for(let i=0;i<a.length;i++)if(a[i]!==b[i])return [a.slice(i+1),a.slice(i)].includes(b.slice(i+1))||a.slice(i+1)===b.slice(i)||a[i]+a[i+1]===b[i+1]+b[i]&&a.slice(i+2)===b.slice(i+2)
+ return true
+}
+export function parseQuery(q:string){
+const x=normalize(q),has=(re:RegExp)=>re.test(x)
+const color=has(/كحل(?!ي)|اسود|black|blk/)?'washed black':has(/كحلي|navy|navvy/)?'navy':has(/اخضر|green/)?'forest':has(/ابيض|white|ivory/)&&!has(/شعار|logo|star/)?'cream':Object.keys(shades).find(k=>x.includes(k)||x.includes(normalize(shades[k][1])))
+const style=has(/شبك/)?'Trucker':has(/ثابت/)?'Fitted':taxonomy.styles.find(k=>x.includes(k.toLowerCase()))
+const max=x.match(/(?:فوق|تحت|اقل من|under|below|max|up to|within|≤)\s*(\d+)/)?.[1]||x.match(/(\d+)\s*(?:دينار|lyd)/)?.[1]
+return {color,style,max,ready:has(/توا|متوفر|موجود|ready|in stock|now/),light:has(/ابيض|white|cream/)&&has(/شعار|logo|star/),small:has(/صغير|small/),front:has(/قدام|front/)}
+}
+export function search(d:Data,p:Profile,q:Dict<string>){
+const raw=q.q||'',x=parseQuery(raw),terms=normalize(raw).split(/\s+/)
+const constraints=Object.values(x).some(Boolean)
+const filtered=all(d.variants).filter(v=>{
+ const tokens=normalize([v.name.join(' '),v.style,v.team,v.material,v.collection,v.id,v.brand,v.crown].join(' ')).split(' ')
+ const hit=!raw||constraints||terms.some(a=>a.length>=2&&tokens.some(b=>b.includes(a)||near(a,b)))||/^(كاب|طاقيه|caps?|قبعه)$/.test(terms[0])
+ return hit&&(!x.color||x.color===v.crown)&&(!x.style||x.style===v.style)&&(!x.light||v.thread==='cream')&&(!(x.small||x.front)||['C1','C2','C3','C4','C9'].includes(v.model))&&(!x.max||v.price.LYD<=+x.max*1000)&&(!(x.ready||q.ready)||v.mode==='ready'&&stock(v)>0)&&(!q.pre||v.mode==='pre'&&stock(v)>0)&&(!q.min||v.price.LYD>=+q.min*1000)&&(!q.max||v.price.LYD<=+q.max*1000)&&(!q.fit||fit(v,p.cm,p.feedback[v.model]))&&['style','crown','thread','brim','collection','team','size','brand'].every(k=>!q[k]||v[k as keyof Variant]===q[k])
+})
+const cmp=(a:Variant,b:Variant)=>Number(!stock(a))-Number(!stock(b))||(q.sort==='low'?a.price.LYD-b.price.LYD:q.sort==='high'?b.price.LYD-a.price.LYD:q.sort==='new'?b.model.localeCompare(a.model):a.model.localeCompare(b.model))||a.id.localeCompare(b.id)
+return filtered.sort(cmp).filter((v,i)=>filtered.findIndex(x=>x.model===v.model)===i)
+}
+export function rank(d:Data,p:Profile,q:Dict<string>,totalBudget=false){
+ const budget=q.budget?+q.budget*1000:1e9
+ const taste=p.personal?p.likes.map(k=>d.variants[k]):[]
+ const pool=search(d,p,{style:q.style,team:q.team,fit:p.cm?'yes':''}).filter(v=>stock(v)&&v.price.LYD<=budget)
+ const score=(v:Variant)=>Number(v.mode==='ready')*2+Number(q.color===v.crown)*6+Number(q.color===v.brim)*2+Number(q.color===v.thread)+Number(q.occasion==='court'&&v.height==='High'||q.occasion==='travel'&&v.closure==='Adjustable'||q.occasion==='daily'&&v.material==='Cotton')*3+taste.filter(x=>x.style===v.style||x.crown===v.crown).length
+ let left=budget
+ return pool.sort((a,b)=>score(b)-score(a)).filter(v=>{if(v.price.LYD>left)return false;if(totalBudget)left-=v.price.LYD;return true}).slice(0,3)
+}
+export function customize(d:Data,b:Dict<string>){
+ const v=d.variants[b.sku]
+ check(v&&stock(v)&&shades[b.fabric]&&shades[b.thread]&&/^[\p{L}\d .-]{1,12}$/u.test(b.text)&&/^\d{0,2}$/.test(b.number)&&['side','front','back'].includes(b.placement)&&(!b.media||b.rights)&&b.thread!==b.fabric)
+ const count=Array.from(b.text).length+b.number.length
+ check(count<=(b.placement==='front'?14:9),'Embroidery limit / تجاوزت حد التطريز')
+ return v.price.LYD+12000+count*1500+(b.media?25000:0)
+}
+export function share(d:Data,u:string,kind:string,skus:string[],now=Date.now()){
+ check(['vote','collection','year','referral'].includes(kind)&&skus.every(k=>d.variants[k]))
+ if(kind==='vote')check(skus.length>=2&&skus.length<=6)
+ return row(d,kind,u,{skus:[...new Set(skus)].join(',')},'shared',now+day*(kind==='vote'?7:30))
+}
+export function resolve(d:Data,code:string,kind:string,now=Date.now()){
+ const r=all(d.rows).find(r=>r.link===code&&r.kind===kind)
+ check(r&&(!r.until||now<r.until)&&!['revoked','returned','closed'].includes(r.state),'Link expired / الرابط منتهي')
+ return r
+}
+export function vote(d:Data,u:string,code:string,sku:string,kind='vote'){
+ const r=resolve(d,code,kind)
+ check(r.data.skus.split(',').includes(sku)&&r.owner!==u&&!all(d.rows).some(x=>x.kind==='ballot'&&x.owner===u&&x.data.poll===r.id))
+ row(d,'ballot',u,{poll:r.id,sku},'counted',r.until)
+}
+export function priceChange(d:Data,sku:string,currency:'LYD'|'USD',value:number){
+ const v=d.variants[sku],old=v.price[currency]
+ check(Number.isSafeInteger(value)&&value>0&&value<=1e8)
+ v.price[currency]=value
+ for(const r of all(d.rows))if(r.kind==='watch'&&r.state==='active'&&r.data.sku===sku&&r.data.currency===currency&&old>+r.data.target&&value<=+r.data.target&&get(d,r.owner).consent){
+ row(d,'price',r.owner,{sku,currency,value:String(value)},'queued',0,'jobs');r.state='triggered'
+ }
+}
+export function issueGift(d:Data,u:string,order:string,message:string){
+ const o=d.orders[order]
+ check(o&&o.owner===u&&o.pay==='paid'&&o.wrap==='gift'&&o.lines.length===1&&o.parcels[0].stage==='received'&&!all(d.rows).some(r=>r.data.order===order&&r.kind==='gift'))
+ return row(d,'gift',u,{order,message,sku:o.lines[0].sku},'waiting',Date.now()+14*day)
+}
+export function claim(d:Data,u:string,b:Dict<string>){
+ const r=resolve(d,b.code,'gift'),o=d.orders[r.data.order],l=o.lines[0],v=d.variants[b.sku],route=d.routes[b.city]
+ check(r.state==='waiting'&&o.status==='confirmed'&&o.parcels[0].stage==='received'&&v?.model===d.variants[l.sku].model&&route?.active&&route.currency===o.currency&&b.address.length>=5&&/^\+?\d{9,15}$/.test(b.phone))
+ if(l.sku!==b.sku){check(v.available>=l.qty);const old=d.variants[l.sku];old.allocated-=l.qty;old.available+=l.qty;v.available-=l.qty;v.allocated+=l.qty;l.sku=v.id}
+ const delta=route.rate-o.shipping
+ row(d,'recipient',u,{order:o.id,address:b.address,phone:b.phone,city:b.city,delta:String(delta)},delta?'review':'ready',Date.now()+45*day)
+ r.state=delta?'shipping review':'claimed';r.data.delta=String(delta)
+}
+export function access(d:Data,u:string,code:string,kind:string,at=Date.now()){
+ const r=resolve(d,code,kind,at)
+ check(['drop','hunt','partner','referral'].includes(kind)&&r.owner!==u&&r.state==='approved'&&Number(r.data.starts)<=at&&Number(r.data.limit)>0&&(!r.data.member||get(d,u).member)&&(!r.data.invite||hash(u)===r.data.invite))
+ check(!all(d.rows).some(x=>x.kind==='redemption'&&x.owner===u&&x.data.source===r.id))
+ if(kind==='drop')check(stock(d.variants[r.data.sku])>0)
+ row(d,'redemption',u,{source:r.id,sku:r.data.sku||'',perk:r.data.perk||''},'claimed',r.until);r.data.limit=String(+r.data.limit-1);get(d,u).attr=r.id
+}
+

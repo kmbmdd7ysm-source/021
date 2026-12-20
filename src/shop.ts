@@ -1,6 +1,6 @@
 import {all,check,id,own,stock,type Dict,type Order,type Quote} from './model.ts'
 import {prices,fingerprint,tier} from './commerce.ts'
-import {e,field,fold,hidden,icon,img,select,shell,styles,tick,type Ctx} from './ui.ts'
+import {e,field,fold,icon,img,select,shell,styles,tick,type Ctx} from './ui.ts'
 export function home(c:Ctx){
 const {a,t,ar,d,models,grid,card}=c
 const heading=(label:string,path:string)=>`<div class="between"><h2>${label}</h2>${a(path,t('View all','شوف الكل')+icon('next'),'row')}</div>`
@@ -8,7 +8,7 @@ const line=ar?d.cfg.hero_ar:d.cfg.hero
 return shell(c,t('Cap gallery','معرض الكابات'),`<section class="hero">
 <div class="copy"><div class="eyebrow">${t('Studio collection','تشكيلة الاستوديو')} <span></span> 01</div>
 <h1>${line==='IT’S ALWAYS 021.'?'IT’S <br>ALWAYS <br>021.':e(line)}</h1>
-${a('shop',t('Shop Now','تسوّق توا')+icon('next'),'btn')}</div>
+${a(d.cfg.link||'shop',t('Shop Now','تسوّق توا')+icon('next'),'btn')}</div>
 <div class="show"><img id="hero" src="/p/hero.webp" srcset="/p/hero-sm.webp 768w,/p/hero.webp 1536w" sizes="(max-width:700px) 95vw,55vw" fetchpriority="high" width="1536" height="1024" alt="${t('Navy Meridian cap','كاب ميريديان كحلي')}">
 <div class="row switch"><button data-frame="-1" aria-label="${t('Previous view','السابقة')}">${icon('prev')}</button><span data-caption>${t('Meridian · Midnight','ميريديان · كحلي')}</span><button data-frame="1" aria-label="${t('Next view','التالية')}">${icon('next')}</button></div></div></section>
 <section>${heading(t('New Arrivals','وصل حديثاً'),'new')}${grid([models[1],models[2],models[3],models[0]])}</section>
@@ -81,7 +81,7 @@ const bank=o.method==='bank',pay=o.status==='holding'||o.pay==='deposit'
 const details={order:o.id}
 return display(t('Order receipt','إيصال الطلب'),`<div class="duo start"><div><bdi>${o.id}</bdi> · ${tr(o.status)} · ${tr(o.pay)}
 ${o.lines.map((l,i)=>'<p>'+name(d.variants[l.sku])+' · '+l.sku+' × '+l.qty+' · '+(l.parcel+1)+'</p>'+(o.status==='confirmed'&&l.phase==='allocated'&&o.lines.length>1?form('cancel','',{...details,index:String(i)},t('Cancel line','ألغِ القطعة'),'chip'):'')).join('')}
-${totals({...o,due:o.paid-o.refunded})}
+${totals({...o,due:Math.max(0,o.due-o.paid+o.refunded)})+'<p>'+t('Collected','المدفوع')+' '+money(o.paid-o.refunded,o.currency)+'</p>'}
 ${pay?bank&&o.status==='holding'?o.receipt?t('Under review','قيد المراجعة'):form('proof',field('photo',t('Private receipt · JPEG or PNG','إيصال خاص'),'','file','required accept="image/jpeg,image/png"'),details,t('Submit for review','أرسل للمراجعة')):`<p>${e(o.method)} · ${t('Sandbox','تجريبي')} · ${money(o.status==='holding'?o.due:o.total-o.paid,o.currency)}</p>${form('sandbox','',details,t('Approve test payment','وافق على الدفع التجريبي'))} ${o.status==='holding'?form('sandbox','',{...details,fail:'1'},t('Test decline','جرّب الرفض'),'chip'):''}`:''}
 ${o.status==='holding'?'<p data-time="'+o.expires+'"></p>':''}
 ${['holding','confirmed'].includes(o.status)&&o.parcels.every(x=>x.stage==='received')?form('cancel','',details,t('Cancel order','إلغاء الطلب'),'chip'):''}
