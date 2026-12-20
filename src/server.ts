@@ -6,7 +6,7 @@ import { edgeAdapter } from './remote.ts'
 import { tap, visiblePhoto } from './field.ts'
 import { visible } from './releases.ts'
 import { payQuote, reselect, settleGift } from './service.ts'
-import { join, merge } from './contracts.ts'
+import { join, merge, backupKey, recover } from './contracts.ts'
 import { pgAdapter } from './pg.ts'
 import express from 'express'
 import helmet from 'helmet'
@@ -16,7 +16,7 @@ import sharp from 'sharp'
 import { z } from 'zod'
 import { Secret, TOTP } from 'otpauth'
 import { store } from './store.ts'
-import { all, check, day, hash, id, own, Problem, row, type Data, type Row } from './model.ts'
+import { all, check, day, format, hash, id, own, Problem, row, type Data, type Row } from './model.ts'
 import { add, callback, cancel, expire, hold, proof, sign, signed } from './commerce.ts'
 import { home, commerce } from './shop.ts'
 import { context, e, shell, field } from './ui.ts'
@@ -25,18 +25,17 @@ import bwip from 'bwip-js'
 import { notify, rewards, rotate } from './operations.ts'
 import { office, operate } from './office.ts'
 import QRCode from 'qrcode'
-const edge = process.env.CV021_EDGE_URL,
-  stage = !!(edge || process.env.CV021_STAGE_URL),
-  hosted = !!process.env.VERCEL
-if (process.env.NODE_ENV === 'production' || hosted)
-  check(
-    hosted && process.env.VERCEL_ENV === 'preview' && edge && !process.env.TEST_LAB,
-    'Private preview only',
-  )
-check(!(edge && process.env.CV021_STAGE_URL))
+import { exportProducts } from './desk.ts'
+import { mode, launchPage } from './environment.ts'
+import { centerAdapter } from './center.ts'
+const { hosted, production, prelaunch, live, center, edge, remote: stage } = mode(process.env)
+const connected = center
+  ? centerAdapter(center, process.env.CV021_SERVICE_SECRET!, live ? 'live' : 'prelaunch')
+  : undefined
 const root = process.env.TEST_LAB === '1' ? 'runtime/test' : 'runtime/021'
 if (!stage) fs.mkdirSync(root, { recursive: true, mode: 0o700 })
 function secret(name: string, value: string) {
+  if (production && !center) return value
   if (stage) {
     const v = name === 'session' ? process.env.CV021_SESSION_SECRET : process.env.CV021_HOOK_SECRET
     check(v && v.length >= 32 && process.env.CV021_SESSION_SECRET !== process.env.CV021_HOOK_SECRET)
@@ -55,11 +54,19 @@ const otp = stage
       label: 'Owner',
       secret: secret('otp', new Secret().base32),
     })
-const gateway = edge ? edgeAdapter(edge, process.env.CV021_STORE_KEY || '', true) : undefined
+const gateway =
+  connected ?? (edge ? edgeAdapter(edge, process.env.CV021_STORE_KEY || '', true) : undefined)
 const database =
   gateway ??
-  (process.env.CV021_STAGE_URL ? pgAdapter(process.env.CV021_STAGE_URL) : await store(root + '/data'))
-const { tx } = database
+  (process.env.CV021_STAGE_URL
+    ? pgAdapter(process.env.CV021_STAGE_URL)
+    : production
+      ? null
+      : await store(root + '/data'))
+async function tx<T>(work: (d: Data) => T) {
+  check(database)
+  return database.tx(work)
+}
 function authorizedImage(select: (d: Data) => Row) {
   return gateway ? gateway.media(select) : tx((d) => select(d).data.body)
 }
@@ -94,7 +101,57 @@ app.use((_req, res, next) => {
     .set('X-Robots-Tag', 'noindex, nofollow')
   next()
 })
-app.use(express.static('public', { maxAge: '1h', index: false }))
+if (!production) app.use(express.static('public', { maxAge: '1h', index: false }))
+else {
+  if (!hosted) app.use(express.static('.deployment', { index: false }))
+  app.use((req, res, next) => {
+    const url = req.path
+    const browsing =
+      connected &&
+      req.method === 'GET' &&
+      req.get('cookie')?.includes('cv021grant=') &&
+      /^\/(ar|en)\/(?:shop|product\/[\w-]+|styles|new|collections|edit|ready|care|contact|story|policies|shipping|brands|teams|search)?\/?$/.test(
+        url,
+      )
+    if (browsing && prelaunch) {
+      res.locals.staffPreview = true
+      return next()
+    }
+    res.set('Cache-Control', 'private, no-store')
+    if (
+      url.startsWith('/p/') ||
+      (prelaunch && url.startsWith('/pack/')) ||
+      /^\/api\/v1\/(events|stripe)/.test(url) ||
+      /\/do\/(sandbox|staff|payquote|gift-difference|hosted)/.test(url)
+    )
+      return res.sendStatus(404)
+    if (
+      req.method === 'POST' &&
+      (req.get('origin') !== process.env.CV021_STOREFRONT_ORIGIN || !req.get('origin'))
+    )
+      return res.sendStatus(403)
+    if (prelaunch) {
+      if (url === '/api/v1/health' && !connected)
+        return res.json({ ready: true, mode: 'prelaunch', connected: false })
+      if (['GET', 'HEAD'].includes(req.method) && /^\/(?:ar|en)?\/?$/.test(url))
+        return res.send(launchPage(url.startsWith('/ar') || url === '/'))
+      if (url === '/robots.txt') return res.type('txt').send('User-agent: *\nDisallow: /')
+      if (
+        !connected ||
+        !(
+          /^\/(en|ar)\/(cv(?:\/(start|finish|products\.json|label\/[\w-]+\/\d+))?|do\/(ticket|exit|cv))\/?$/.test(
+            url,
+          ) ||
+          /^\/(catalog|private|barcode|code|qr)\//.test(url) ||
+          url === '/api/v1/health' ||
+          url === '/robots.txt'
+        )
+      )
+        return res.sendStatus(404)
+    }
+    next()
+  })
+}
 app.get('/robots.txt', (_, res) => res.type('txt').send('User-agent: *\nDisallow: /'))
 app.get('/sitemap.xml', (_, res) =>
   res.type('xml').send('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>'),
@@ -144,7 +201,7 @@ app.post(
   '/api/v1/events',
   express.text({ type: 'application/json', limit: '16kb' }),
   async (req, res) => {
-    check(!testAccount())
+    check(!production && !testAccount())
     signed(req.body, req.get('x-signature') || '', hook)
     const ev = event.parse(JSON.parse(req.body))
     await tx((d) => callback(d, ev))
@@ -174,7 +231,7 @@ function session(req: express.Request, res: express.Response) {
   if (u !== who) res.cookie(cookie, u + '.' + sign(u, key), { ...options, maxAge: 30 * day })
   const [role, staff, exp, signature] = (cookies.cv021staff || '').split('.')
   const valid =
-    (!('authorized' in database) ||
+    (!(database && 'authorized' in database) ||
       (pending.get(req)?.role === role && pending.get(req)?.staff === staff)) &&
     roleSet.has(role) &&
     Number(exp) > Date.now() &&
@@ -183,7 +240,7 @@ function session(req: express.Request, res: express.Response) {
   return { u, role: valid ? role : '', staff: valid ? staff : '', csrf: sign('csrf:' + u, key), options }
 }
 app.use(async (req, res, next) => {
-  if ('authorized' in database && req.get('cookie')?.includes('cv021staff=')) {
+  if (database && 'authorized' in database && req.get('cookie')?.includes('cv021staff=')) {
     const cookies = Object.fromEntries(
       (req.get('cookie') || '').split(';').map((x) => x.trim().split('=')),
     )
@@ -203,6 +260,72 @@ app.use(async (req, res, next) => {
     }
   }
   next()
+})
+app.get('/:lang/cv/label/:order/:parcel', async (req, res) => {
+  const { role, staff } = session(req, res)
+  check(staff && allow(role, 'ship') && ['ar', 'en'].includes(req.params.lang))
+  const ar = req.params.lang === 'ar',
+    i = Number(req.params.parcel)
+  const label = await tx((d) => {
+    const o = d.orders[req.params.order],
+      p = o?.parcels[i]
+    check(o && Number.isInteger(i) && p && o.status === 'confirmed')
+    const gift = all(d.rows).find(
+      (r) => r.kind === 'recipient' && r.data.order === o.id && r.state === 'ready',
+    )
+    if (o.wrap === 'gift') check(gift)
+    const dest = gift?.data || o
+    const assign = all(d.rows).find(
+      (x) =>
+        x.kind === 'dispatch' &&
+        x.state === 'assigned' &&
+        x.data.order === o.id &&
+        x.data.parcel === String(i),
+    )
+    return [
+      o.id + ' · ' + (i + 1) + ' / ' + o.parcels.length,
+      o.route.carrier,
+      assign?.data.driver || '',
+      ar ? o.route.ar : o.route.city,
+      dest.address,
+      dest.phone,
+      p.tracking || '',
+      o.method === 'cod' ? 'COD · ' + format(o.total, o.currency, ar) : '',
+    ]
+      .filter(Boolean)
+      .map((x) => '<p dir="auto">' + e(x) + '</p>')
+      .join('')
+  })
+  res.send(
+    `<!doctype html><html lang="${ar ? 'ar' : 'en'}" dir="${ar ? 'rtl' : 'ltr'}"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>021</title><link rel="stylesheet" href="/style.css"><main class="label"><img class="logo" src="/logo.png" alt="021">${label}<button data-print>${ar ? 'طباعة' : 'Print'}</button></main><script src="/app.js" defer></script></html>`,
+  )
+})
+app.get('/:lang/account/export.json', async (req, res) => {
+  const { u } = session(req, res)
+  const data = await tx((d) => ({
+    profile: d.profiles[u] ?? null,
+    addresses: all(d.rows)
+      .filter((r) => r.owner === u && r.kind === 'delivery address')
+      .map((r) => r.data),
+    orders: all(d.orders)
+      .filter((o) => o.owner === u)
+      .map((o) => ({
+        id: o.id,
+        at: o.at,
+        status: o.status,
+        total: o.total,
+        currency: o.currency,
+        paid: o.paid,
+        refunded: o.refunded,
+        items: o.lines.map((l) => ({ sku: l.sku, qty: l.qty, price: l.price })),
+      })),
+  }))
+  res.attachment('021-account.json').json(data)
+})
+app.get('/:lang/cv/products.json', async (req, res) => {
+  const { role, staff } = session(req, res)
+  check(staff && allow(role, 'admin'))
+  res.attachment('021-products.json').json(await tx(exportProducts))
 })
 app.get('/:lang/cv/start', (req, res) => {
   const { lang } = req.params,
@@ -235,7 +358,8 @@ app.get('/barcode/:value', (req, res) => {
     .send(bwip.toSVG({ bcid: 'code128', text: req.params.value, includetext: true, height: 12 }))
 })
 app.get('/catalog/:code', async (req, res) => {
-  const { u } = session(req, res)
+  const { u, role } = session(req, res)
+  if (prelaunch) check(role)
   const pic = await authorizedImage((d) => {
     const r = all(d.rows).find(
       (x) => x.kind === 'catalog image' && x.state === 'approved' && x.link === req.params.code,
@@ -325,7 +449,9 @@ app.get('/api/v1/health', async (_req, res) => {
   res.set('Cache-Control', 'private, no-store')
   try {
     const ready = gateway ? await gateway.health() : await tx((d) => Object.keys(d.cfg).length > 0)
-    res.status(ready ? 200 : 503).json({ ready })
+    res
+      .status(ready ? 200 : 503)
+      .json({ ready, ...(production ? { mode: live ? 'live' : 'prelaunch', connected: ready } : {}) })
   } catch {
     console.error('021 health check failed')
     res.status(503).json({ ready: false })
@@ -338,41 +464,52 @@ app.get('/api/v1/catalog', async (req, res) => {
 })
 app.get('/api/v1/orders/:id', async (req, res) => {
   const s = session(req, res)
-  res.json(
-    await tx((d) => {
-      const o = own(d.orders[req.params.id], s.u)
-      return {
-        id: o.id,
-        status: o.status,
-        payment: o.pay,
-        currency: o.currency,
-        total: o.total,
-        paid: o.paid,
-        refunded: o.refunded,
-        items: o.lines.map(({ sku, qty, price, phase, parcel }) => ({ sku, qty, price, phase, parcel })),
-        parcels: o.parcels.map(({ stage, eta, history, tracking, exception }) => ({
-          tracking,
-          exception,
-          stage,
-          eta,
-          history: history.map(({ at, stage }) => ({ at, stage })),
-        })),
-      }
-    }),
-  )
+  const project = (d: Data) => {
+    const o = own(d.orders[req.params.id], s.u)
+    return {
+      id: o.id,
+      status: o.status,
+      payment: o.pay,
+      currency: o.currency,
+      total: o.total,
+      paid: o.paid,
+      refunded: o.refunded,
+      items: o.lines.map(({ sku, qty, price, phase, parcel }) => ({ sku, qty, price, phase, parcel })),
+      parcels: o.parcels.map(({ stage, eta, history, tracking, exception }) => ({
+        tracking,
+        exception,
+        stage,
+        eta,
+        history: history.map(({ at, stage }) => ({ at, stage })),
+      })),
+    }
+  }
+  res.json(connected ? await connected.projection(s.u, project, req.params.id) : await tx(project))
 })
 app.get(/^\/(en|ar)(?:\/(.*))?$/, async (req, res) => {
   const { u, csrf, role, staff } = session(req, res),
     lang = req.params[0],
     path = req.params[1] || '',
     q = schema.parse(req.query)
-  const body = await tx((d) => {
-    expire(d)
-    if (hosted) {
+  if (
+    res.locals.staffPreview &&
+    !['owner', 'marketing', 'purchasing', 'warehouse', 'finance', 'service', 'fulfillment'].includes(
+      role,
+    )
+  )
+    return res.send(launchPage(lang === 'ar'))
+  const browse =
+    !!connected &&
+    !role &&
+    !q.src &&
+    /^(|shop|new|styles|collections|ready|search|brands|teams)$/.test(path)
+  const render = (d: Data) => {
+    if (!browse) expire(d)
+    if (hosted && !browse) {
       notify(d)
       rewards(d)
     }
-    rotate(d)
+    if (!browse) rotate(d)
     const c = context(
       path === 'cv' && role ? d : visible(d, u, path),
       u,
@@ -421,8 +558,8 @@ app.get(/^\/(en|ar)(?:\/(.*))?$/, async (req, res) => {
     if (html) return html
     res.status(404)
     return shell(c, '404', c.a('shop', c.t('Back to the gallery', 'ارجع للمتجر'), 'btn'))
-  })
-  res.send(body)
+  }
+  res.send(browse && connected ? await connected.projection(u, render) : await tx(render))
 })
 export async function safeImage(data: string) {
   check(/^data:image\/(png|jpeg|webp);base64,/.test(data) && data.length < 4000000)
@@ -444,9 +581,16 @@ app.post('/:lang/do/:action', rateLimit({ limit: 70, windowMs: 60000 }), async (
   check(
     ['ar', 'en'].includes(lang) && req.body.csrf === csrf && req.get('sec-fetch-site') !== 'cross-site',
   )
+  if (production) {
+    check(!['staff', 'sandbox', 'payquote', 'gift-difference', 'hosted'].includes(act))
+    if (act === 'cv') check(!['stripeRefund', 'pos'].includes(req.body.op))
+  }
   const file = req.body.photo
   delete req.body.photo
+  const batch = act === 'cv' && req.body.op === 'import' && role === 'owner' ? req.body.data : undefined
+  if (batch !== undefined) delete req.body.data
   const b = schema.parse(req.body)
+  if (batch !== undefined) b.data = z.string().min(2).max(120000).parse(batch)
   delete b.csrf
   delete b.media
   check(!b.back || /^[a-zA-Z0-9/?_&=+%.-]*$/.test(b.back))
@@ -482,14 +626,25 @@ app.post('/:lang/do/:action', rateLimit({ limit: 70, windowMs: 60000 }), async (
     })
     return res.redirect(303, '/' + lang + '/cv?tab=finance')
   }
-  if (act === 'join') {
-    const privateKey = await tx((d) => join(d, u))
+  if (act === 'join' || act === 'backup' || act === 'recover') {
+    const { owner, access: privateKey } = await tx((d) =>
+      act === 'recover'
+        ? recover(d, u, b.access)
+        : { owner: u, access: act === 'backup' ? backupKey(d, u) : join(d, u) },
+    )
+    if (act === 'recover') {
+      res.cookie(cookie, owner + '.' + sign(owner, key), { ...s.options, maxAge: 30 * day })
+      res.clearCookie('cv021staff')
+      res.clearCookie('cv021grant')
+    }
     res.type('html').send(
       await tx((d) => {
-        const c = context(d, u, lang, 'account', {}, csrf)
+        const c = context(d, owner, lang, 'account', {}, sign('csrf:' + owner, key))
         return shell(
           c,
-          c.t('Your private access key', 'رمز الدخول الخاص'),
+          act === 'backup'
+            ? c.t('Single-use recovery code · 90 days', 'رمز استرجاع لمرة واحدة · 90 يوم')
+            : c.t('Your private access key', 'رمز الدخول الخاص'),
           '<p>' +
             c.t(
               'Save this once. Anyone with it can access your account.',
@@ -508,6 +663,7 @@ app.post('/:lang/do/:action', rateLimit({ limit: 70, windowMs: 60000 }), async (
   if (act === 'logout') {
     res.clearCookie(cookie)
     res.clearCookie('cv021staff')
+    res.clearCookie('cv021grant')
     return res.redirect(303, '/' + lang + '/')
   }
   if (act === 'login') {
@@ -550,7 +706,8 @@ app.post('/:lang/do/:action', rateLimit({ limit: 70, windowMs: 60000 }), async (
           ticket.exp <= Date.now() + 61000,
       )
       check(
-        'authorized' in database &&
+        database &&
+          'authorized' in database &&
           (await database.authorized(ticket.grant, ticket.sub, ticket.sid, ticket.role)),
       )
       await tx((d) => {
@@ -580,6 +737,7 @@ app.post('/:lang/do/:action', rateLimit({ limit: 70, windowMs: 60000 }), async (
   }
   if (act === 'exit') {
     res.clearCookie('cv021staff')
+    res.clearCookie('cv021grant')
     return res.redirect(303, '/' + lang + '/')
   }
   const body = file ? await safeImage(file) : ''
@@ -688,6 +846,8 @@ app.post('/:lang/do/:action', rateLimit({ limit: 70, windowMs: 60000 }), async (
     }
     return action(c, act, b, back)
   })
+  if (act === 'hold' && req.get('accept') === 'application/json')
+    return res.json({ path: '/' + lang + '/' + dest })
   res.redirect(303, '/' + lang + '/' + dest)
 })
 app.use((err: unknown, req: express.Request, res: express.Response, _next: express.NextFunction) => {
@@ -695,6 +855,17 @@ app.use((err: unknown, req: express.Request, res: express.Response, _next: expre
   const ar = req.path.startsWith('/ar')
   if (!(err instanceof Problem) && !(err instanceof z.ZodError))
     console.error('021 request failure', err instanceof Error ? err.name : 'unknown')
+  if (req.get('accept') === 'application/json' && req.path.endsWith('/do/hold'))
+    return res
+      .status(400)
+      .json({
+        message:
+          err instanceof Problem
+            ? err.message
+            : ar
+              ? 'راجع البيانات وعاود المحاولة'
+              : 'Check details and retry',
+      })
   res
     .status(400)
     .send(
@@ -702,24 +873,26 @@ app.use((err: unknown, req: express.Request, res: express.Response, _next: expre
     )
 })
 if (!hosted) {
-  setInterval(
-    () =>
-      tx((d) => {
-        expire(d)
-        notify(d)
-        rewards(d)
-        rotate(d)
-      }).catch(() => console.error('021 worker failed')),
-    30000,
-  ).unref()
-  await tx((d) => expire(d))
+  if (!production)
+    setInterval(
+      () =>
+        tx((d) => {
+          expire(d)
+          notify(d)
+          rewards(d)
+          rotate(d)
+        }).catch(() => console.error('021 worker failed')),
+      30000,
+    ).unref()
+  if (!production) await tx((d) => expire(d))
   const server = app.listen(Number(process.env.PORT || 3000), process.env.HOST || '0.0.0.0', () =>
-    console.log('021 isolated sandbox'),
+    console.log(production ? '021 · ' + (live ? 'live' : 'prelaunch') : '021 isolated sandbox'),
   )
 
   for (const signal of ['SIGINT', 'SIGTERM'] as const)
     process.on(signal, () =>
       server.close(async () => {
+        if (!database) return process.exit(0)
         if ('db' in database) await database.db.close()
         else await database.close()
         process.exit(0)

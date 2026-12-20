@@ -22,6 +22,7 @@ export function eligible(d: Data, u: string, r: Row, now = Date.now()) {
 export const restricted = (d: Data, sku: string) =>
   all(d.rows).find((r) => r.kind === 'drop' && r.state === 'approved' && r.data.sku === sku)
 export function authorized(d: Data, u: string, sku: string, now = Date.now()) {
+  if (!listed(d, sku)) return false
   const r = restricted(d, sku)
   if (!r) return true
   return (
@@ -78,9 +79,17 @@ export function allocate(d: Data, u: string, r: Row, now = Date.now()) {
   r.data.limit = String(+r.data.limit - 1)
   get(d, u).attr = r.id
 }
+export function listed(d: Data, sku: string) {
+  const v = d.variants[sku]
+  return !!v && (v.publication === 'published' || (!v.publication && d.cfg.authority !== 'center'))
+}
 // Read projection only. Owned documents still render original SKUs under their own access checks.
 export function visible(d: Data, u: string, path: string) {
-  if (!all(d.rows).some((r) => r.kind === 'drop' && r.state === 'approved')) return d
+  if (
+    all(d.variants).every((v) => listed(d, v.id)) &&
+    !all(d.rows).some((r) => r.kind === 'drop' && r.state === 'approved')
+  )
+    return d
   const p = get(d, u)
   const owned = new Set(
     all(d.orders)

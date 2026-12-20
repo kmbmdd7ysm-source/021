@@ -142,7 +142,7 @@ ${sel('collection', t('Collection', 'التشكيلة'), { Coast: t('Coast', 'ا
           : ''
       }</div>
 <div data-tools class="between"><form class="refine">${fold(t('Filters & sort', 'تصفية وترتيب'), filter + '<button class="btn">' + t('Apply', 'تطبيق') + '</button> ' + a(page, t('Clear', 'مسح')), page === 'color' || page === 'search')}</form><div class="row">${[t('Gallery', 'معرض'), t('Grid', 'شبكة'), t('Compact', 'مصغّر')].map((s, i) => `<button data-layout="${i}">${s}</button>`).join('')}</div></div>
-<p>${results.length} ${t('styles', 'موديلات')} · ${t('Test catalog', 'كتالوج تجريبي')}</p>${grid(results.slice(offset, offset + 8))}
+<p>${results.length} ${t('styles', 'موديلات')} · ${d.cfg.authority === 'center' ? t('021 collection', 'تشكيلة 021') : t('Test catalog', 'كتالوج تجريبي')}</p>${grid(results.slice(offset, offset + 8))}
 <div class="row">${offset ? jump(offset - 8) : ''}${results.length > offset + 8 ? jump(offset + 8) : ''}${!results.length ? a('shop', t('Remove all constraints', 'إلغاء القيود'), 'chip') : ''}${find}${a('visual', t('Search by image', 'بحث بالصورة'), 'chip')}</div>`,
     )
   }
@@ -229,7 +229,14 @@ ${sel('collection', t('Collection', 'التشكيلة'), { Coast: t('Coast', 'ا
             .join('') +
           (p.member
             ? t('Joined', 'مشترك')
-            : form('join', '', {}, t('Join free in sandbox', 'اشترك في التجربة'))) +
+            : form(
+                'join',
+                '',
+                {},
+                d.cfg.authority === 'center'
+                  ? t('Join 021 Club', 'انضم لنادي 021')
+                  : t('Join free in sandbox', 'اشترك في التجربة'),
+              )) +
           links([
             ['account', 'My collection', 'مجموعتي'],
             ['drops', 'Secret drops', 'الإصدارات الخاصة'],
@@ -291,6 +298,34 @@ ${sel('collection', t('Collection', 'التشكيلة'), { Coast: t('Coast', 'ا
               ) + a('club', t('Create account', 'فتح حساب'), 'chip'),
             )) +
         fold(
+          t('Privacy & recovery', 'الخصوصية والاسترجاع'),
+          a('account/export.json', t('Download my account data', 'تنزيل بيانات حسابي'), 'chip') +
+            (p.member
+              ? form(
+                  'backup',
+                  '<p>' +
+                    t(
+                      'This replaces any previous recovery code. Save it offline.',
+                      'الرمز الجديد يلغي رمز الاسترجاع القديم. احتفظ بيه في مكان آمن.',
+                    ) +
+                    '</p>',
+                  {},
+                  t('Create recovery code', 'إنشاء رمز استرجاع'),
+                )
+              : form(
+                  'recover',
+                  field(
+                    'access',
+                    t('One-time recovery code', 'رمز استرجاع لمرة واحدة'),
+                    '',
+                    'password',
+                    'required minlength="48" maxlength="48" autocomplete="off"',
+                  ),
+                  {},
+                  t('Recover and replace key', 'استرجاع وتغيير رمز الدخول'),
+                )),
+        ) +
+        fold(
           t('Preferences', 'تفضيلاتي'),
           form(
             'settings',
@@ -301,6 +336,16 @@ ${sel('collection', t('Collection', 'التشكيلة'), { Coast: t('Coast', 'ا
                 p.birthday,
                 'date',
                 '',
+              ) +
+              select(
+                'channel',
+                t('Preferred channel', 'قناة التحديثات'),
+                {
+                  email: t('Email', 'بريد إلكتروني'),
+                  sms: t('SMS', 'رسائل قصيرة'),
+                  whatsapp: t('WhatsApp', 'واتساب'),
+                },
+                p.channel,
               ) +
               tick('personal', t('Personalize', 'تخصيص'), p.personal) +
               tick('consent', t('Updates', 'التحديثات'), p.consent),
@@ -671,7 +716,7 @@ ${sel('collection', t('Collection', 'التشكيلة'), { Coast: t('Coast', 'ا
     )
   }
   if (page === 'mirror') {
-    const v = code ? d.variants[code] : models.find(x=>!x.equipment)
+    const v = code ? d.variants[code] : models.find((x) => !x.equipment)
     const options = v && silhouettes(c, 'cap', v)
     if (!v || !options) return show(t('Mirror', 'المراية'), a('shop', t('Choose a cap', 'اختار كاب')))
     return show(
@@ -940,10 +985,20 @@ export function action(c: Ctx, act: string, b: Dict<string>, back: string): stri
       return 'discover'
     }
     case 'settings':
+      check(!b.channel || ['email', 'sms', 'whatsapp'].includes(b.channel))
+      p.channel = b.channel || 'email'
       p.personal = !!b.personal
       p.consent = !!b.consent
       p.address = b.address
       p.birthday = b.birthday
+      if (!p.consent)
+        for (const j of all(d.jobs))
+          if (
+            j.owner === u &&
+            ['price', 'restock', 'newsletter'].includes(j.kind) &&
+            ['queued', 'draft'].includes(j.state)
+          )
+            j.state = 'suppressed'
       if (!p.consent)
         for (const r of mine) if (['reminder', 'waitlist', 'watch'].includes(r.kind)) r.state = 'revoked'
       return 'account'

@@ -53,7 +53,8 @@ export function register(d: Data, b: Dict<string>, staff: string) {
     [crown, thread, brim].every((k) => Object.hasOwn(shades, k)) &&
       ['cap', 'care', 'travel', 'storage'].includes(kind),
   )
-  check([b.front, b.rear].every((n) => mediaFiles.includes(n)) && b.front !== b.rear)
+  const draft = d.cfg.authority === 'center' || !!b.draft
+  if (!draft) check([b.front, b.rear].every((n) => mediaFiles.includes(n)) && b.front !== b.rear)
   check(taxonomy.styles.includes(style))
   let equipment: Variant['equipment']
   if (kind === 'care' || kind === 'travel' || kind === 'storage') {
@@ -112,7 +113,8 @@ export function register(d: Data, b: Dict<string>, staff: string) {
     thread,
     brim,
     limited: !!b.limited,
-    media: ['/p/' + b.front, '/p/' + b.rear],
+    media: draft ? [] : ['/p/' + b.front, '/p/' + b.rear],
+    publication: draft ? 'draft' : 'published',
     cost: amount(b.cost),
     price: { LYD: amount(b.lyd), USD: amount(b.usd) },
     equipment,
@@ -138,7 +140,7 @@ export function attachImage(c: Ctx, b: Dict<string>) {
   file.state = 'approved'
   file.until = 0
   const i = b.slot === 'front' ? 0 : b.slot === 'back' ? 1 : v.media.length
-  check(i < 20)
+  check(i < 20 && i <= v.media.length)
   const prior = v.media[i]
   v.media[i] = '/catalog/' + file.link
   if (prior?.startsWith('/catalog/')) {
@@ -225,8 +227,16 @@ export function registerPanel(c: Ctx) {
       ['crown', 'brim', 'thread']
         .map((k, i) => select(k, t(k, ['التاج', 'الحافة', 'الخيط'][i]), Object.keys(shades)))
         .join('') +
-      select('front', t('Licensed front', 'الصورة الأمامية'), mediaFiles) +
-      select('rear', t('Licensed alternate', 'الصورة الثانية'), mediaFiles) +
+      (c.d.cfg.authority === 'center'
+        ? '<p>' +
+          t(
+            'Saved as a draft. Add licensed front and back photographs in Stock, then publish.',
+            'يُحفظ كمسودة. أضف صور الوجه والظهر المرخّصة من المخزون ثم انشر.',
+          ) +
+          '</p>'
+        : tick('draft', t('Create an unpublished draft', 'احفظ مسودة بدون نشر')) +
+          select('front', t('Licensed front', 'الصورة الأمامية'), mediaFiles) +
+          select('rear', t('Licensed alternate', 'الصورة الثانية'), mediaFiles)) +
       numeric('cost', t('Cost · LYD thousandths', 'التكلفة بالدرهم')) +
       numeric('lyd', t('LYD thousandths', 'السعر بالدرهم')) +
       numeric('usd', t('USD cents', 'السعر بالسنت')) +

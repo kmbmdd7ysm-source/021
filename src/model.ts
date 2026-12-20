@@ -26,6 +26,10 @@ export const taxonomy = {
   styles: ['Fitted', 'Snapback', 'Trucker', 'Dad Cap', 'Adjustable', 'Beanie', 'Bucket'],
 }
 export type Variant = {
+  publication?: 'draft' | 'published' | 'archived'
+  sequence?: number
+  description?: Label
+  related?: string[]
   id: string
   model: string
   name: Label
@@ -101,6 +105,7 @@ export type Route = {
   active: boolean
 }
 export type Profile = {
+  channel?: string
   bag: Item[]
   likes: string[]
   passes: string[]
@@ -149,6 +154,7 @@ export type Parcel = {
   history: { at: number; stage: string; note: string }[]
 }
 export type Quote = {
+  transfer?: { bank: string; holder: string; account: string }
   lines: Line[]
   route: Route
   shipping: number
@@ -371,7 +377,25 @@ export function own<T extends { owner: string }>(r: T | undefined, user: string)
   return r
 }
 export const get = (d: Data, user: string) => d.profiles[user] ?? (d.profiles[user] = profile())
-export const format = (n: number, c: Currency) =>
-  (n / (c === 'LYD' ? 1000 : 100)).toFixed(c === 'LYD' ? 3 : 2) + ' ' + c
-export const base = (n: number, c: Currency, fx: number) =>
-  c === 'LYD' ? n : Math.round((n * 100) / fx)
+export function format(n: number, c: Currency, ar = false) {
+  check(Number.isSafeInteger(n))
+  const scale = c === 'LYD' ? 3 : 2
+  const raw = String(Math.abs(n)).padStart(scale + 1, '0')
+  const fraction = raw.slice(-scale).replace(/0+$/, '')
+  return (
+    (n < 0 ? '-' : '') +
+    raw.slice(0, -scale) +
+    (fraction ? '.' + fraction : '') +
+    ' ' +
+    (ar && c === 'LYD' ? 'د.ل' : c)
+  )
+}
+export function roundedRatio(n: number, m: number, d: number) {
+  check([n, m, d].every(Number.isSafeInteger) && d > 0)
+  const a = BigInt(n) * BigInt(m),
+    b = BigInt(d)
+  const value = Number((a < 0n ? -1n : 1n) * (((a < 0n ? -a : a) + b / 2n) / b))
+  check(Number.isSafeInteger(value))
+  return value
+}
+export const base = (n: number, c: Currency, fx: number) => (c === 'LYD' ? n : roundedRatio(n, 100, fx))

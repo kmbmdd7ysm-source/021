@@ -42,7 +42,21 @@ export function adapter(run: <R>(work: (q: Query) => Promise<R>) => Promise<R>, 
 }
 export function evolve<T>(cells: Cell[], fn: (d: Data) => T, fixtures: boolean) {
   check(fixtures || cells.length > 0)
-  const s = seed(),
+  const s: Data =
+      !cells.length && fixtures
+        ? seed()
+        : {
+            variants: {},
+            profiles: {},
+            orders: {},
+            posts: {},
+            audit: {},
+            events: {},
+            rows: {},
+            jobs: {},
+            routes: {},
+            cfg: {},
+          },
     prior = new Map<string, string>()
   if (cells.length) {
     for (const k of Object.keys(s) as (keyof Data)[]) s[k] = {}

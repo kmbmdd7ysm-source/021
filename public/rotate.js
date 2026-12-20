@@ -38,13 +38,23 @@ export function view(dialog) {
   canvas.onpointerup = canvas.onpointercancel = () => {
     x = undefined
   }
-  dialog.onclose = () => {
+  const dispose = () => {
+    dialog.onclose = null
+    removeEventListener('pagehide', dispose)
     cap.traverse((item) => {
       item.geometry?.dispose()
       item.material?.dispose()
     })
     renderer.dispose()
-    canvas.onpointermove = canvas.onpointerdown = slider.oninput = selector.onchange = null
+    canvas.onpointerup =
+      canvas.onpointercancel =
+      canvas.onpointermove =
+      canvas.onpointerdown =
+      slider.oninput =
+      selector.onchange =
+        null
   }
+  dialog.onclose = dispose
+  addEventListener('pagehide', dispose, { once: true })
   spin()
 }

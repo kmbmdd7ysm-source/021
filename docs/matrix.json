@@ -1,15 +1,16 @@
 {
   "01": {
     "requirement": "01  /  Start safely and deliver in vertical slices",
-    "path": "vercel.json, api/index.mjs, src/remote.ts, sql/",
+    "path": "vercel.json, src/environment.ts, src/center.ts, tools/publish.mjs",
     "entry": "/en and /ar → product → bag → order",
     "owner": "CV engineering",
-    "controls": "Dedicated preview on Vercel, isolated Supabase with 021-only runtime and a disposable local CV clone",
+    "controls": "Separate trial, protected preview and restricted production entry. Live mode requires approved configuration.",
     "dependency": "Master section 01",
     "test": "See docs/VERIFICATION.md",
-    "evidence": "isolated.json, git-preview.txt, remote.txt, edge-v3.txt",
+    "evidence": "isolated.json, git-preview.txt, remote.txt, edge-v3.txt, operations.txt",
     "state": "verified staging",
-    "blocker": "GitHub 021 linked to cv-021. Protected preview only. Production remains disabled."
+    "blocker": "Commercial activation and a verified operating database are pending.",
+    "acceptance": "VERIFIED CONNECTED STAGING"
   },
   "02": {
     "requirement": "02  /  Art direction and immutable mark",
@@ -21,19 +22,21 @@
     "test": "See docs/VERIFICATION.md",
     "evidence": "original.sha256, print.txt",
     "state": "verified local",
-    "blocker": "Original retained. Raster exports only. No substitute vector."
+    "blocker": "Original retained. Raster exports only. No substitute vector.",
+    "acceptance": "VERIFIED LOCAL"
   },
   "03": {
     "requirement": "03  /  Space and interaction are acceptance criteria",
-    "path": "src/ui.ts, src/shop.ts, public/style.css",
+    "path": "src/ui.ts, src/shop.ts, public/style.css, public/app.js",
     "entry": "Home / listing / product",
     "owner": "Storefront",
-    "controls": "CMS content slots, poster, schedule, preview, withdrawal",
+    "controls": "Responsive gallery, compact accessible footer, bilingual minor-unit prices, checkout validation with retained details, 390, 430, 768 and 1440 px.",
     "dependency": "Master section 03",
-    "test": "See docs/VERIFICATION.md",
-    "evidence": "screens.json, viewer.txt",
+    "test": "test/release-views.mjs and test/flow.mjs",
+    "evidence": "screens.json, viewer.txt, operations.txt",
     "state": "incomplete",
-    "blocker": "3D samples and paired stills work. No rights-cleared film, full photo set, physical-device checks or independent accessibility sign-off."
+    "blocker": "3D samples and paired stills work. No rights-cleared film, full photo set, physical-device checks or independent accessibility sign-off.",
+    "acceptance": "INCOMPLETE"
   },
   "04": {
     "requirement": "04  /  Catalog and commerce",
@@ -43,9 +46,10 @@
     "controls": "Mixed and split checkout, stock reservations, two bank reviews for deposits, COD, returns, store credit, supplier and carrier settlements. USD Stripe test adapter.",
     "dependency": "Master section 04",
     "test": "See docs/VERIFICATION.md",
-    "evidence": "verify-release.txt, flows-release.txt, edge-flow.txt, connected.txt",
+    "evidence": "verify-release.txt, flows-release.txt, edge-flow.txt, connected.txt, operations.txt",
     "state": "incomplete",
-    "blocker": "No verified merchant account, live Libyan card adapter or connected carrier. Stripe contract verified with injected responses. No real transactions."
+    "blocker": "No verified merchant account, live Libyan card adapter or connected carrier. Stripe contract verified with injected responses. No real transactions.",
+    "acceptance": "INCOMPLETE"
   },
   "05": {
     "requirement": "05  /  Fifty required capabilities",
@@ -57,7 +61,8 @@
     "test": "See docs/VERIFICATION.md",
     "evidence": "verify-release.txt, flows-release.txt, vision.txt",
     "state": "incomplete",
-    "blocker": "Each row records its own scope and outstanding work. No live verification."
+    "blocker": "Each row records its own scope and outstanding work. No live verification.",
+    "acceptance": "INCOMPLETE"
   },
   "F01": {
     "requirement": "F01  021 Fit",
@@ -69,7 +74,8 @@
     "test": "npm test · F01 and related transaction checks",
     "evidence": "verify-release.txt, flows-release.txt, ar-charts.jpg, ar-fit.jpg",
     "state": "dependency blocked",
-    "blocker": "Trial sizes only. Obtain the manufacturer revisions and reconcile each sellable SKU."
+    "blocker": "Trial sizes only. Obtain the manufacturer revisions and reconcile each sellable SKU.",
+    "acceptance": "OWNER INPUT REQUIRED"
   },
   "F02": {
     "requirement": "F02  Mirror",
@@ -79,9 +85,10 @@
     "controls": "Seven studio silhouettes across nine samples. Visible product colors and matching stills, device-local tracking, occlusion, calibration, interruption, recovery, capture, deletion and optional sharing.",
     "dependency": "Further implementation or verification",
     "test": "test/mirror.mjs, test/mirror-conditions.mjs, test/silhouettes.mjs, test/extended.mjs",
-    "evidence": "mirror-expanded.txt, mirror-conditions.txt, mirror-expanded.jpg, silhouettes.jpg, practical-release.txt",
+    "evidence": "mirror-expanded.txt, mirror-conditions.txt, mirror-expanded.jpg, silhouettes.jpg, practical-release.txt, operations.txt",
     "state": "incomplete",
-    "blocker": "Procedural studio shapes only. Validate approved meshes, iOS and Android alignment, hair and glasses occlusion, light, frame time and heat on real devices."
+    "blocker": "Procedural studio shapes only. Validate approved meshes, iOS and Android alignment, hair and glasses occlusion, light, frame time and heat on real devices.",
+    "acceptance": "INCOMPLETE"
   },
   "F03": {
     "requirement": "F03  Finder",
@@ -93,7 +100,8 @@
     "test": "npm test · F03",
     "evidence": "verify-release.txt",
     "state": "verified local",
-    "blocker": "URLs stay inert. Checkout is sandboxed. Catalog sourcing still needs staff and supplier access."
+    "blocker": "URLs stay inert. Checkout is sandboxed. Catalog sourcing still needs staff and supplier access.",
+    "acceptance": "VERIFIED LOCAL"
   },
   "F04": {
     "requirement": "F04  Match",
@@ -105,7 +113,8 @@
     "test": "test/practical.mjs, npm test",
     "evidence": "practical.txt, verify-release.txt",
     "state": "verified local",
-    "blocker": "Image heuristics only. Validate quality on consented outfits, shoes and jackets."
+    "blocker": "Image heuristics only. Validate quality on consented outfits, shoes and jackets.",
+    "acceptance": "VERIFIED LOCAL"
   },
   "F05": {
     "requirement": "F05  Custom",
@@ -117,7 +126,8 @@
     "test": "test/proof.mjs, test/practical.mjs, npm test",
     "evidence": "practical.txt, proof.txt, verify-release.txt",
     "state": "verified local",
-    "blocker": "Trial proof and test release only. Physical samples and production vendor approval are outstanding."
+    "blocker": "Trial proof and test release only. Physical samples and production vendor approval are outstanding.",
+    "acceptance": "VERIFIED LOCAL"
   },
   "F06": {
     "requirement": "F06  My 021",
@@ -129,7 +139,8 @@
     "test": "npm test · F06",
     "evidence": "verify-release.txt",
     "state": "verified local",
-    "blocker": "Trial orders only."
+    "blocker": "Trial orders only.",
+    "acceptance": "VERIFIED LOCAL"
   },
   "F07": {
     "requirement": "F07  Gift",
@@ -141,7 +152,8 @@
     "test": "npm test · F07",
     "evidence": "verify-release.txt",
     "state": "verified local",
-    "blocker": "One ready cap and one currency. No external transaction."
+    "blocker": "One ready cap and one currency. No external transaction.",
+    "acceptance": "VERIFIED LOCAL"
   },
   "F08": {
     "requirement": "F08  Compare",
@@ -153,7 +165,8 @@
     "test": "npm test · F08",
     "evidence": "verify-release.txt",
     "state": "verified local",
-    "blocker": "Prepared models only."
+    "blocker": "Prepared models only.",
+    "acceptance": "VERIFIED LOCAL"
   },
   "F09": {
     "requirement": "F09  Passport",
@@ -165,7 +178,8 @@
     "test": "npm test · F09",
     "evidence": "verify-release.txt",
     "state": "verified local",
-    "blocker": "Use an approved HTTPS origin for physical QR. Supplier evidence stays private."
+    "blocker": "Use an approved HTTPS origin for physical QR. Supplier evidence stays private.",
+    "acceptance": "VERIFIED LOCAL"
   },
   "F10": {
     "requirement": "F10  Club",
@@ -177,7 +191,8 @@
     "test": "npm test · F10",
     "evidence": "verify-release.txt",
     "state": "verified local",
-    "blocker": "Trial thresholds and eligibility rules need owner review."
+    "blocker": "Trial thresholds and eligibility rules need owner review.",
+    "acceptance": "VERIFIED LOCAL"
   },
   "F11": {
     "requirement": "F11  Discover",
@@ -189,7 +204,8 @@
     "test": "npm test · F11",
     "evidence": "verify-release.txt",
     "state": "verified local",
-    "blocker": "Deterministic selection from fixture catalog."
+    "blocker": "Deterministic selection from fixture catalog.",
+    "acceptance": "VERIFIED LOCAL"
   },
   "F12": {
     "requirement": "F12  Private Room",
@@ -201,7 +217,8 @@
     "test": "npm test · F12",
     "evidence": "verify-release.txt",
     "state": "verified local",
-    "blocker": "Suggestions depend on remembered preferences and approved stock."
+    "blocker": "Suggestions depend on remembered preferences and approved stock.",
+    "acceptance": "VERIFIED LOCAL"
   },
   "F13": {
     "requirement": "F13  Side by Side",
@@ -213,7 +230,8 @@
     "test": "npm test · F13",
     "evidence": "verify-release.txt",
     "state": "verified local",
-    "blocker": "Matching-still fallback. No captured 360 set."
+    "blocker": "Matching-still fallback. No captured 360 set.",
+    "acceptance": "VERIFIED LOCAL"
   },
   "F14": {
     "requirement": "F14  On People",
@@ -225,7 +243,8 @@
     "test": "npm test · F14 and related transaction checks",
     "evidence": "verify-release.txt, flows-release.txt",
     "state": "dependency blocked",
-    "blocker": "Requires approved wearer photos, consent references and independent moderation."
+    "blocker": "Requires approved wearer photos, consent references and independent moderation.",
+    "acceptance": "OWNER INPUT REQUIRED"
   },
   "F15": {
     "requirement": "F15  Fit Memory",
@@ -237,7 +256,8 @@
     "test": "npm test · F15",
     "evidence": "verify-release.txt",
     "state": "verified local",
-    "blocker": "Uses provisional chart."
+    "blocker": "Uses provisional chart.",
+    "acceptance": "VERIFIED LOCAL"
   },
   "F16": {
     "requirement": "F16  Ask Your Friends",
@@ -249,7 +269,8 @@
     "test": "npm test · F16",
     "evidence": "verify-release.txt",
     "state": "verified local",
-    "blocker": "Guest duplicate protection is browser-session based."
+    "blocker": "Guest duplicate protection is browser-session based.",
+    "acceptance": "VERIFIED LOCAL"
   },
   "F17": {
     "requirement": "F17  Color Room",
@@ -261,7 +282,8 @@
     "test": "npm test · F17",
     "evidence": "verify-release.txt",
     "state": "verified local",
-    "blocker": "Sample colors only."
+    "blocker": "Sample colors only.",
+    "acceptance": "VERIFIED LOCAL"
   },
   "F18": {
     "requirement": "F18  Reserve",
@@ -271,9 +293,10 @@
     "controls": "Supabase concurrent last-stock race and duplicate submissions, one hold, cancellation, restoration, automatic server-side expiry and timed cleanup. Late payments covered locally.",
     "dependency": "Isolated remote reservations only",
     "test": "test/remote.mjs, test/edge-flow.mjs, test/edge-worker.mjs trial, npm run worker:test, npm test",
-    "evidence": "remote.txt, edge-flow.txt, worker.txt, worker.json, verify-assets.txt",
+    "evidence": "remote.txt, edge-flow.txt, worker.txt, worker.json, verify-assets.txt, operations.txt",
     "state": "verified staging",
-    "blocker": "Remote tests used isolated fixtures. Sustained production load, live PSP and hosted POST have not been exercised."
+    "blocker": "Remote tests used isolated fixtures. Sustained production load, live PSP and hosted POST have not been exercised.",
+    "acceptance": "VERIFIED CONNECTED STAGING"
   },
   "F19": {
     "requirement": "F19  Price Watch",
@@ -283,9 +306,10 @@
     "controls": "Currency-specific crossing, opt-in and one draft on qualifying change",
     "dependency": "Isolated catalog",
     "test": "npm test · F19",
-    "evidence": "verify-release.txt",
+    "evidence": "verify-release.txt, operations.txt",
     "state": "verified local",
-    "blocker": "No external sends."
+    "blocker": "No external sends.",
+    "acceptance": "VERIFIED LOCAL"
   },
   "F20": {
     "requirement": "F20  Build Your Box",
@@ -297,7 +321,8 @@
     "test": "npm test · F20",
     "evidence": "verify-release.txt",
     "state": "verified local",
-    "blocker": "Previews are digital prototypes. No physical fit sign-off."
+    "blocker": "Previews are digital prototypes. No physical fit sign-off.",
+    "acceptance": "VERIFIED LOCAL"
   },
   "F21": {
     "requirement": "F21  Intelligence",
@@ -309,7 +334,8 @@
     "test": "npm test · F21 and related transaction checks",
     "evidence": "search.json, verify-release.txt, practical-release.txt",
     "state": "verified local",
-    "blocker": "Finite grammar. Authored test set and additional dialect and catalog cases are not a field evaluation."
+    "blocker": "Finite grammar. Authored test set and additional dialect and catalog cases are not a field evaluation.",
+    "acceptance": "VERIFIED LOCAL"
   },
   "F22": {
     "requirement": "F22  AI Stylist",
@@ -321,7 +347,8 @@
     "test": "npm test · F22",
     "evidence": "verify-release.txt",
     "state": "verified local",
-    "blocker": "Local examples only. No generative service or independent evaluation of stylist preference quality."
+    "blocker": "Local examples only. No generative service or independent evaluation of stylist preference quality.",
+    "acceptance": "VERIFIED LOCAL"
   },
   "F23": {
     "requirement": "F23  Visual Search",
@@ -333,7 +360,8 @@
     "test": "test/vision.mjs, test/practical.mjs",
     "evidence": "vision.txt, practical-release.txt",
     "state": "verified local",
-    "blocker": "14 transformed sample views and three composite crops tested. Accuracy on independent user photographs is unknown."
+    "blocker": "14 transformed sample views and three composite crops tested. Accuracy on independent user photographs is unknown.",
+    "acceptance": "VERIFIED LOCAL"
   },
   "F24": {
     "requirement": "F24  Wardrobe",
@@ -345,7 +373,8 @@
     "test": "npm test · F24",
     "evidence": "verify-release.txt",
     "state": "verified local",
-    "blocker": "Original never uploaded."
+    "blocker": "Original never uploaded.",
+    "acceptance": "VERIFIED LOCAL"
   },
   "F25": {
     "requirement": "F25  Gift Advisor",
@@ -357,7 +386,8 @@
     "test": "npm test · F25",
     "evidence": "verify-release.txt",
     "state": "verified local",
-    "blocker": "No child size chart. Teen selections prioritize adjustable caps. No licensed team stock."
+    "blocker": "No child size chart. Teen selections prioritize adjustable caps. No licensed team stock.",
+    "acceptance": "VERIFIED LOCAL"
   },
   "F26": {
     "requirement": "F26  Concierge",
@@ -369,7 +399,8 @@
     "test": "npm test · F26",
     "evidence": "verify-release.txt",
     "state": "verified local",
-    "blocker": "A restricted set of deterministic intents. No external messaging or staffed live service."
+    "blocker": "A restricted set of deterministic intents. No external messaging or staffed live service.",
+    "acceptance": "VERIFIED LOCAL"
   },
   "F27": {
     "requirement": "F27  CV Intelligence",
@@ -379,9 +410,10 @@
     "controls": "Replenishment, demand, lead time, aging alerts, service exceptions, sourcing proposals, purchasing approval, campaign margins and exposure.",
     "dependency": "Isolated catalog",
     "test": "npm test · F27 and related transaction checks",
-    "evidence": "verify-release.txt, practical-release.txt",
+    "evidence": "verify-release.txt, practical-release.txt, operations.txt",
     "state": "verified local",
-    "blocker": "Recommendations use heuristics. Merchant calibration, actual seasonal demand and an external alert destination remain."
+    "blocker": "Recommendations use heuristics. Merchant calibration, actual seasonal demand and an external alert destination remain.",
+    "acceptance": "VERIFIED LOCAL"
   },
   "F28": {
     "requirement": "F28  Display Box",
@@ -393,7 +425,8 @@
     "test": "node tools/engineering.mjs",
     "evidence": "engineering.txt, pack.txt",
     "state": "future physical operation",
-    "blocker": "No board, real measurements or samples accepted. Require measured fit, conversion, drop, stack and load results."
+    "blocker": "No board, real measurements or samples accepted. Require measured fit, conversion, drop, stack and load results.",
+    "acceptance": "PHYSICAL VALIDATION PENDING"
   },
   "F29": {
     "requirement": "F29  Collector Cards",
@@ -405,7 +438,8 @@
     "test": "npm test · F29",
     "evidence": "verify-release.txt",
     "state": "verified local",
-    "blocker": "Physical printing, distribution and commercial reward terms pending."
+    "blocker": "Physical printing, distribution and commercial reward terms pending.",
+    "acceptance": "VERIFIED LOCAL"
   },
   "F30": {
     "requirement": "F30  Personal Notes",
@@ -417,7 +451,8 @@
     "test": "npm test · F30",
     "evidence": "print.txt, pack.txt, verify-release.txt",
     "state": "verified local",
-    "blocker": "Local print merge only."
+    "blocker": "Local print merge only.",
+    "acceptance": "VERIFIED LOCAL"
   },
   "F31": {
     "requirement": "F31  Black Box",
@@ -429,7 +464,8 @@
     "test": "npm test · F31 and related transaction checks",
     "evidence": "verify-release.txt, engineering.txt",
     "state": "future physical operation",
-    "blocker": "Deboss, actual unit cost, dust bag, capacity, safety and magnet retention require samples."
+    "blocker": "Deboss, actual unit cost, dust bag, capacity, safety and magnet retention require samples.",
+    "acceptance": "PHYSICAL VALIDATION PENDING"
   },
   "F32": {
     "requirement": "F32  NFC",
@@ -439,9 +475,10 @@
     "controls": "Prepare an opaque link, check readback, activate, replace, revoke and use a matching QR. Returned passports deny access.",
     "dependency": "Physical samples / operating approval",
     "test": "npm test · F32 and related transaction checks",
-    "evidence": "verify-release.txt, flows-release.txt, pack.txt",
+    "evidence": "verify-release.txt, flows-release.txt, pack.txt, operations.txt",
     "state": "future physical operation",
-    "blocker": "No NFC hardware written. Approve the HTTPS origin, write or lock chips, test physical QR reads and tag placement."
+    "blocker": "No NFC hardware written. Approve the HTTPS origin, write or lock chips, test physical QR reads and tag placement.",
+    "acceptance": "PHYSICAL VALIDATION PENDING"
   },
   "F33": {
     "requirement": "F33  Spotted",
@@ -453,7 +490,8 @@
     "test": "npm test · F33 and related transaction checks",
     "evidence": "verify-release.txt, flows-release.txt",
     "state": "dependency blocked",
-    "blocker": "No license-cleared photographs, models or venues."
+    "blocker": "No license-cleared photographs, models or venues.",
+    "acceptance": "OWNER INPUT REQUIRED"
   },
   "F34": {
     "requirement": "F34  From New York to Tripoli",
@@ -465,7 +503,8 @@
     "test": "tools/print.mjs, PDF review",
     "evidence": "print.txt, pack.txt, verify-release.txt",
     "state": "verified local",
-    "blocker": "Storyboard only. No real route or film claimed."
+    "blocker": "Storyboard only. No real route or film claimed.",
+    "acceptance": "VERIFIED LOCAL"
   },
   "F35": {
     "requirement": "F35  The 21 People",
@@ -477,7 +516,8 @@
     "test": "npm test · F35",
     "evidence": "print.txt, pack.txt, verify-release.txt",
     "state": "verified local",
-    "blocker": "No invitations sent."
+    "blocker": "No invitations sent.",
+    "acceptance": "VERIFIED LOCAL"
   },
   "F36": {
     "requirement": "F36  Secret Drops",
@@ -489,7 +529,8 @@
     "test": "npm test · F36",
     "evidence": "verify-release.txt",
     "state": "verified local",
-    "blocker": "Test cap per profile only. Validate actual invitation issue, abuse resistance and concurrent scale on staging."
+    "blocker": "Test cap per profile only. Validate actual invitation issue, abuse resistance and concurrent scale on staging.",
+    "acceptance": "VERIFIED LOCAL"
   },
   "F37": {
     "requirement": "F37  The 021 Hunt",
@@ -501,7 +542,8 @@
     "test": "npm test · F37 and related transaction checks",
     "evidence": "verify-release.txt, flows-release.txt",
     "state": "future physical operation",
-    "blocker": "Verify venues, placement, physical scans and real-world abuse controls."
+    "blocker": "Verify venues, placement, physical scans and real-world abuse controls.",
+    "acceptance": "PHYSICAL VALIDATION PENDING"
   },
   "F38": {
     "requirement": "F38  Barbershop Experience",
@@ -513,7 +555,8 @@
     "test": "npm test · F38 and related transaction checks",
     "evidence": "verify-release.txt, flows-release.txt",
     "state": "future physical operation",
-    "blocker": "Salon, stock, placement, staff training, accepted commission rate and actual settlement pending."
+    "blocker": "Salon, stock, placement, staff training, accepted commission rate and actual settlement pending.",
+    "acceptance": "PHYSICAL VALIDATION PENDING"
   },
   "F39": {
     "requirement": "F39  Style Battle",
@@ -525,7 +568,8 @@
     "test": "npm test · F39",
     "evidence": "verify-release.txt",
     "state": "verified local",
-    "blocker": "Scheduling is manual. No automated purchasing or promotion."
+    "blocker": "Scheduling is manual. No automated purchasing or promotion.",
+    "acceptance": "VERIFIED LOCAL"
   },
   "F40": {
     "requirement": "F40  Year in Style",
@@ -537,7 +581,8 @@
     "test": "npm test · F40",
     "evidence": "verify-release.txt",
     "state": "verified local",
-    "blocker": "Only delivered sample purchases. No real customer records."
+    "blocker": "Only delivered sample purchases. No real customer records.",
+    "acceptance": "VERIFIED LOCAL"
   },
   "F41": {
     "requirement": "F41  021 × Local",
@@ -549,7 +594,8 @@
     "test": "npm test · F41",
     "evidence": "verify-release.txt",
     "state": "verified local",
-    "blocker": "No signed collaborators or authorized commercial terms. Keep private."
+    "blocker": "No signed collaborators or authorized commercial terms. Keep private.",
+    "acceptance": "VERIFIED LOCAL"
   },
   "F42": {
     "requirement": "F42  Access",
@@ -561,7 +607,8 @@
     "test": "npm test · F42",
     "evidence": "verify-release.txt",
     "state": "verified local",
-    "blocker": "Test credit only. Cross-device fraud, actual payouts and commercial terms require review."
+    "blocker": "Test credit only. Cross-device fraud, actual payouts and commercial terms require review.",
+    "acceptance": "VERIFIED LOCAL"
   },
   "F43": {
     "requirement": "F43  Care",
@@ -573,7 +620,8 @@
     "test": "npm test · F43 and related transaction checks",
     "evidence": "verify-release.txt, flows-release.txt, en-register.jpg",
     "state": "future physical operation",
-    "blocker": "Vendor suitability and saleable accessory data remain unverified."
+    "blocker": "Vendor suitability and saleable accessory data remain unverified.",
+    "acceptance": "PHYSICAL VALIDATION PENDING"
   },
   "F44": {
     "requirement": "F44  Restore",
@@ -585,7 +633,8 @@
     "test": "test/final.test.ts",
     "evidence": "verify-release.txt",
     "state": "future physical operation",
-    "blocker": "Requires qualified service staff, facility, signed custody process and real collection."
+    "blocker": "Requires qualified service staff, facility, signed custody process and real collection.",
+    "acceptance": "PHYSICAL VALIDATION PENDING"
   },
   "F45": {
     "requirement": "F45  Travel",
@@ -597,7 +646,8 @@
     "test": "npm test · F45 and related transaction checks",
     "evidence": "verify-release.txt, flows-release.txt",
     "state": "future physical operation",
-    "blocker": "Verify actual capacity, fit, hinge, abrasion and compression."
+    "blocker": "Verify actual capacity, fit, hinge, abrasion and compression.",
+    "acceptance": "PHYSICAL VALIDATION PENDING"
   },
   "F46": {
     "requirement": "F46  Storage",
@@ -609,7 +659,8 @@
     "test": "npm test · F46 and related transaction checks",
     "evidence": "verify-release.txt, flows-release.txt",
     "state": "future physical operation",
-    "blocker": "Check physical stack safety, clearance and load ratings."
+    "blocker": "Check physical stack safety, clearance and load ratings.",
+    "acceptance": "PHYSICAL VALIDATION PENDING"
   },
   "F47": {
     "requirement": "F47  Team Orders",
@@ -621,7 +672,8 @@
     "test": "npm test · F47",
     "evidence": "verify-release.txt",
     "state": "verified local",
-    "blocker": "Only test production and dispatch events. No factory, supplier proof or real shipment."
+    "blocker": "Only test production and dispatch events. No factory, supplier proof or real shipment.",
+    "acceptance": "VERIFIED LOCAL"
   },
   "F48": {
     "requirement": "F48  Live Journey",
@@ -631,9 +683,10 @@
     "controls": "Multiple addresses, restricted routes, split parcels, manual scans, tracking, failed deliveries and retry, return receipt, inspection, carrier matching and accounting.",
     "dependency": "Isolated catalog",
     "test": "test/finance-flow.test.ts, test/connected.mjs",
-    "evidence": "verify-release.txt, connected.txt, practical-release.txt",
+    "evidence": "verify-release.txt, connected.txt, practical-release.txt, operations.txt",
     "state": "verified local",
-    "blocker": "No contracted carrier API. Manual trial events and no actual dispatch."
+    "blocker": "No contracted carrier API. Manual trial events and no actual dispatch.",
+    "acceptance": "VERIFIED LOCAL"
   },
   "F49": {
     "requirement": "F49  Packing Photo",
@@ -645,7 +698,8 @@
     "test": "test/redact.mjs, npm test",
     "evidence": "redaction.txt, verify-release.txt",
     "state": "verified local",
-    "blocker": "Manual review required. No automated identification of remaining label text."
+    "blocker": "Manual review required. No automated identification of remaining label text.",
+    "acceptance": "VERIFIED LOCAL"
   },
   "F50": {
     "requirement": "F50  One Tap Reorder",
@@ -655,21 +709,23 @@
     "controls": "Prefill, change color and size, address, current quote and confirmation",
     "dependency": "Isolated catalog",
     "test": "test/extended.mjs, npm test",
-    "evidence": "extended.txt, verify-release.txt",
+    "evidence": "extended.txt, verify-release.txt, operations.txt",
     "state": "verified local",
-    "blocker": "Unserviceable or sold-out selections require correction."
+    "blocker": "Unserviceable or sold-out selections require correction.",
+    "acceptance": "VERIFIED LOCAL"
   },
   "06": {
     "requirement": "06  /  Center Vision is the operating system",
-    "path": "docs/INTEGRATION.md, sql/guard.sql, src/office.ts, src/pg.ts, src/remote.ts",
+    "path": "src/center.ts, src/office.ts, src/desk.ts, src/server.ts, docs/INTEGRATION.md",
     "entry": "/cv and CV /[locale]/app/021",
     "owner": "CV engineering",
-    "controls": "Five files merged via PR 97. Conditional navigation, challenge handoff, current grants, catalog, stock, analytics, POS, invoices and fulfillment. Tested using a local CV identity fixture.",
+    "controls": "PR 101 extends the scoped session bridge. Signed Nest operations, private media, role checks, grant revocation, register, publish, orders, transfers, shipping and returns verified on a local CV clone.",
     "dependency": "Master section 06",
     "test": "See docs/VERIFICATION.md",
-    "evidence": "ci.txt, connected.txt, isolated.json, db-migration.txt",
+    "evidence": "ci.txt, connected.txt, isolated.json, db-migration.txt, operations.txt",
     "state": "incomplete",
-    "blocker": "External CV activation is disabled. Human MFA and staff assignments, operational approvals, production media, POS hardware and multi-site validation remain."
+    "blocker": "Neon migration, approved runtime and human MFA sign-in require activation. No external order acceptance claimed.",
+    "acceptance": "INCOMPLETE"
   },
   "07": {
     "requirement": "07  /  Produce the brand, packaging and launch kit",
@@ -679,20 +735,22 @@
     "controls": "Calendar, proofs and consent workflow",
     "dependency": "Master section 07",
     "test": "See docs/VERIFICATION.md",
-    "evidence": "pack.txt, print.txt, print-layout.txt, engineering.txt",
+    "evidence": "pack.txt, print.txt, print-layout.txt, engineering.txt, operations.txt",
     "state": "incomplete",
-    "blocker": "Digital proofs only. No real partners, licensed stock, measured materials, approved contacts or printer proofs."
+    "blocker": "Digital proofs only. No real partners, licensed stock, measured materials, approved contacts or printer proofs.",
+    "acceptance": "INCOMPLETE"
   },
   "08": {
     "requirement": "08  /  Engineering and launch gates",
     "path": "test/, tools/, src/contracts.ts",
     "entry": "README.md → docs/RUNBOOK.md",
     "owner": "Engineering",
-    "controls": "Git-linked protected deployment, database request budgets, separate private images, restricted health and catalog projections, hosted reads, local recovery and active-grant validation.",
+    "controls": "Isolated trial, protected preview, production prelaunch, scoped signed operations, private binary media, atomic revision and narrower reads. Complex transactions still page through tenant metadata.",
     "dependency": "Master section 08",
     "test": "See docs/VERIFICATION.md",
-    "evidence": "checkout-git.txt, flows-release.txt, git-preview.txt, audit-release.json, requests-roles.json, edge-v3.txt, edge-v4.txt, worker.json",
+    "evidence": "checkout-git.txt, flows-release.txt, git-preview.txt, audit-release.json, requests-roles.json, edge-v3.txt, edge-v4.txt, worker.json, operations.txt",
     "state": "incomplete",
-    "blocker": "Manual screen-reader and real-phone checks, field vitals, production monitoring, load tests and independent security review remain."
+    "blocker": "Manual screen-reader and real-phone checks, field vitals, production monitoring, load tests and independent security review remain.",
+    "acceptance": "INCOMPLETE"
   }
 }

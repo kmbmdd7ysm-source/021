@@ -13,8 +13,10 @@ export const slots: Dict<Label> = {
   seo: ['Store description', 'وصف المتجر'],
   poster: ['Hero image and alternative text', 'صورة الغلاف والوصف'],
 }
-export const mediaFiles = readdirSync('public/p').filter((k) => /^[\w-]+\.webp$/.test(k))
-export const films = readdirSync('public/p').filter((k) => /^[\w-]+\.(webm|mp4)$/.test(k))
+const library =
+  process.env.CV021_API_ORIGIN || process.env.VERCEL_ENV === 'production' ? [] : readdirSync('public/p')
+export const mediaFiles = library.filter((k) => /^[\w-]+\.webp$/.test(k))
+export const films = library.filter((k) => /^[\w-]+\.(webm|mp4)$/.test(k))
 export const destinations = [
   'shop',
   'new',
@@ -48,7 +50,18 @@ export function draft(d: Data, staff: string, b: Dict<string>) {
       start < end &&
       destinations.includes(b.link),
   )
-  check(!b.image || mediaFiles.includes(b.image))
+  check(
+    !b.image ||
+      (d.cfg.authority === 'center'
+        ? all(d.rows).some(
+            (r) =>
+              r.kind === 'catalog image' &&
+              r.state === 'approved' &&
+              r.link === b.image &&
+              d.variants[r.data.sku]?.publication === 'published',
+          )
+        : mediaFiles.includes(b.image)),
+  )
   check(!b.film || (b.slot === 'poster' && films.includes(b.film) && b.rights))
   check(b.slot !== 'poster' || b.image)
   const skus = b.sequence ? b.sequence.split(',').map((x) => x.trim()) : []

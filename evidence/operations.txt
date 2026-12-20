@@ -1,0 +1,12 @@
+021 release verification · isolated tests only
+Baseline c7c727d. Center Vision integration 4eabf13 merged as 2777554.
+npm run verify · lint, types, build and 71 tests passed with zero skips.
+Production entry with no credentials · English and Arabic prelaunch, static allowlist, health and refusal of test, catalog, payment and upload routes passed.
+Local Center Vision build, two scoped suites with five tests, web type check and changed-file lint passed. Four pull request checks passed.
+On disposable PostgreSQL the private migration ran twice. Foreign scope, revoked session, invalid nonce, stale revision, ineligible payment and paused-mode rejection passed. Sentinel unchanged.
+CV021_TEST_GATEWAY=1 with test/connected.mjs used local Nest, Prisma, role and session fixtures, signed operations, isolated media, catalog publication, price/stock updates, concurrent duplicate submission, private transfer receipt, invoice, label, shipping, return, inspection, refund and ledger reconciliation. Test database removed. Neither external identity nor shared business data used.
+test/release-views.mjs · Arabic 390 and 768, English 430 and 1440. Footer, gallery, variant, bag, checkout validation, retained address, local staff overview, zero horizontal overflow or captured browser errors.
+test/flow.mjs · Chromium Arabic and English guest checkout, tracking, access denial and cancellation passed.
+test/mirror-conditions.mjs · synthetic camera, orientation, lighting, consent and media cleanup passed. Physical devices pending.
+Supabase · isolated schema, no public, anon or authenticated grants on its eight tables. No browser client schema usage for anon or authenticated.
+No transferred fixture records, live sale, external message, live manufacturer or physical claim.

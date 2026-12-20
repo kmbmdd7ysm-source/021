@@ -32,7 +32,8 @@ try {
       await document.fonts.ready
       await Promise.all([...document.images].map((i) => i.decode().catch(() => {})))
     })
-    await page.screenshot({ path: 'evidence/home-' + lang + '.jpg', quality: 86, fullPage: true })
+    if (!process.env.CV021_REUSE_VIEWS)
+      await page.screenshot({ path: 'evidence/home-' + lang + '.jpg', quality: 86, fullPage: true })
     await click('.hero a')
     await click('a[href*="product/C1-56"]')
     await click('a[href*="C1-58"]')

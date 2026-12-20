@@ -1,11 +1,16 @@
 # 021 and Center Vision
 
-Private CV integration merged into `main` at `07db57505925931e25a9a67c7efd0f5be21e73d4` after four passing checks. The flag remains disabled. The [acceptance drill](../evidence/connected.txt) used the actual CV Prisma schema, JWT validation, permission guard and ticket issuer on a disposable local PostgreSQL instance. A synthetic session represented an MFA-enabled user. A human login on shared infrastructure has not been tested.
+## Current operational boundary
 
-## Boundary and current decisions
-The application ships from its own root. The integration branch `integration/021` is recorded at `cac568a301f8b6a01d91dddcbfcc7834aed82763`. CV identity remains authoritative. The two test environments are independent. No production source is copied, connected or replicated.
+The Center Vision bridge from PR 97 is extended by PR 101. The server uses the existing active business code, brand, unit, identity, MFA and grant checks. The signed server operation endpoint uses a separate credential and nonce. Health, catalog, browse and customer order reads use limited projections. Complex mutations currently page through tenant metadata, then commit only changes against the expected revision. Large-volume tuning remains open.
 
-The private integration diff changes the API module registration, scoped Nest controller, unit tests, locale page and conditional navigation. It is retained for review. Applying the patch again to a merged checkout would duplicate the integration. Existing users receive no implicit 021 assignment.
+Production without credentials displays the prelaunch page. For the existing authorized CV database use the private migration entry packages/database/cv021/apply.sql with the direct migration role after checking the tenant, cost and restore window. It includes no demonstration inventory or commercial terms. The matching pause.sql stops operational traffic without altering identity or financial history. Never run the lab attach, detach or recovery scripts on the shared database.
+
+Verify the actual upstream API release through its health endpoint. Configure CV021_SERVICE_SECRET and CV021_BRIDGE_SECRET on the service and the storefront. Use separate random 36-byte hex values for these and the 021 session and hook secrets. Set CV021_API_ORIGIN, CV021_ADMIN_ORIGIN and CV021_STOREFRONT_ORIGIN to the approved HTTPS origins. NEXT_PUBLIC_CV021_ORIGIN belongs only on the CV web application. Verify matching session grants and the fresh MFA login. Exercise the noncustomer lifecycle on a separately authorized staging target.
+
+The live path requires CV021_MODE set to live, CV021_RELEASE set to approved, matching passport and storefront origins and explicit database mode activation. Do not enable until commercial approval. No external channel is enabled by these variables alone.
+
+## Original laboratory contract
 
 | Authority | Writable surface | Consumer and boundary |
 |---|---|---|
@@ -57,11 +62,11 @@ Use [clone-stage.mjs](../tools/clone-stage.mjs) with an empty-to-schema Prisma S
 
 [The edge function](../supabase/functions/cv021-store/index.ts) accepts a dedicated server-only bearer. Its database table stores a SHA-256 digest of a 36-byte random value encoded as 72 hex characters. It uses application authentication, so the platform JWT check is disabled for this endpoint. The separate [scheduled worker](../supabase/functions/cv021-maintain/index.ts) also authenticates its own requests, using short-lived single-use database challenges. Keep its bootstrap database credential in Supabase. The function verifies the bearer before accepting requests and changes to `cv021_runtime` within the transaction. Snapshot writes compare revisions and reject conflicts. Inventory movements are written with the order and audit references. The journal and audit history reject edits. The runtime cannot read the user table.
 
-Set `CV021_STORE_KEY`, `CV021_EDGE_URL` and the distinct session and hook secrets in **Preview** on [cv-021](https://vercel.com/kmbmdd7ysm-sources-projects/cv-021). A direct PostgreSQL connection and the remote adapter are mutually exclusive. Rotate the gateway verifier and key together during a controlled pause, redeploy the protected preview and check health, wrong-key rejection and reservation release. Avoid the live deployment target. The application and build scripts reject a production launch. A private preview does not grant permission to use any other business.
+Set `CV021_STORE_KEY`, `CV021_EDGE_URL` and the distinct session and hook secrets in **Preview** on [cv-021](https://vercel.com/kmbmdd7ysm-sources-projects/cv-021). A direct PostgreSQL connection and the remote adapter are mutually exclusive. Rotate the gateway verifier and key together during a controlled pause, redeploy the protected preview and check health, wrong-key rejection and reservation release. Avoid the live deployment target. The production build rejects preview credentials. A private preview does not grant permission to use any other business.
 
 The protected preview uses scoped health and catalog queries, a private image table and distributed quotas. Other business transactions still use tenant metadata snapshots, a bounded optimistic retry loop and a serverless function limit of 30 seconds. [The scheduled worker](RUNBOOK.md) handles unattended trial expiration and notification drafts. Further partitioning, capacity testing, outbound delivery and operational disaster recovery require additional qualification. The direct adapter and edge transport have different concurrency controls. Never write through both against the same dataset.
 
 
-## Recovery
+## Disposable clone recovery only
 Stop the 021 process and disable `CV021_ENABLED`. Revoke 021 grants. [detach.sql](../sql/detach.sql) inactivates only the new brand and business unit. [down.sql](../sql/down.sql) archives the 021 schema by renaming it. [recover.sql](../sql/recover.sql) restores that name after collision checks. Re-enabling the business requires authorized reactivation of the existing rows. Do not rerun the insert script over them. Retain audit and journal records and independently verify the other tenants.
 

@@ -1,6 +1,6 @@
 # Operating and recovery notes
 
-This package is restricted to an isolated evaluation. It contains no secret, production connection, live merchant credential, carrier integration account or production release switch. Keep its uploads and generated files private. Only use invented people, reference images you control and test orders.
+The production target initially serves a bilingual prelaunch page. The private preview and local trials use isolated fixtures. All credential values stay outside Git. Keep uploads private and only use test orders in evaluation environments.
 
 ## Start, stop and recover
 Use Node 24, the lockfile and the source tree together. Run `npm ci` then `npm run verify`. The default server listens on port 3000. Set `HOST=127.0.0.1` when testing locally. Start the browser-test instance separately with `npm run lab` on 127.0.0.1 port 3102. Stop a local foreground instance with Ctrl+C. SIGINT and SIGTERM close the listener and database. Wait for shutdown before maintenance. Never remove a live database lock.
@@ -58,7 +58,7 @@ The reference console displays current exceptions. Before any production release
 | CV engineering | Review role grants, MFA freshness, session invalidation, audit policy, media store, scoped query performance, independent security test and disaster recovery. Verify production-domain canonical, social and structured data in an isolated copy. Do not index private content |
 | Product and retail | Real phones, assistive technology, localized review, calibrated fit and camera evaluation. Require samples, vendor proof, location approval, stock transfer and reconciliation rehearsal before physical service activation |
 
-These steps are release gates. The evaluation intentionally rejects production startup. Completing a checklist does not itself enable any external action.
+Before accepting orders require an explicit live release, approved business data and a verified operational backend. See [Integration](INTEGRATION.md).
 
 
 ## Approval and reconciliation drills
@@ -74,7 +74,7 @@ For a local collaboration, choose the contributor category and ID, approved SKU,
 
 ## Git previews and request limits
 
-Only push reviewed 021 source to the dedicated public repository. Do not copy the private integration patch, staff data, credentials or local runtime. Use a normal fast-forward push to `preview`, verify the SHA in the Vercel status and test the protected URL in both languages. Advance `main` to the same commit after checks. The project ignores automatic main deployments. The build and runtime reject the production environment independently. A rollback should revert the affected commits and use the same preview checks. Never disable the release guard to obtain a successful status.
+Only push reviewed 021 source to the dedicated public repository. Do not copy the private integration patch, staff data, credentials or local runtime. Use a normal fast-forward push to `preview`, verify the SHA in the Vercel status and test the protected URL in both languages. Advance `main` to the same commit after checks. Main builds a restricted static root with a server-side release gate. Production rejects test credentials and never opens the trial database. Roll back to the last verified compatible Vercel deployment. If an operational database was activated, pause only the 021 context and preserve all records.
 
 The isolated Edge service uses [a separate migration](../sql/preview-requests.sql) for server-side quotas. A keyed digest groups a single IPv4 address or IPv6 /56 by request class. The database allows 300 reads, 70 writes or 12 authentication requests per class in a 60-second window. The existing per-process limits also apply. Expired entries are invalid immediately and swept in bounded batches on subsequent calls. Retry requests receive HTTP 429 and a wait time. Unavailable admission returns HTTP 503. No addresses or customer identifiers are stored in the quota table.
 
