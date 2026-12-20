@@ -14,9 +14,22 @@ for (const el of $$('[data-open]'))
     dlg.addEventListener('close', () => el.focus(), { once: true })
   }
 for (const el of $$('[data-close]')) el.onclick = () => el.closest('dialog').close()
-for (const el of $$('[data-print]')) el.onclick = () => window.print()
+for (const el of $$('[data-print]'))
+  el.onclick = () => {
+    const doc = el.closest('section') || el.closest('details')
+    if (doc) {
+      doc.classList.add('printing')
+      addEventListener('afterprint', () => doc.classList.remove('printing'), { once: true })
+    }
+    window.print()
+  }
 for (const el of $$('[data-pic]'))
-  el.onclick = () => $$('.primary').forEach((pic) => (pic.src = el.querySelector('img').src))
+  el.onclick = () => {
+    $$('[data-pic]').forEach((p) =>
+      p.setAttribute('aria-pressed', String(p.dataset.pic === el.dataset.pic)),
+    )
+    $$('.primary').forEach((pic) => (pic.src = el.querySelector('img').src))
+  }
 for (const el of $$('.flip')) el.onclick = () => el.closest('article').classList.toggle('turn')
 for (const el of $$('img')) {
   const fallback = () => {
@@ -31,7 +44,8 @@ function rotate(delta) {
   n = (n + 4 + delta) % 4
   const i = $('#hero')
   const model = $('#spin select')
-  if(model && [...model.options].some(o=>o.value === (n<2?'C1':'C9'))) model.value=n<2?'C1':'C9'
+  if (model && [...model.options].some((o) => o.value === (n < 2 ? 'C1' : 'C9')))
+    model.value = n < 2 ? 'C1' : 'C9'
   i.removeAttribute('srcset')
   i.src = '/p/' + ['hero', '0b', '8', '8b'][n] + '.webp'
   i.alt = $('[data-caption]').textContent =
@@ -85,7 +99,16 @@ for (const el of $$('[data-time]')) {
   setInterval(update, 1000)
 }
 for (const el of $$('form'))
-  el.addEventListener('submit', () => {
+  el.addEventListener('submit', (event) => {
+    if (el.hasAttribute('aria-busy')) {
+      event.preventDefault()
+      return
+    }
+    if (el.matches('form[action$="/do/hold"]')) {
+      event.preventDefault()
+      void placeOrder(el)
+      return
+    }
     el.setAttribute('aria-busy', 'true')
     setTimeout(() => message(t('Still working…', 'لحظة لو سمحت…')), 2500)
     if (el.method === 'post') localStorage.setItem('021:sync', Date.now())
@@ -205,3 +228,53 @@ for (const el of $$('[data-rotate]'))
       )
     }
   })
+const footerQuery = matchMedia('(max-width: 780px)')
+function groupFooter() {
+  for (const item of $$('.footGroup')) item.open = !footerQuery.matches
+}
+groupFooter()
+footerQuery.addEventListener('change', groupFooter)
+async function placeOrder(form) {
+  const help = form.querySelector('[data-checkout-help]')
+  const phone = form.elements.phone
+  const normalized = phone.value.replace(/[\s-]/g, '').replace(/^0(?=9\d{8}$)/, '+218')
+  const valid = (phone.dataset.local === 'true' ? /^\+2189\d{8}$/ : /^\+[1-9]\d{7,14}$/).test(normalized)
+  phone.setAttribute('aria-invalid', String(!valid))
+  if (!valid) {
+    help.textContent = t('Check the phone number and country code.', 'راجع رقم الهاتف ومفتاح الدولة.')
+    phone.focus()
+    return
+  }
+  help.textContent = t('Confirming your order…', 'جاري تأكيد طلبك…')
+  form.setAttribute('aria-busy', 'true')
+  const btn = form.querySelector('button:not([type=button])')
+  btn.disabled = true
+  try {
+    const result = await fetch(form.action, {
+      method: 'POST',
+      redirect: 'error',
+      headers: { accept: 'application/json' },
+      body: new URLSearchParams(new FormData(form)),
+      signal: AbortSignal.timeout(24000),
+    })
+    const reply = await result.json()
+    if (result.ok && /^\/(ar|en)\/order\/021-[\w-]+$/.test(reply.path)) {
+      try {
+        localStorage.setItem('021:sync', Date.now())
+      } catch {
+        // The current checkout still completes if the browser blocks cross-tab storage.
+      }
+      location.assign(reply.path)
+      return
+    }
+    help.textContent =
+      reply.message || t('Review delivery and payment and retry.', 'راجع التوصيل وطريقة الدفع وعاود.')
+  } catch {
+    help.textContent = t(
+      'Could not confirm. Your details are still here. Retry this order.',
+      'تعذّر التأكيد. بياناتك ما زالت هنا. عاود بنفس الطلب.',
+    )
+  }
+  btn.disabled = false
+  form.removeAttribute('aria-busy')
+}

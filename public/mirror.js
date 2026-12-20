@@ -88,6 +88,7 @@ function stop() {
   detector?.close()
   detector = null
   renderer?.dispose()
+  renderer?.forceContextLoss()
   renderer = null
   stage.hidden = true
   $('.example').hidden = false
@@ -95,7 +96,13 @@ function stop() {
   live.hidden = false
   live.disabled = false
 }
-addEventListener('pagehide', stop)
+addEventListener('pagehide', () => {
+  stop()
+  hat.traverse((item) => {
+    item.geometry?.dispose()
+    item.material?.dispose()
+  })
+})
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) stop()
 })
@@ -141,6 +148,17 @@ live.onclick = async () => {
     }
     detector = model
     renderer = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true })
+    const surface = renderer.domElement
+    surface.addEventListener(
+      'webglcontextlost',
+      (event) => {
+        if (renderer?.domElement !== surface) return
+        event.preventDefault()
+        stop()
+        status(t('Graphics interrupted. Restart or use photos.', 'العرض توقف. عاود أو استعمل الصور.'))
+      },
+      { once: true },
+    )
     reset()
     stage.hidden = false
     $('.example').hidden = true

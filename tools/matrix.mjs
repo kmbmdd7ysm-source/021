@@ -755,6 +755,14 @@ for (const [id, [path, entry, controls, blocker, evidence]] of Object.entries(up
   })
 patch('F18', { state: states.S, dependency: 'Isolated remote reservations only' })
 
+patch('01',{controls:'Separate trial, protected preview and restricted production entry. Live mode requires approved configuration.',path:'vercel.json, src/environment.ts, src/center.ts, tools/publish.mjs',blocker:'Commercial activation and a verified operating database are pending.'})
+patch('03',{path:'src/ui.ts, src/shop.ts, public/style.css, public/app.js',test:'test/release-views.mjs and test/flow.mjs',controls:'Responsive gallery, compact accessible footer, bilingual minor-unit prices, checkout validation with retained details, 390, 430, 768 and 1440 px.'})
+patch('06',{path:'src/center.ts, src/office.ts, src/desk.ts, src/server.ts, docs/INTEGRATION.md',controls:'PR 101 extends the scoped session bridge. Signed Nest operations, private media, role checks, grant revocation, register, publish, orders, transfers, shipping and returns verified on a local CV clone.',blocker:'Neon migration, approved runtime and human MFA sign-in require activation. No external order acceptance claimed.'})
+patch('08',{controls:'Isolated trial, protected preview, production prelaunch, scoped signed operations, private binary media, atomic revision and narrower reads. Complex transactions still page through tenant metadata.'})
+for (const key of ['01','03','04','06','07','08','F02','F18','F19','F27','F32','F48','F50']) m[key].evidence+=', operations.txt'
+for(const [id,item] of Object.entries(m)){
+  item.acceptance=id==='F02'?'INCOMPLETE':item.state===states.V?'VERIFIED LOCAL':item.state===states.S?'VERIFIED CONNECTED STAGING':item.state===states.P?'PHYSICAL VALIDATION PENDING':item.state===states.D?'OWNER INPUT REQUIRED':item.state===states.L?'VERIFIED PRODUCTION':'INCOMPLETE'
+}
 const counts = Object.fromEntries(
   Object.values(states).map((v) => [
     v,

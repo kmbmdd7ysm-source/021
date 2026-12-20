@@ -253,7 +253,7 @@ if ($('#design')) {
         (v.text.length + v.number.length) * 1500 +
         (form.querySelector('[type=file]').files.length ? 25000 : 0)) /
         1000 +
-      ' LYD / ' +
+      (ar ? ' د.ل / ' : ' LYD / ') +
       (ar ? 'قطعة' : 'unit')
   }
   form.oninput = draw

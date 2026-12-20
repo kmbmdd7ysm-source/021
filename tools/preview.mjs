@@ -1,8 +1,7 @@
 import fs from 'node:fs'
 import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
-if (process.env.VERCEL)
-  assert.equal(process.env.VERCEL_ENV, 'preview', 'This package is restricted to private preview')
+if (process.env.VERCEL) assert(['production', 'preview'].includes(process.env.VERCEL_ENV))
 fs.mkdirSync('public/vendor', { recursive: true })
 fs.mkdirSync('brand', { recursive: true })
 const face = 'public/vendor/face.task'

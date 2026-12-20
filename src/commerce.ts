@@ -34,9 +34,14 @@ export function post(
   reverses = '',
   at = Date.now(),
 ) {
-  if (!amount) return
+  if (amount === 0) return
   check(
-    debit !== credit && Number.isSafeInteger(amount) && amount > 0 && at > +d.cfg.closed,
+    debit !== credit &&
+      Number.isSafeInteger(fx) &&
+      (currency === 'LYD' || fx > 0) &&
+      Number.isSafeInteger(amount) &&
+      amount > 0 &&
+      at > +d.cfg.closed,
     'Period or amount / الفترة أو القيمة',
   )
   if (reverses) check(d.posts[reverses] && !all(d.posts).some((x) => x.reverses === reverses))
@@ -63,6 +68,13 @@ export function prices(d: Data, v: Dict<string>, bag: Item[], owner: string): Qu
     ready = bag.some((a) => d.variants[a.sku]?.mode === 'ready')
   const split = pre && ready && v.plan === 'split'
   const method = v.method || 'card'
+  if (d.cfg.authority === 'center')
+    check(
+      ['bank', 'cod', 'credit'].includes(method) &&
+        Number.isSafeInteger(fx) &&
+        fx > 0 &&
+        (method !== 'bank' || (d.cfg.bankName && d.cfg.bankHolder && d.cfg.bankAccount)),
+    )
   check(
     (method === 'credit' && get(d, owner).member && !v.deposit) ||
       (d.cfg.methods.split(',').includes(method) &&
@@ -115,7 +127,10 @@ export function prices(d: Data, v: Dict<string>, bag: Item[], owner: string): Qu
     discount = coupon || wrap === 'box' ? Math.floor((subtotal * +d.cfg.percent) / 100) : 0
   let left = discount
   for (const [i, l] of lines.entries()) {
-    const part = i === lines.length - 1 ? left : Math.floor((discount * l.qty * l.price) / subtotal)
+    const part =
+      i === lines.length - 1
+        ? left
+        : Number((BigInt(discount) * BigInt(l.qty) * BigInt(l.price)) / BigInt(subtotal))
     l.refund = l.qty * l.price - part
     left -= part
   }
@@ -157,6 +172,9 @@ export function prices(d: Data, v: Dict<string>, bag: Item[], owner: string): Qu
             )
           : 0)
   return {
+    ...(method === 'bank' && d.cfg.bankAccount
+      ? { transfer: { bank: d.cfg.bankName, holder: d.cfg.bankHolder, account: d.cfg.bankAccount } }
+      : {}),
     route: { ...route },
     lines,
     currency: c,
@@ -183,6 +201,7 @@ export const fingerprint = (q: Quote) =>
   hash(
     JSON.stringify([
       q.lines,
+      q.transfer,
       q.route.city,
       q.route.carrier,
       q.route.country,

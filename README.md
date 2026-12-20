@@ -1,17 +1,19 @@
-# 021  /  Private studio
+# 021  /  Storefront and operations
 **English and Arabic storefront, operating console and creative kit**
 
 This is an isolated, working evaluation build. The only approved brand artwork supplied is the original 021 WebP. The sample caps, people, stock, contacts, prices, supplier terms and destinations are for testing. Use fictional details. No app here can charge a card, send customer messages or arrange a real shipment.
 
 [Filterable execution record](MATRIX.html) · [Execution matrix](MATRIX.md) · [Machine-readable status](docs/matrix.json) · [Last checkpoint](RESUME.md) · [Verification](docs/VERIFICATION.md) · [Integration](docs/INTEGRATION.md) · [Runbook](docs/RUNBOOK.md) · [Creative index](brand/INDEX.md)
 
-## Protected release
+## Release modes
+
+The production target opens in a bilingual prelaunch state. Product catalog, staff operations and sales have separate activation controls. The following links lead to the protected trial.
 
 [العربية](https://cv-021-git-preview-kmbmdd7ysm-sources-projects.vercel.app/ar/) · [English](https://cv-021-git-preview-kmbmdd7ysm-sources-projects.vercel.app/en/) · [Deployment checks](evidence/git-preview.txt)
 
 هذه معاينة خاصة بحساب Vercel. بياناتها تجريبية ومفصولة عن الأعمال القائمة. دخول الموظفين عبر Center Vision مقفول في المعاينة إلى حين اعتماد هوية الاختبار. أمر رمز الدخول أدناه يخص النسخة المحلية فقط.
 
-Vercel serves the compiled 021 entry and the private Supabase project stores its isolated fixture state. The Cloud preview and a fresh local checkout each have a separate local lab database. The Vercel project is connected to [021 on GitHub](https://github.com/kmbmdd7ysm-source/021). Automatic builds from the production branch are switched off in the repository. The `preview` branch is reserved for protected evaluation. No production payment, shipment, public indexing or staff identity is enabled. See [the checkpoint](RESUME.md) for the exact open work and [the continuation brief](brand/source/Continuation.txt) for scope.
+Vercel serves the compiled 021 entry and the private Supabase project stores its isolated fixture state. The Cloud preview and a fresh local checkout each have a separate local lab database. The Vercel project is connected to [021 on GitHub](https://github.com/kmbmdd7ysm-source/021). Git builds main for prelaunch and preview for protected evaluation. No production payment account is enabled.
 
 ## Start on an isolated computer
 Use Node 24 with npm. From the extracted `021` directory run the following.

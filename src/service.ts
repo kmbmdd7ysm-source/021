@@ -1,5 +1,17 @@
 import { authorized } from './releases.ts'
-import { all, check, day, get, hash, own, row, type Data, type Dict, type Row } from './model.ts'
+import {
+  roundedRatio,
+  all,
+  check,
+  day,
+  get,
+  hash,
+  own,
+  row,
+  type Data,
+  type Dict,
+  type Row,
+} from './model.ts'
 import { post, refund, note, sign, signed } from './commerce.ts'
 export function due(r: Row) {
   const amount = Number(r.data.amount) * 1000,
@@ -43,7 +55,7 @@ export function campaignReport(d: Data) {
       ledger.reduce(
         (s, x) =>
           s +
-          (x.currency === 'LYD' ? x.amount : Math.round((x.amount * x.fx) / 100)) *
+          (x.currency === 'LYD' ? x.amount : roundedRatio(x.amount, x.fx, 100)) *
             (Number(keys.includes(x.credit)) - Number(keys.includes(x.debit))),
         0,
       )

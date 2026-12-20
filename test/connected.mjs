@@ -36,7 +36,9 @@ const { Reflector } = cv('@nestjs/core')
 process.env.DATABASE_URL = uri
 process.env.CV021_BRIDGE_SECRET = id() + id()
 const prisma = new PrismaService()
-let child
+let child, nest
+const gateway = process.env.CV021_TEST_GATEWAY === '1'
+const keygen = () => randomBytes(36).toString('hex')
 try {
   const schema = execFileSync(
     root + '/node_modules/.bin/prisma',
@@ -59,7 +61,35 @@ try {
     (await db.query(`select * from "BusinessUnit" where code='SENTINEL'`)).rows
   const before = await sentinel()
   const sql = (k) => db.query(readFileSync('sql/' + k + '.sql', 'utf8'))
-  for (const k of ['up', 'integrity', 'attach', 'guard']) await sql(k)
+  if (gateway) {
+    await db.query("update \"LegalEntity\" set code='021' where id='trial'")
+    await sql('attach')
+    await db.query('begin')
+    for (const name of ['activation', 'operations', 'owner'])
+      await db.query(readFileSync(root + '/packages/database/cv021/' + name + '.sql', 'utf8'))
+    await db.query("update cv021.business set mode='live' where tenant='021'")
+    await db.query('commit')
+    const { OperationsController } = cv('./apps/api/dist/modules/cv021/operations.controller.js')
+    const { Test } = cv('@nestjs/testing')
+    const { VersioningType } = cv('@nestjs/common')
+    process.env.CV021_SERVICE_SECRET = keygen()
+    process.env.CV021_BRIDGE_SECRET = keygen()
+    const testing = await Test.createTestingModule({
+      controllers: [OperationsController],
+      providers: [{ provide: PrismaService, useValue: prisma }],
+    }).compile()
+    nest = testing.createNestApplication({ logger: false })
+    nest.setGlobalPrefix('api')
+    nest.enableVersioning({ type: VersioningType.URI })
+    nest.useBodyParser('json', { limit: '4mb' })
+    await nest.listen(3172, '127.0.0.1')
+    const noProof = await fetch('http://127.0.0.1:3172/api/v1/cv021/operations', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{"tenant":"021","action":"health"}',
+    })
+    assert.equal(noProof.status, 403)
+  } else for (const k of ['up', 'integrity', 'attach', 'guard']) await sql(k)
   const tx = adapter(async (fn) => {
     await db.query('begin')
     try {
@@ -71,7 +101,7 @@ try {
       throw e
     }
   }, true)
-  await tx((d) => assert.equal(all(d.variants).length, 13))
+  await tx((d) => assert.equal(all(d.variants).length, gateway ? 0 : 13))
   const user = await prisma.user.create({
     data: {
       publicId: 'staff-021',
@@ -114,10 +144,10 @@ try {
       ...process.env,
       HOST: '127.0.0.1',
       PORT: '3166',
-      CV021_STAGE_URL: uri,
+      ...(gateway ? { CV021_API_ORIGIN: 'http://127.0.0.1:3172' } : { CV021_STAGE_URL: uri }),
       CV021_ADMIN_ORIGIN: 'https://cv.example.invalid',
-      CV021_SESSION_SECRET: id() + id(),
-      CV021_HOOK_SECRET: id() + id(),
+      CV021_SESSION_SECRET: keygen(),
+      CV021_HOOK_SECRET: keygen(),
     },
     stdio: ['ignore', 'pipe', 'inherit'],
   })
@@ -194,6 +224,34 @@ try {
     front: '0.webp',
     rear: '0b.webp',
   })
+  const photo = (name) => 'data:image/webp;base64,' + readFileSync('public/p/' + name).toString('base64')
+  if (gateway) {
+    assert.equal(await catalog(), undefined)
+    for (const [slot, name] of [
+      ['front', '0.webp'],
+      ['back', '0b.webp'],
+    ])
+      await act('catalogImage', key, { photo: photo(name), slot, rights: 'fixture' })
+    await act('publication', key, { state: 'published' })
+    await act('bank', '', { bank: 'Fixture', holder: 'Isolated trial', account: 'TEST-ONLY' })
+    for (const [name, value] of [
+      ['fx', '5000'],
+      ['methods', 'bank,cod'],
+      ['standard', '12'],
+      ['returns', '14'],
+    ])
+      await act('config', name, { value })
+    await act('route', 'Tripoli', {
+      country: 'LY',
+      carrier: 'Local fixture',
+      currency: 'LYD',
+      days: '2',
+      cod: 'yes',
+      active: 'yes',
+      ar: 'طرابلس',
+      n: '12000',
+    })
+  }
   await act('product', key, {
     mode: 'ready',
     en: 'Coast study',
@@ -204,20 +262,25 @@ try {
   await act('stock', key, { n: '2' })
   assert.equal((await catalog()).price.LYD, 211000)
   assert.equal((await catalog()).available, 2)
-  assert.deepEqual((await catalog()).media, ['/p/0.webp', '/p/0b.webp'])
+  if (gateway) {
+    assert.match((await catalog()).media[0], /^\/catalog\//)
+    await buyer((await catalog()).media[0])
+    assert.match(await buyer('/ar/shop'), /اختبار/)
+  } else assert.deepEqual((await catalog()).media, ['/p/0.webp', '/p/0b.webp'])
   await act('price', key, { n: '201000', currency: 'LYD' })
   assert.equal((await catalog()).price.LYD, 201000)
   const product = await buyer('/ar/product/' + key)
   assert.match(product, /اختبار/)
   const token = field(product, 'csrf')
   await buyer('/ar/do/add', { csrf: token, sku: key })
-  const review = await buyer('/ar/checkout?method=card&city=Tripoli')
+  const method = gateway ? 'bank' : 'card'
+  const review = await buyer('/ar/checkout?method=' + method + '&city=Tripoli')
   const payload = {
     csrf: token,
     quote: field(review, 'quote'),
     key: field(review, 'key'),
     city: 'Tripoli',
-    method: 'card',
+    method,
     address: 'TRIAL ROAD',
     phone: '0911234567',
     confirmed: 'yes',
@@ -234,7 +297,15 @@ try {
     assert.equal(all(d.orders).length, 1)
     assert.equal(d.variants[key].held, 1)
   })
-  await buyer('/ar/do/sandbox', { csrf: token, order })
+  if (gateway) {
+    assert.match(await buyer(receipt), /TEST-ONLY/)
+    await buyer('/ar/do/proof', { csrf: token, order, photo: photo('1.webp') })
+    const reference = await tx((d) => d.orders[order].receipt)
+    assert(reference)
+    await act('verify', order, { reference })
+    assert.equal(JSON.parse(await buyer('/api/v1/orders/' + order)).paid, 213000)
+    await other('/api/v1/orders/' + order, null, 400)
+  } else await buyer('/ar/do/sandbox', { csrf: token, order })
   await tx((d) => {
     assert.equal(d.variants[key].allocated, 1)
     assert.equal(balance(d).accounts.Advances, -213000)
@@ -245,6 +316,13 @@ try {
   console.log(
     'PASS CV catalog creation, image, price update, storefront order twice → one hold, payment, advances, invoice, owner isolation.',
   )
+  if (gateway) {
+    await act('assign', order, { driver: 'LOCAL-DRIVER', n: 0 })
+    await act('orderNote', order, { text: 'LOCAL-PRIVATE-NOTE' })
+    assert.match(await adminTab('/ar/cv/label/' + order + '/0'), /LOCAL-DRIVER/)
+    await other('/ar/cv/label/' + order + '/0', null, 400)
+    assert.doesNotMatch(await buyer(receipt), /LOCAL-DRIVER|LOCAL-PRIVATE-NOTE/)
+  }
   for (const stage of ['packing', 'courier', 'delivered']) {
     if (stage === 'courier')
       await act('parcel', order, { n: 0, event: 'tracking', reference: 'DEMO-021' })
@@ -273,17 +351,28 @@ try {
     (e) => assert.match(e.message, /HTTP 400/),
   )
   assert.equal((await catalog()).available, 2)
-  await sql('detach')
-  await sql('down')
-  await sql('recover')
-  assert.deepEqual(await sentinel(), before)
-  console.log(
-    'PASS immediate session revocation, unchanged unrelated sentinel, detach, archive and recover. Local isolated clone only. No external CV sign-in, provider or deploy.',
-  )
+  if (gateway) {
+    assert.deepEqual(await sentinel(), before)
+    assert.equal((await db.query('select count(*)::int n from cv021.order_items')).rows[0].n, 1)
+    console.log(
+      'PASS local signed Nest + Prisma + PostgreSQL gateway, review, receipt, item index, role revocation and sentinel',
+    )
+  } else {
+    await sql('detach')
+    await sql('down')
+    await sql('recover')
+    assert.deepEqual(await sentinel(), before)
+    console.log(
+      'PASS immediate session revocation, unchanged unrelated sentinel, detach, archive and recover. Local isolated clone only. No external CV sign-in, provider or deploy.',
+    )
+  }
 } finally {
   child?.kill()
+  if (nest) await nest.close()
   await prisma.$disconnect()
   await db.end()
-  await admin.query('ALTER DATABASE ' + name + ' ALLOW_CONNECTIONS false')
+  if (gateway && /^trial021_[a-f0-9]{12}$/.test(name))
+    await admin.query('DROP DATABASE ' + name + ' WITH (FORCE)')
+  else await admin.query('ALTER DATABASE ' + name + ' ALLOW_CONNECTIONS false')
   await admin.end()
 }

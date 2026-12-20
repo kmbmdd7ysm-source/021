@@ -39,6 +39,8 @@ export function catalogFromCells(cells: Cell[], subject: string) {
       d.profiles[id] = Object.assign(profile(), body)
     } else Object.assign(d[kind], { [id]: body })
   }
-  check(d.cfg.preview === 'isolated' && typeof d.cfg.tiers === 'string')
+  check(
+    (d.cfg.preview === 'isolated' || d.cfg.authority === 'center') && typeof d.cfg.tiers === 'string',
+  )
   return catalog(d, subject)
 }

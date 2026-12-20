@@ -1,3 +1,5 @@
+import { noticePanel, setTemplate } from './notices.ts'
+import { overview, edits, duplicateProduct, publishProduct, importProducts } from './desk.ts'
 import { inspect, returnCost, blackCheck } from './returns.ts'
 import { hostedPayment } from './stripe.ts'
 import {
@@ -49,7 +51,7 @@ const groups: Dict<string[]> = {
   ],
   receive: ['purchase', 'receive'],
   price: ['price'],
-  ship: ['blackQC', 'ship', 'parcel'],
+  ship: ['assign', 'blackQC', 'ship', 'parcel'],
   capture: ['capture'],
   administerTill: ['pos'],
   settle: ['closeShift', 'recovery', 'returnCost', 'remit', 'settle', 'statement', 'agreement'],
@@ -57,14 +59,27 @@ const groups: Dict<string[]> = {
   refund: ['refund', 'replay'],
   return: ['return'],
   quote: ['quote'],
-  service: ['service', 'address'],
+  service: ['orderNote', 'service', 'address'],
   review: ['review'],
   campaign: ['venue', 'modelPhoto', 'program', 'approve'],
-  content: ['publish', 'withdraw', 'layout', 'schedule'],
+  content: ['template', 'publish', 'withdraw', 'layout', 'schedule'],
   cost: ['cost'],
   period: ['period'],
   reverse: ['reverse'],
-  admin: ['register', 'catalogImage', 'config', 'route', 'chart', 'product'],
+  admin: [
+    'packSpec',
+    'publication',
+    'duplicate',
+    'import',
+    'bank',
+    'details',
+    'register',
+    'catalogImage',
+    'config',
+    'route',
+    'chart',
+    'product',
+  ],
   reports: ['suggest'],
   supply: ['procure'],
 }
@@ -130,6 +145,104 @@ export function operate(c: Ctx, b: Dict<string>) {
       break
     case 'modelPhoto':
       after = modelPhoto(c, b)
+      break
+    case 'packSpec': {
+      check(
+        ['single', 'double', 'triple', 'gift', 'black'].includes(key) &&
+          b.supplier?.trim() &&
+          b.material?.trim() &&
+          b.reference?.trim() &&
+          b.supplier.length < 120 &&
+          b.material.length < 180 &&
+          b.reference.length < 180,
+      )
+      const dims = [b.length, b.width, b.height].map((x) => units(x, 3000))
+      check(dims.every((x) => x > 0))
+      for (const r of all(d.rows))
+        if (r.kind === 'packSpec' && r.data.type === key && r.state === 'current') r.state = 'superseded'
+      after = row(
+        d,
+        'packSpec',
+        staff,
+        {
+          type: key,
+          mm: dims.join(' × '),
+          material: b.material,
+          supplier: b.supplier,
+          reference: b.reference,
+          cost: String(units(b.n)),
+        },
+        'current',
+      )
+      break
+    }
+    case 'orderNote':
+      check(o && b.text?.trim() && b.text.length <= 600)
+      after = row(d, 'staffNote', staff, { order: key, text: b.text }, 'internal')
+      break
+    case 'assign': {
+      check(
+        o?.status === 'confirmed' &&
+          o.parcels[n()] &&
+          ['received', 'packing', 'warehouse', 'arrived'].includes(o.parcels[n()].stage) &&
+          b.driver?.trim() &&
+          b.driver.length <= 100,
+      )
+      for (const x of all(d.rows))
+        if (
+          x.kind === 'dispatch' &&
+          x.state === 'assigned' &&
+          x.data.order === key &&
+          x.data.parcel === String(n())
+        )
+          x.state = 'superseded'
+      after = row(
+        d,
+        'dispatch',
+        staff,
+        { order: key, parcel: String(n()), driver: b.driver.trim(), carrier: o.route.carrier },
+        'assigned',
+      )
+      break
+    }
+    case 'bank': {
+      check(
+        b.bank?.trim() &&
+          b.holder?.trim() &&
+          b.bank.length < 120 &&
+          b.holder.length < 120 &&
+          /^[A-Za-z0-9 -]{6,48}$/.test(b.account),
+      )
+      d.cfg.bankName = b.bank.trim()
+      d.cfg.bankHolder = b.holder.trim()
+      d.cfg.bankAccount = b.account.trim()
+      after = { bank: b.bank, ending: b.account.slice(-4) }
+      break
+    }
+    case 'publication':
+      publishProduct(d, v, b)
+      break
+    case 'duplicate':
+      after = duplicateProduct(d, v, b)
+      break
+    case 'details': {
+      check(v && b.en?.trim() && b.ar?.trim() && b.en.length <= 600 && b.ar.length <= 600)
+      const ids = [
+        ...new Set(
+          (b.related || '')
+            .split(',')
+            .map((k) => k.trim())
+            .filter(Boolean),
+        ),
+      ]
+      check(ids.length <= 8 && ids.every((x) => x !== key && Object.hasOwn(d.variants, x)))
+      v.description = [b.en, b.ar]
+      v.related = ids
+      v.sequence = units(b.n, 10000)
+      break
+    }
+    case 'import':
+      after = importProducts(d, b.data, staff)
       break
     case 'register':
       after = register(d, b, staff)
@@ -343,6 +456,9 @@ export function operate(c: Ctx, b: Dict<string>) {
     case 'program':
       after = makeProgram(d, b, staff)
       break
+    case 'template':
+      after = setTemplate(d, b)
+      break
     case 'layout':
       after = draft(d, staff, b)
       break
@@ -387,9 +503,17 @@ export function operate(c: Ctx, b: Dict<string>) {
       } else if (key === 'valuation')
         check(['FIFO', 'WEIGHTED'].includes(b.value) && !all(d.rows).some((r) => r.kind === 'lot'))
       else if (key === 'start') check(['payment', 'supplier'].includes(b.value))
-      else if (key === 'methods')
-        check(/^(card|bank|local|apple|google|cod)(,(card|bank|local|apple|google|cod))*$/.test(b.value))
-      else if (key === 'launch') check(Number.isFinite(+b.value))
+      else if (key === 'methods') {
+        check(
+          b.value === '' ||
+            /^(card|bank|local|apple|google|cod)(,(card|bank|local|apple|google|cod))*$/.test(b.value),
+        )
+        if (d.cfg.authority === 'center')
+          check(
+            (!b.value || b.value.split(',').every((x) => ['bank', 'cod'].includes(x))) &&
+              (!b.value.includes('bank') || d.cfg.bankAccount),
+          )
+      } else if (key === 'launch') check(Number.isFinite(+b.value))
       else if (key === 'coupon') check(/^[A-Z0-9]{1,16}$/.test(b.value))
       else if (key === 'tiers') check(/^0,\d+,\d+,\d+$/.test(b.value))
       else if (['production', 'trained'].includes(key)) check(['off', 'sandbox'].includes(b.value))
@@ -510,6 +634,7 @@ export function office(c: Ctx) {
   if (can('administerTill') || can('settle')) tabs.till = t('Point of sale', 'نقطة البيع')
   if (can('cost')) tabs.finance = t('Finance', 'المالية')
   if (can('reports')) tabs.analytics = t('Demand', 'الطلب')
+  if (can('content')) tabs.notices = t('Notifications', 'الإشعارات')
   if (can('content')) tabs.content = t('Publishing', 'المحتوى')
   if (can('admin')) {
     tabs.register = t('New SKU', 'منتج جديد')
@@ -526,21 +651,38 @@ export function office(c: Ctx) {
   const metrics = insight(d)
   if (tab === 'dashboard')
     actions.push(
-      code({
-        [t('Orders', 'الطلبات')]: metrics.orders,
-        ...(can('cost') || can('inventory') ? { [t('Alerts', 'التنبيهات')]: metrics.alerts } : {}),
-        [t('Complete', 'اكتملت')]: metrics.completed,
-        [t('Waiting jobs', 'الطابور')]: metrics.queue,
-        [t('Stock drift', 'فروقات المخزون')]: metrics.drift,
-        [t('Late deliveries', 'تأخير')]: can('ship') ? metrics.stuck : metrics.stuck.length,
-      }),
+      overview(c),
+      fold(
+        t('Operational checks', 'فحص العمليات'),
+        code({
+          [t('Orders', 'الطلبات')]: metrics.orders,
+          ...(can('cost') || can('inventory') ? { [t('Alerts', 'التنبيهات')]: metrics.alerts } : {}),
+          [t('Complete', 'اكتملت')]: metrics.completed,
+          [t('Waiting jobs', 'الطابور')]: metrics.queue,
+          [t('Stock drift', 'فروقات المخزون')]: metrics.drift,
+          [t('Late deliveries', 'تأخير')]: can('ship') ? metrics.stuck : metrics.stuck.length,
+        }),
+      ),
     )
-  if (tab === 'register') actions.push(registerPanel(c))
+  if (tab === 'register')
+    actions.push(
+      a('cv/products.json', t('Export catalog JSON', 'تصدير قائمة المنتجات'), 'chip'),
+      action(
+        'import',
+        '',
+        '<label>' +
+          t('JSON array of new products · drafts only', 'قائمة JSON لمنتجات جديدة كمسودات') +
+          '<textarea required name="data" maxlength="120000"></textarea></label>',
+        t('Import products', 'استيراد المنتجات'),
+      ),
+      registerPanel(c),
+    )
+  if (tab === 'notices') actions.push(noticePanel(c, action))
   if (tab === 'charts') actions.push(chartPanel(c))
   if (tab === 'stock') {
     if (can('stock')) {
       actions.push(
-        `<form class="stack">${'<label>SKU,count<textarea name="data" rows="4">' + e(q.data || 'C1-56,5') + '</textarea></label>'}<input type="hidden" name="tab" value="stock"><button>${t('Preview counts', 'معاينة الجرد')}</button></form>`,
+        `<form class="stack">${'<label>SKU,count<textarea name="data" rows="4">' + e(q.data || (d.cfg.authority === 'center' ? '' : 'C1-56,5')) + '</textarea></label>'}<input type="hidden" name="tab" value="stock"><button>${t('Preview counts', 'معاينة الجرد')}</button></form>`,
       )
       if (q.data) {
         const plan = bulk(d, q.data)
@@ -610,7 +752,8 @@ export function office(c: Ctx) {
               )
             : '') +
           (can('admin')
-            ? action(
+            ? edits(c, v, action) +
+              action(
                 'catalogImage',
                 k,
                 select('slot', t('View', 'الزاوية'), ['front', 'back', 'extra']) +
@@ -628,7 +771,8 @@ export function office(c: Ctx) {
               action(
                 'product',
                 k,
-                dual +
+                field('en', 'English', v.name[0]) +
+                  field('ar', 'العربية', v.name[1]) +
                   field('collection', t('Collection', 'التشكيلة'), v.collection) +
                   select('mode', t('State', 'الحالة'), ['ready', 'pre', 'soon', 'restock'], v.mode) +
                   count(t('Incoming', 'وارد'), String(v.incoming)),
@@ -667,6 +811,18 @@ export function office(c: Ctx) {
               t('Match statement', 'مطابقة كشف الحساب'),
             )
           : '') +
+          (can('service')
+            ? action(
+                'orderNote',
+                k,
+                field('text', t('Internal note', 'ملاحظة داخلية')),
+                t('Add a note', 'إضافة ملاحظة'),
+              ) +
+              all(d.rows)
+                .filter((x) => x.kind === 'staffNote' && x.data.order === k)
+                .map((x) => '<p>' + e(x.data.text) + '</p>')
+                .join('')
+            : '') +
           (can('settle') || can('ship') ? documents(c, o) : '') +
           code({
             lines: o.lines,
@@ -716,6 +872,24 @@ export function office(c: Ctx) {
                         .filter((x) => x.kind === 'black qc' && x.data.order === k)
                         .map((x) => x.data),
                     )
+                : '') +
+              action(
+                'assign',
+                k,
+                count(t('Parcel index from 0', 'رقم الشحنة من صفر')) +
+                  field('driver', t('Driver or carrier reference', 'السائق أو مرجع شركة التوصيل')),
+                t('Assign delivery', 'إسناد التوصيل'),
+              ) +
+              (o.status === 'confirmed'
+                ? o.parcels
+                    .map((_, i) =>
+                      a(
+                        'cv/label/' + o.id + '/' + i,
+                        t('Shipping label ', 'بوليصة التوصيل ') + (i + 1),
+                        'chip',
+                      ),
+                    )
+                    .join('')
                 : '') +
               action('parcel', k, deliveryForm(c), t('Carrier event', 'حركة الناقل')) +
               action(
@@ -1110,7 +1284,30 @@ export function office(c: Ctx) {
         ) +
           dual +
           select('link', t('Page', 'الصفحة'), destinations) +
-          select('image', t('Studio file', 'الملف'), ['', ...mediaFiles]) +
+          select(
+            'image',
+            t('Image', 'الصورة'),
+            d.cfg.authority === 'center'
+              ? {
+                  '': '—',
+                  ...Object.fromEntries(
+                    all(d.rows)
+                      .filter(
+                        (x) =>
+                          x.kind === 'catalog image' &&
+                          x.state === 'approved' &&
+                          d.variants[x.data.sku]?.publication === 'published',
+                      )
+                      .map((x) => [
+                        x.link,
+                        x.data.sku +
+                          ' · ' +
+                          (d.variants[x.data.sku].media.indexOf('/catalog/' + x.link) + 1),
+                      ]),
+                  ),
+                }
+              : ['', ...mediaFiles],
+          ) +
           (films.length
             ? select('film', t('Silent clip', 'فيديو بدون صوت'), ['', ...films]) +
               opt('rights', t('Rights', 'الحقوق'))
@@ -1209,6 +1406,33 @@ export function office(c: Ctx) {
       )
   }
   if (tab === 'config') {
+    actions.push(
+      action(
+        'packSpec',
+        '',
+        select('key', t('Packaging', 'التغليف'), ['single', 'double', 'triple', 'gift', 'black']) +
+          field('supplier', t('Supplier', 'المورّد')) +
+          field('material', t('Material', 'الخامة')) +
+          field('reference', t('Specification reference', 'مرجع المواصفة')) +
+          field('length', t('Length mm', 'الطول ملم'), '', 'number') +
+          field('width', t('Width mm', 'العرض ملم'), '', 'number') +
+          field('height', t('Height mm', 'الارتفاع ملم'), '', 'number') +
+          amount,
+        t('Packaging specification and quote', 'مواصفة التغليف وعرض السعر'),
+      ),
+    )
+    for (const r of all(d.rows).filter((x) => x.kind === 'packSpec'))
+      collect(r.id, r.data.type + ' · ' + r.state + ' · ' + r.data.mm, code(r.data))
+    actions.push(
+      action(
+        'bank',
+        '',
+        field('bank', t('Bank', 'المصرف'), d.cfg.bankName) +
+          field('holder', t('Account holder', 'اسم صاحب الحساب'), d.cfg.bankHolder) +
+          field('account', t('Account or IBAN', 'رقم الحساب أو الآيبان'), d.cfg.bankAccount),
+        t('Bank transfer details', 'بيانات التحويل المصرفي'),
+      ),
+    )
     for (const k of [
       'days',
       'start',
@@ -1306,7 +1530,7 @@ export function office(c: Ctx) {
   return shell(
     c,
     title,
-    `<div data-office><div class="between"><b>${e(staff)} · ${e(role)}</b>${form('exit', '', {}, t('Sign out', 'خروج'), 'chip')}</div>
+    `<div data-office><div class="between"><b>${e(staff)} · ${e(role)}</b>${d.cfg.authority === 'center' ? a('shop', t('Preview the shop', 'معاينة المتجر'), 'chip') : ''}${form('exit', '', {}, t('Sign out', 'خروج'), 'chip')}</div>
 <div class="row">${Object.entries(tabs)
       .map(([k, v]) => a('cv?tab=' + k, v, k === tab ? 'chip active' : 'chip'))
       .join('')}</div>

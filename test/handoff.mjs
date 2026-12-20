@@ -31,7 +31,7 @@ export async function handoff({ root, base, issuer }) {
           b.onResolve({ filter: /^@\/lib\/api$/ }, () => ({ path: root + '/apps/web/lib/api.ts' }))
           b.onLoad({ filter: /.*/, namespace: 'trial' }, () => ({
             contents:
-              "export function useAuth(){return {accessToken:'local-fixture'}} export function useScope(){return {activeScope:{brandPublicId:'BR-021'}}} export function useParams(){return {locale:location.pathname.split('/')[1]}}",
+              "export function useAuth(){return {accessToken:'local-fixture'}} export function useScope(){return {activeScope:{brandPublicId:'BR-021',brandCode:'021',businessUnitCode:'021',legalEntityCode:'021'}}} export function useParams(){return {locale:location.pathname.split('/')[1]}}",
           }))
         },
       },

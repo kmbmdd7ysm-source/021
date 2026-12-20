@@ -1,7 +1,19 @@
+import { prepareNotice } from './notices.ts'
 import { issue } from './lots.ts'
 import { restricted } from './releases.ts'
 import { campaignReport } from './service.ts'
-import { all, check, taxonomy, day, get, id, row, type Data, type Dict, type Row } from './model.ts'
+import {
+  all,
+  check,
+  roundedRatio,
+  taxonomy,
+  day,
+  id,
+  row,
+  type Data,
+  type Dict,
+  type Row,
+} from './model.ts'
 import { post, reverse, drift } from './commerce.ts'
 export const permission: Dict<string[]> = {
   finance: ['settle', 'verify', 'jobs', 'refund', 'period', 'reverse', 'cost', 'export'],
@@ -31,7 +43,21 @@ export function audit(
   check(reason?.trim().length >= 3 && who)
   const redacted = (x: unknown) =>
     JSON.stringify(x, (_k, v) =>
-      ['body', 'phone', 'address', 'track', 'token', 'link', 'email'].includes(_k) ? undefined : v,
+      [
+        'body',
+        'assetHash',
+        'account',
+        'holder',
+        'digest',
+        'phone',
+        'address',
+        'track',
+        'token',
+        'link',
+        'email',
+      ].includes(_k)
+        ? undefined
+        : v,
     ) ?? '—'
   row(
     d,
@@ -103,9 +129,10 @@ export { issue } from './lots.ts'
 export function balance(d: Data) {
   const accounts: Dict<number> = {}
   for (const p of all(d.posts)) {
-    const value = p.currency === 'USD' ? Math.round((p.amount * p.fx) / 100) : p.amount
+    const value = p.currency === 'USD' ? roundedRatio(p.amount, p.fx, 100) : p.amount
     accounts[p.debit] = (accounts[p.debit] || 0) + value
     accounts[p.credit] = (accounts[p.credit] || 0) - value
+    check(Number.isSafeInteger(accounts[p.debit]) && Number.isSafeInteger(accounts[p.credit]))
   }
   const sum = (...keys: string[]) => keys.reduce((s, k) => s + (accounts[k] || 0), 0)
   const gross = -sum('Revenue', 'Shipping', 'Wrapping', 'Discounts', 'Returns', 'COGS')
@@ -566,7 +593,6 @@ export function notify(d: Data, now = Date.now()) {
   for (const r of all(d.jobs).filter(
     (x) => ['price', 'notice', 'restock'].includes(x.kind) && x.state === 'queued',
   )) {
-    const ok = r.kind === 'notice' || get(d, r.owner).consent
-    r.state = ok ? 'draft' : 'suppressed'
+    prepareNotice(d, r)
   }
 }

@@ -29,6 +29,33 @@ export function join(d: Data, u: string) {
   row(d, 'identity', u, { digest: hash(key) }, 'active')
   return key
 }
+export function backupKey(d: Data, u: string) {
+  check(get(d, u).member)
+  for (const r of all(d.rows))
+    if (r.kind === 'recovery' && r.owner === u && r.state === 'active') r.state = 'revoked'
+  const code = id() + id()
+  row(d, 'recovery', u, { digest: hash(code) }, 'active', Date.now() + 90 * 86400000)
+  return code
+}
+export function recover(d: Data, u: string, code: string) {
+  const r = all(d.rows).find(
+    (x) =>
+      x.kind === 'recovery' &&
+      x.state === 'active' &&
+      x.until > Date.now() &&
+      x.data.digest === hash(code),
+  )
+  check(
+    r && r.owner !== u && code.length === 48 && get(d, r.owner).member,
+    'Recovery code unavailable / رمز الاسترجاع غير صالح',
+  )
+  r.state = 'used'
+  for (const key of all(d.rows))
+    if (key.kind === 'identity' && key.owner === r.owner) key.state = 'revoked'
+  const access = id() + id()
+  row(d, 'identity', r.owner, { digest: hash(access) }, 'active')
+  return { owner: merge(d, u, access), access }
+}
 export function merge(d: Data, u: string, key: string) {
   const p = get(d, u),
     record = all(d.rows).find(

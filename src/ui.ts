@@ -92,9 +92,12 @@ export function context(
             : t('In stock', 'متوفر')
   const name = (v: Variant) => e(v.name[L])
   const color = (v: string) => e(ar ? shades[v]?.[1] || v : v)
-  const money = (n: number, c: 'LYD' | 'USD' = 'LYD') => '<bdi>' + format(n, c) + '</bdi>'
+  const money = (n: number, c: 'LYD' | 'USD' = 'LYD') => '<bdi dir="ltr">' + format(n, c, ar) + '</bdi>'
   const variants = all(d.variants).sort(
-    (a, b) => a.model.localeCompare(b.model) || a.size.localeCompare(b.size),
+    (a, b) =>
+      (a.sequence ?? 999) - (b.sequence ?? 999) ||
+      a.model.localeCompare(b.model) ||
+      a.size.localeCompare(b.size),
   )
   const models = variants.filter((v, i) => variants.findIndex((x) => x.model === v.model) === i)
   const heart = (v: Variant) =>
@@ -106,7 +109,7 @@ export function context(
       'plain',
     )
   const card = (v: Variant, index = 9) =>
-    `<article class="card"><div class="save">${heart(v)}</div>${a('product/' + v.id, `<div class="images">${img(v.media[0], name(v), '', index < 2 && ['shop', 'new', 'search', 'styles', 'ready'].includes(path))}${img(v.media[1], '', 'alt')}</div><div class="between"><b>${name(v)}</b>${money(v.price.LYD)}</div><small>${color(v.crown)} · ${state(v)}</small>`)}<button type="button" class="flip" aria-label="${t('Another angle', 'زاوية ثانية')} ${name(v)}">••</button></article>`
+    `<article class="card"><div class="save">${heart(v)}</div>${a('product/' + v.id, `<div class="images">${img(v.media[0], name(v), '', index < 2 && ['shop', 'new', 'search', 'styles', 'ready'].includes(path))}${img(v.media[1], '', 'alt')}</div><div class="between"><b>${name(v)}</b>${money(v.price.LYD)}</div><small><i aria-hidden="true" class="tone s${Object.keys(shades).indexOf(v.crown)}"></i>${color(v.crown)} · ${state(v)}</small>`)}<button type="button" class="flip" aria-label="${t('Another angle', 'زاوية ثانية')} ${name(v)}">••</button></article>`
   const grid = (vs: Variant[]) =>
     vs.filter(Boolean).length
       ? '<div class="grid">' + vs.filter(Boolean).map(card).join('') + '</div>'
@@ -178,6 +181,35 @@ export function shell(c: Ctx, title: string, html: string, home = false) {
     ['story', 'Our story', 'عنّا'],
   ]
   const links = (items: string[][]) => items.map(([k, en, arabic]) => a(k, t(en, arabic))).join('')
+  const group = (title: string, items: string[][]) =>
+    '<details class="footGroup" open><summary>' +
+    title +
+    '</summary><div>' +
+    links(items) +
+    '</div></details>'
+  const footer =
+    group(t('Shop', 'تسوّق'), [
+      ...primary.slice(0, 3),
+      ...more.filter((x) =>
+        ['gift', 'teams', 'brands', 'styles', 'drops', 'ready', 'custom', 'team-orders'].includes(x[0]),
+      ),
+    ]) +
+    group(
+      t('Customer care', 'خدمة العملاء'),
+      service.filter((x) => !['story', 'policies'].includes(x[0])),
+    ) +
+    group(t('About 021', 'عن 021'), [
+      ...service.filter((x) => ['story', 'policies'].includes(x[0])),
+      primary[3],
+    ]) +
+    group(t('Account', 'الحساب'), [
+      primary[4],
+      ...more.filter((x) => ['account', 'favorites', 'orders', 'finder', 'compare'].includes(x[0])),
+    ]) +
+    group(t('Social', 'المجتمع'), [
+      ...more.filter((x) => x[0] === 'community'),
+      ['edit', 'The 021 Edit', 'اختيارات 021'],
+    ])
   const nav = (key: string, z: string, en: string, arb: string) => a(key, icon(z, t(en, arb)), 'ico')
   const close = `<button type="button" data-close aria-label="${t('Close', 'إغلاق')}">${icon('close')}</button>`
   const domain = process.env.VERCEL_URL
@@ -190,7 +222,7 @@ export function shell(c: Ctx, title: string, html: string, home = false) {
       : ''
   const meta =
     canonical +
-    `<title>${e(title)} · 021</title><meta name="description" content="${e(title)} · ${e(copy(c.d, 'seo', lang, t('Private sample store', 'نسخة تجريبية خاصة'), c.preview))}"><meta property="og:image" content="/p/hero-sm.webp">`
+    `<title>${e(title)} · 021</title><meta name="description" content="${e(title)} · ${e(copy(c.d, 'seo', lang, c.d.cfg.authority === 'center' ? title : t('Private sample store', 'نسخة تجريبية خاصة'), c.preview))}"><meta property="og:image" content="${c.d.cfg.authority === 'center' ? '/logo.png' : '/p/hero-sm.webp'}">`
   return `<!doctype html><html lang="${lang}" dir="${ar ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><link rel="icon" href="/favicon.png"><link rel="preload" as="font" href="/${ar ? 'arabic' : 'latin'}.woff2" crossorigin>${meta}<link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head><body>
 <a href="#main" class="skip">${t('Skip to content', 'تجاوز إلى المحتوى')}</a>
 <header><div class="row"><button class="menu" data-open="drawer" aria-label="${t('Menu', 'القائمة')}">${icon('menu')}</button><nav>${links(primary.slice(0, 3))}</nav></div>
@@ -201,5 +233,5 @@ ${a('', '<img class="logo" width="112" height="30" src="/logo.png" alt="021">', 
 <div id="message" role="status" hidden></div>
 ${c.preview ? '<aside class="row">' + a('cv?tab=content', t('Preview · Back to publishing', 'معاينة · ارجع للنشر'), 'chip') + '</aside>' : ''}
 <main id="main"  class="${home ? 'home' : 'page'}">${home ? '' : '<h1>' + e(title) + '</h1>'}${html}</main>
-<footer><div><img src="/reverse.png" width="147" height="40" alt="021"><p>${t('Private studio · Sandbox only', 'تجربة خاصة · بدون بيع حقيقي')}</p>${langLink}</div><div>${links(primary)}</div><div>${links(more)}</div><div>${links(service)}</div></footer></body></html>`
+<footer><div><img src="/reverse.png" width="147" height="40" alt="021"><p>${c.d.cfg.authority === 'center' ? t('IT’S ALWAYS 021.', 'ديما 021.') : t('Private studio · Sandbox only', 'تجربة خاصة · بدون بيع حقيقي')}</p>${langLink}</div>${footer}</footer></body></html>`
 }

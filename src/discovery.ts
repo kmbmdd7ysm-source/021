@@ -34,6 +34,9 @@ const normalize = (s: string) =>
     .replace(/[٠-٩]/g, (c) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(c)))
     .replace(/[أإآ]/g, 'ا')
     .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/ـ/g, '')
+    .replace(/[۰-۹]/g, (c) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c)))
     .replace(/[\u064b-\u065f]/g, '')
 function near(a: string, b: string) {
   if (a === b) return true
@@ -52,7 +55,7 @@ export function parseQuery(q: string) {
     has = (re: RegExp) => re.test(x)
   const color = has(/كحل(?!ي)|اسود|سودا|سوداء|سوده|black|blk|blak/)
     ? 'washed black'
-    : has(/كحلي|navy|navvy|navi/)
+    : has(/كحلي|نيفي|navy|navvy|navi|navie/)
       ? 'navy'
       : has(/اخضر|زيتي|forest|green/)
         ? 'forest'
@@ -67,7 +70,7 @@ export function parseQuery(q: string) {
                 : has(/ابيض|white|ivory|cream|كريمي/) && !has(/شعار|logo|star/)
                   ? 'cream'
                   : undefined
-  const style = has(/شبك|تراكر|تراكرز|truker|trucker/)
+  const style = has(/شبك|تراكر|تراكرز|truker|trucker|trcker/)
     ? 'Trucker'
     : has(/ثابت|فيتد|فيتيد|fittd|fited/)
       ? 'Fitted'
@@ -84,7 +87,7 @@ export function parseQuery(q: string) {
                 : taxonomy.styles.find((k) => x.includes(k.toLowerCase()))
   const range = x.match(/(?:between|بين|من)\s*(\d+)\s*(?:and|to|و|الي|لـ?|-)\s*(\d+)/)
   const ceiling = x.match(
-    /(?:مش فوق|ما ?يفوتش|ما ?[يت]زيدش (?:عن|علي)|بالكثير|ميزانيتي|في حدود|ما ?يتعداش|ما ?يتجاوزش|سقف السعر|مش اكثر من|مش اكتر من|no more than|budget(?: of)?|بحد اقصي|تحت|اقل من|under|below|max|up to|within|≤)\s*(\d+)/,
+    /(?:مش فوق|ما ?يفوتش|ما ?تفوتش|ما ?يتخطاش|ما ?يطلعش عن|لحد|بلاش اكثر من|ما ?[يت]زيدش (?:عن|علي)|بالكثير|ميزانيتي|في حدود|ما ?يتعداش|ما ?يتجاوزش|سقف السعر|مش اكثر من|مش اكتر من|no more than|budget(?: of)?|بحد اقصي|تحت|اقل من|under|below|max|up to|within|≤)\s*(\d+)/,
   )?.[1]
   const min =
     range?.[1] ||
@@ -101,7 +104,7 @@ export function parseQuery(q: string) {
       هيت: 'Heat',
       نتس: 'Nets',
     }).find(([key]) => x.includes(key))?.[1]
-  const size = x.match(/(?:size|مقاس|قياس)\s*(\d+\s+\d\/\d|\d+|os)/)?.[1]?.toUpperCase()
+  const size = x.match(/(?:size|مقاسي|مقاس|قياس|سايز)\s*(\d+\s+\d\/\d|\d+|os)/)?.[1]?.toUpperCase()
   const brand = /نيو ?ايرا/.test(x)
     ? 'New Era'
     : taxonomy.brands.find((k) => x.includes(k.toLowerCase()))
@@ -116,7 +119,9 @@ export function parseQuery(q: string) {
     brand,
     model,
     pre: has(/pre[ -]?order|طلب مسبق|حجز مسبق/),
-    ready: has(/توا|توه|تو\b|حاضر|مخزون|in-stock|available|متوفر|موجود|جاهز|ready|in stock|now/),
+    ready: has(
+      /توا|توه|هلبا جاهز|في الحين|تو\b|حاضر|مخزون|in-stock|available|متوفر|موجود|جاهز|ready|in stock|now/,
+    ),
     light: has(/ابيض|white|cream/) && has(/شعار|logo|star/),
     small: has(/صغير|small/),
     front: has(/قدام|front/),
@@ -195,7 +200,7 @@ export function search(d: Data, p: Profile, q: Dict<string>) {
         ? b.price.LYD - a.price.LYD
         : q.sort === 'new'
           ? b.model.localeCompare(a.model)
-          : a.model.localeCompare(b.model)) ||
+          : (a.sequence ?? 999) - (b.sequence ?? 999) || a.model.localeCompare(b.model)) ||
     a.id.localeCompare(b.id)
   return filtered.sort(cmp).filter((v, i) => filtered.findIndex((x) => x.model === v.model) === i)
 }
