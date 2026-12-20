@@ -208,7 +208,16 @@ test('F12 F20 F22 F25 F39 F40 | personal advice, age limits, purchase review vot
   assert.equal(rank(d, p, { age: 'teen' })[0].closure, 'Adjustable')
   const page = (path: string) => context(d, u, 'en', path, { occasion: 'daily', budget: '450' }, 'nonce')
   assert.match(extra(page('stylist'))!, /Selection total/)
-  assert.match(extra(page('account'))!, /Your restocks/)
+  join(d, u)
+  assert.match(extra(page('account'))!, /account\?view=personal/)
+  const style = page('account')
+  style.q.view = 'personal'
+  assert.doesNotMatch(extra(style)!, /Your restocks/)
+  p.likes.push(s)
+  assert.match(extra(style)!, /Your restocks and drops/)
+  p.personal = false
+  assert.doesNotMatch(extra(style)!, /Your restocks/)
+  p.personal = true
   add(d, u, s, 1)
   assert.match(commerce(page('bag'))!, /pairing colors/)
   const poll = row(d, 'battle', u, { skus: s + ',C4-OS' }, 'approved', Date.now() + day)

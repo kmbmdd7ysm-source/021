@@ -108,6 +108,10 @@ test('A published product can be inspected without any active delivery lanes. No
     const html = commerce(context(d, 'guest', lang, 'product/C1-56', {}, 'csrf'))!
     assert.match(html, /data-pic/)
     assert.doesNotMatch(html, /\/do\/add|undefined/)
-    assert.match(html, /Ordering is paused|الطلب متوقف/)
+    assert.ok(
+      html.includes(
+        lang === 'ar' ? 'التوصيل مش متاح للمنتج هذا.' : 'Delivery is unavailable for this item.',
+      ),
+    )
   }
 })

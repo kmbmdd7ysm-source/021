@@ -395,3 +395,102 @@ test('Combined shipment · cancelled preorder restores ready ETA and refunds the
   assert.equal(balance(d).accounts.Advances, 0)
   assert.equal(balance(d).accounts['COD receivable'], 297000)
 })
+
+test('Expiry supersedes an unapproved receipt and releases its reservation exactly once', () => {
+  const d = seed()
+  d.cfg.bankChecks = 'dual'
+  const o = create(d),
+    p = o.installments![0]
+  const reference = id(),
+    digest = id()
+  proof(d, u, o.id, digest, p.id)
+  collect(d, o, p, { reference })
+  assert.equal(p.reviewed?.reference, reference)
+  expire(d, o.expires)
+  expire(d, o.expires + 1)
+  assert.equal(o.status, 'expired')
+  assert.equal(p.status, 'cancelled')
+  assert.equal(p.reviewed, undefined)
+  assert.equal(p.digest, undefined)
+  assert.equal(outstanding(o), 0)
+  assert.throws(() => collect(d, o, p, { reference, digest, n: '107500' }, 'owner'))
+  assert.equal(all(d.events).filter((e) => e.state === 'superseded').length, 1)
+  assert.equal(all(d.posts).length, 0)
+  assert.equal(d.variants[pre].incoming, 10)
+  assert.deepEqual(drift(d), [])
+  const next = create(d)
+  assert.throws(() => proof(d, u, next.id, digest, next.installments![0].id))
+})
+
+test('Center payment controls restrict method changes and retain the agreed cash collection terms', () => {
+  const d = seed()
+  Object.assign(d.cfg, {
+    authority: 'center',
+    deposit: '0',
+    bankName: 'Test',
+    bankAccount: 'Test',
+    bankHolder: 'Test',
+    methods: 'bank,cod',
+    cashMode: 'off',
+  })
+  d.variants[pre].publication = 'published'
+  const configure = (key: string, value: string, role = 'owner') =>
+    operate(context(d, u, 'en', 'cv', {}, '', role, 'test-' + role), {
+      op: 'config',
+      reason: 'Review payment policy',
+      key,
+      value,
+    })
+  assert.throws(() => configure('cashMode', 'point', 'finance'))
+  assert.throws(() => configure('methods', 'card,local'))
+  assert.throws(() => configure('deposit', '100'))
+  const o = create(d),
+    [deposit, remainder] = o.installments!
+  assert.equal(o.due, 107500)
+  assert.throws(() => switchMethod(d, u, o, deposit.id, 'cod'))
+  configure('cashMode', 'point')
+  configure('cashInstructions', 'Test counter')
+  configure('cashCities', 'Tripoli')
+  configure('cashCarriers', d.routes.Tripoli.carrier)
+  switchMethod(d, u, o, deposit.id, 'cod')
+  configure('cashInstructions', 'New counter')
+  assert.equal(o.schedule?.collection, 'Test counter')
+  assert.equal(o.schedule?.cashMode, 'point')
+  collect(d, o, deposit)
+  configure('balanceMethods', 'cod')
+  assert.throws(() => switchMethod(d, u, o, remainder.id, 'bank'))
+  configure('balanceMethods', 'bank,cod')
+  switchMethod(d, u, o, remainder.id, 'bank')
+  assert.equal(o.transfer?.account, 'Test')
+  assert.equal(collectable(o, 0), 0)
+  assert.equal(outstanding(o), 119500)
+  assert.equal(balance(d).accounts.Cash, 107500)
+  assert.equal(balance(d).check, 0)
+})
+
+test('A refunded cash deposit survives a failed payout without duplicating the reversal', () => {
+  const d = seed(),
+    o = create(d, { ...terms, method: 'cod', plan: 'split' }, [ready, pre])
+  const deposit = o.installments![0]
+  collect(d, o, deposit)
+  cancel(d, o, 1)
+  const [refund] = deposit.refunds
+  assert.equal(refund.amount, 107500)
+  assert.equal(o.shipping, 12000)
+  assert.equal(outstanding(o), 297000)
+  cancel(d, o)
+  assert.equal(o.refunded, deposit.amount)
+  assert.equal(deposit.refunds.length, 1)
+  assert.equal(d.variants[ready].available, 5)
+  assert.equal(d.variants[pre].incoming, 10)
+  job(d, refund.job, false)
+  const retry = d.jobs[refund.job].until
+  assert.throws(() => job(d, refund.job, true, retry - 1))
+  assert.equal(balance(d).accounts['Refund payable'], -107500)
+  job(d, refund.job, true, retry)
+  assert.throws(() => job(d, refund.job, true, retry + 1))
+  assert.equal(balance(d).accounts['Refund payable'], 0)
+  assert.equal(balance(d).accounts.Advances, 0)
+  assert.equal(balance(d).check, 0)
+  assert.deepEqual(drift(d), [])
+})
