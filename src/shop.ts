@@ -1,18 +1,34 @@
+import { styleStrip, labelFor } from './listing.ts'
 import { asset } from './studio.ts'
 import { silhouettes } from './silhouette.ts'
 import { balances, wallet, choice } from './credit.ts'
 import { layout } from './content.ts'
-import { all, check, id, own, stock, type Dict, type Order, type Quote } from './model.ts'
+import { shades, all, check, id, own, stock, type Dict, type Order, type Quote } from './model.ts'
 import { prices, fingerprint, tier } from './commerce.ts'
-import { e, field, fold, icon, img, select, shell, styles, tick, type Ctx } from './ui.ts'
+import {
+  days,
+  panel,
+  emptyState,
+  e,
+  field,
+  fold,
+  icon,
+  img,
+  select,
+  shell,
+  measuring,
+  dismiss,
+  tick,
+  type Ctx,
+} from './ui.ts'
 function spin(c: Ctx, product?: Ctx['models'][number]) {
   const { t } = c
   const mesh = asset(product, 'mesh')
   if (mesh)
-    return `<button data-rotate aria-label="${t('Rotate product', 'دوّر المنتج')}">3D</button><dialog id="spin" data-mesh="${e(mesh)}"><button data-close>${icon('close', t('Close', 'إغلاق'))}</button><p>${t('Drag to rotate', 'اسحب للتدوير')}</p><canvas width="900" height="600"></canvas>${field('angle', t('Rotation', 'زاوية العرض'), '325', 'range', 'min="0" max="360"')}</dialog>`
+    return `<button data-rotate aria-label="${t('Rotate product', 'دوّر المنتج')}">${icon('cube')}<span dir="ltr">3D</span></button><dialog id="spin" data-mesh="${e(mesh)}"><button data-close>${icon('close', t('Close', 'إغلاق'))}</button><p>${t('Drag to rotate', 'اسحب للتدوير')}</p><canvas width="900" height="600"></canvas>${field('angle', t('Rotation', 'زاوية العرض'), '325', 'range', 'min="0" max="360"')}</dialog>`
   const options = silhouettes(c, 'shade', product)
   if (!options) return ''
-  return `<button data-rotate aria-label="${t('Rotate 3D sample', '3D · دوّر النموذج الثلاثي الأبعاد')}">3D</button><dialog id="spin"><button data-close>${icon('close', t('Close', 'إغلاق'))}</button><p>${t('Studio model · drag to rotate', 'نموذج تجريبي · اسحب للتدوير')}</p><canvas width="900" height="600"></canvas>${field('angle', t('Rotation', 'زاوية العرض'), '325', 'range', 'min="0" max="360"')}${options}</dialog>`
+  return `<button data-rotate aria-label="${t('Rotate 3D sample', '3D · دوّر النموذج الثلاثي الأبعاد')}">${icon('cube')}<span dir="ltr">3D</span></button><dialog id="spin"><button data-close>${icon('close', t('Close', 'إغلاق'))}</button><p>${t('Studio model · drag to rotate', 'نموذج تجريبي · اسحب للتدوير')}</p><canvas width="900" height="600"></canvas>${field('angle', t('Rotation', 'زاوية العرض'), '325', 'range', 'min="0" max="360"')}${options}</dialog>`
 }
 export function home(c: Ctx) {
   const { a, t, ar, d, models, grid, card } = c
@@ -50,6 +66,12 @@ export function home(c: Ctx) {
   const heroItem = poster?.showcase ? d.variants[poster.showcase] : undefined
   const heroVideo = asset(heroItem, 'film')
   const line = ar ? d.cfg.hero_ar : d.cfg.hero
+  const arrivals = picks('arrivals', [1, 2, 3, 0])
+  const looks = slot('styles')?.sequence ? picks('styles', []) : models
+  const edit = slot('edit')?.sequence
+    ? picks('edit', [])
+    : models.filter((v) => !arrivals.some((x) => v.model === x.model) && !v.equipment).slice(0, 2)
+  const feature = models.find((x) => !!x.collection)
   return shell(
     c,
     t('Cap gallery', 'معرض الكابات'),
@@ -76,32 +98,20 @@ ${a(d.cfg.link || 'shop', t('Shop Now', 'تسوّق توا') + icon('next'), 'bt
               '">'
           : operational
             ? img(models[0].media[0], models[0].name[c.L], '', true)
-            : `<img id="hero" src="/p/hero.webp" srcset="/p/hero-sm.webp 768w,/p/hero.webp 1536w" sizes="(max-width:700px) 95vw,55vw" fetchpriority="high" width="1536" height="1024" alt="${t('Navy Meridian cap', 'كاب ميريديان كحلي')}">
-<div class="row switch"><button data-frame="-1" aria-label="${t('Previous view', 'السابقة')}">${icon('prev')}</button><span data-caption>${t('Meridian · Midnight', 'ميريديان · كحلي')}</span><button data-frame="1" aria-label="${t('Next view', 'التالية')}">${icon('next')}</button>${spin(c, d.variants['C1-56'])}</div>`
+            : `<a data-hero-link href="/${c.lang}/product/C1-58"><img id="hero" src="/p/hero.webp"  srcset="/p/hero-sm.webp 768w,/p/hero.webp 1536w" sizes="(max-width:700px) 95vw,55vw" fetchpriority="high" width="1536" height="1024" alt="${t('Navy Meridian cap', 'كاب ميريديان كحلي')}"></a>
+<div class="row switch"><button data-frame="-1" aria-label="${t('Previous view', 'السابقة')}">${icon('prev')}</button><span data-caption aria-live="polite">${t('Meridian · Midnight', 'ميريديان · كحلي')}</span><button data-frame="1" aria-label="${t('Next view', 'التالية')}">${icon('next')}</button>${spin(c, d.variants['C1-56'])}</div>`
     }${heroItem && asset(heroItem, 'mesh') ? '<div class="row switch">' + spin(c, heroItem) + '</div>' : ''}</div></section>
-<section>${heading(title('arrivals', t('New Arrivals', 'وصل حديثاً')), link('arrivals', 'new'))}${grid(picks('arrivals', [1, 2, 3, 0]))}</section>
-<section>${heading(title('styles', t('Shop by Style', 'تسوّق حسب النوع')), link('styles', 'styles'))}<div class="grid">${picks(
-      'styles',
-      [0, 4, 6, 1],
-    )
-      .map((v) => {
-        if (!v) return ''
-        return a(
-          'shop?style=' + encodeURIComponent(v.style),
-          img(v.media[0], '') + '<h3>' + t(v.style, styles[v.style]) + '</h3>',
-        )
-      })
-      .join('')}</div></section>
-<section class="duo">${img(artwork('featured', '/p/look0.webp'), operational ? models[0].name[c.L] : t('Coast study', 'تجربة الساحل'), 'portrait')}<div><small>${t('Featured collection', 'تشكيلة مختارة')}</small><h2>${title('featured', operational ? models[0].collection : t('The Coast', 'الساحل'))}</h2><p>${slot('featured') || operational ? '' : t('Sea air, sun-washed cotton and a deep navy crown.', 'نسمة بحر، قطن مغسول وكحلي غامق.')}</p>${a(link('featured', 'shop?collection=' + (operational ? encodeURIComponent(models[0].collection) : 'Coast')), t('Shop the collection', 'تسوّق التشكيلة') + icon('next'), 'row')}</div></section>
-<section>${heading(title('edit', t('The 021 Edit', 'اختيارات 021')), link('edit', 'edit'))}<div class="duo edit"><div>${picks(
-      'edit',
-      [1],
-    )
-      .slice(0, 1)
-      .map((v) => card(v))
-      .join(
-        '',
-      )}</div>${a(link('edit', 'edit'), img(artwork('edit', '/p/look1.webp'), operational ? models[0].name[c.L] : t('The court edit', 'اختيارات الملعب'), 'portrait'))}</div></section>`,
+${arrivals.length ? `<section>${heading(title('arrivals', t('New Arrivals', 'وصل حديثاً')), link('arrivals', 'new'))}${grid(arrivals)}</section>` : ''}
+${looks.some((v) => !v.equipment) ? `<section>${heading(title('styles', t('Shop by Style', 'تسوّق حسب النوع')), link('styles', 'styles'))}${styleStrip(c, looks)}</section>` : ''}
+${feature || slot('featured') ? `<section class="duo collectionStory">${img(artwork('featured', '/p/look0.webp'), operational ? (feature || models[0]).name[c.L] : t('Coast study', 'تشكيلة الساحل'), 'portrait')}<div><span class="kicker">${t('Featured collection', 'تشكيلة مختارة')}</span><h2>${title('featured', operational ? feature?.collection || '021' : t('The Coast', 'الساحل'))}</h2>${slot('featured') || operational ? '' : '<p>' + t('Sea air, sun-washed cotton and a deep navy crown.', 'نسمة بحر، قطن مغسول وكحلي غامق.') + '</p>'}${a(link('featured', 'shop?collection=' + (operational ? encodeURIComponent(feature?.collection || '') : 'Coast')), t('Shop the collection', 'تسوّق التشكيلة') + icon('next'), 'under')}</div></section>` : ''}
+${
+  edit.length
+    ? `<section>${heading(title('edit', t('The 021 Edit', 'اختيارات 021')), link('edit', 'edit'))}<div class="curated">${a(link('edit', 'edit'), img(artwork('edit', '/p/look1.webp'), operational ? edit[0].name[c.L] : t('The court edit', 'اختيارات الملعب'), 'portrait'))}<div class="picks">${edit
+        .slice(0, 2)
+        .map((v) => card(v))
+        .join('')}</div></div></section>`
+    : ''
+}`,
     true,
   )
 }
@@ -161,13 +171,48 @@ export function commerce(c: Ctx) {
   const cart = bag
     .map((i) => {
       const b = d.variants[i.sku]
-      return `<div class="line">${a('product/' + i.sku, img(b.media[0], name(b)))}<div>${name(b)} · ${b.size}<br>${state(b)}${b.size !== 'OS' ? fold(t('Edit size or color', 'تعديل المقاس أو اللون'), form('reselect', select('target', t('Selection', 'اختيار'), Object.fromEntries(variants.filter((x) => x.name[0] === b.name[0]).map((x) => [x.id, color(x.crown) + ' · ' + x.size + ' · ' + state(x)])), b.id), { current: b.id }, t('Apply', 'تطبيق'), 'chip')) : ''}<div class="row">${form('bag', '', { sku: i.sku, n: '-1' }, icon('minus', t('Remove', 'انقص')), '')}${i.qty}${form('bag', '', { sku: i.sku, n: '1' }, icon('plus', t('Add', 'زيد')), '')}</div></div>${money(i.qty * b.price[route?.currency || 'LYD'], route?.currency)}</div>`
+      const alternatives = variants.filter(
+        (x) =>
+          x.name[0] === b.name[0] && x.brand === b.brand && x.style === b.style && x.height === b.height,
+      )
+      const edit =
+        alternatives.length > 1
+          ? fold(
+              t('Edit', 'تعديل'),
+              form(
+                'reselect',
+                select(
+                  'target',
+                  t('Color and size', 'اللون والمقاس'),
+                  Object.fromEntries(
+                    alternatives.map((x) => [
+                      x.id,
+                      color(x.crown) + ' · ' + labelFor(c, x.size) + ' · ' + state(x),
+                    ]),
+                  ),
+                  b.id,
+                ),
+                { current: b.id },
+                t('Apply', 'تطبيق'),
+                'chip',
+              ),
+            )
+          : ''
+      return `<div class="line cartLine" data-qty="${i.qty}">${a('product/' + i.sku, img(b.media[0], name(b)))}<div><div class="between"><b>${name(b)}</b>${money(i.qty * b.price[route?.currency || 'LYD'], route?.currency)}</div><small>${color(b.crown)} · ${labelFor(c, b.size)} · ${state(b)}</small><div class="quantity"><div>${form('bag', '', { sku: i.sku, n: '-1' }, icon('minus', t('Decrease', 'نقص الكمية')), '')}<bdi>${i.qty}</bdi>${form('bag', '', { sku: i.sku, n: '1' }, icon('plus', t('Increase', 'زيد الكمية')), '')}</div>${form('bag', '', { sku: i.sku, n: String(-i.qty) }, icon('remove', t('Remove', 'احذف')), '')}</div>${edit}</div></div>`
     })
     .join('')
   if (page === 'product') {
-    check(v)
-    const available = served(route, key)
-    const currency = route?.currency || 'LYD'
+    if (!v)
+      return display(
+        t('Cap unavailable', 'الكاب مش متوفر'),
+        emptyState(
+          'cap',
+          t('This item is no longer available.', 'المنتج هذا مش متوفر حالياً.'),
+          a('shop', t('All caps', 'كل الكابات'), 'btn'),
+        ),
+      )
+    const available = served(route, key),
+      currency = route?.currency || 'LYD'
     const eta = (route?.days || 0) + (v.mode === 'pre' ? +d.cfg.days : 0)
     const gallery = v.media
       .map(
@@ -175,50 +220,104 @@ export function commerce(c: Ctx) {
           `<button aria-pressed="${!i}" data-pic="${i}" aria-label="${t('View', 'صورة')} ${i + 1}">${img(src, '')}</button>`,
       )
       .join('')
+    const sizes = variants.filter((x) => x.model === v.model)
+    const colors = models.filter(
+      (x) =>
+        x.brand === v.brand &&
+        x.name[0] === v.name[0] &&
+        x.style === v.style &&
+        x.closure === v.closure &&
+        x.height === v.height &&
+        x.team === v.team,
+    )
+    const itemLink = (id: string) => 'product/' + id + '?city=' + encodeURIComponent(city)
+    const guide = t('Fit guide', 'دليل المقاس')
+    const summary = `<div class="quickInfo"><div class="kicker">${[v.brand === 'Studio sample' ? '021' : e(v.brand), e(v.team), labelFor(c, v.style)].filter(Boolean).join(' · ')}</div>
+    <h1>${name(v)}</h1><div class="between"><strong class="price">${money(v.price[currency], currency)}</strong><small>${state(v)}</small></div></div>`
+    const options = `<div class="picksInfo">
+    <div class="between"><span>${t('Color', 'اللون')} · ${color(v.crown)}</span><div class="swatches">${colors
+      .map((x) => {
+        const target = variants.find((b) => b.model === x.model && b.size === v.size) || x
+        return `<a aria-label="${color(x.crown)}" aria-current="${x.model === v.model}" href="${e(c.url(itemLink(target.id)))}" class="swatchLink ${x.model === v.model ? 'selected' : ''}"><i class="tone s${Object.keys(shades).indexOf(x.crown)}"></i></a>`
+      })
+      .join('')}</div></div>
+    <div class="between"><span>${t('Size', 'المقاس')}</span>${v.equipment ? '' : `<button class="under" data-open="measure">${icon('fit')}${guide}</button>`}</div>
+    <div class="row sizes">${sizes.map((b) => a(itemLink(b.id), '<bdi>' + e(b.size === 'OS' ? b.fit : b.size + (b.chart.startsWith('Studio sample') ? ' cm' : '')) + '</bdi>' + (!stock(b) ? '<small>' + state(b) + '</small>' : ''), b.id === key ? 'chip active' : 'chip')).join('')}</div></div>`
+    const add = available
+      ? stock(v)
+        ? form('add', '', { sku: key }, t('Add to bag', 'أضف للسلة') + icon('bag'))
+        : form('remind', '', { sku: key }, icon('bell') + t('Notify me', 'نبّهني لما يتوفر'))
+      : emptyState(
+          'delivery',
+          t('Delivery is unavailable for this item.', 'التوصيل مش متاح للمنتج هذا.'),
+          a('support', t('Contact us', 'تواصل معنا'), 'under'),
+        )
+    const reviews = all(d.rows).filter(
+      (r) => r.kind === 'review' && r.state === 'approved' && r.data.sku === key,
+    )
+    const recent = p.personal
+      ? p.recent.map((k) => d.variants[k]).filter((x) => x && x.model !== v.model)
+      : []
+    const related = [
+      ...new Set([
+        ...(v.related || []).map((k) => d.variants[k]).filter(Boolean),
+        ...models.filter((x) => x.model !== v.model && stock(x) > 0),
+      ]),
+    ]
+      .filter((x) => x.model !== v.model)
+      .slice(0, 4)
+    const material = [v.material, v.height, v.closure, v.curve]
+      .filter((k) => k && k !== '—')
+      .map((k) => labelFor(c, k))
+      .join(' · ')
+    const shipping =
+      a('shipping', icon('delivery') + t('Delivery details', 'تفاصيل التوصيل'), 'linkRow') +
+      a('returns', icon('returns') + t('Returns & exchanges', 'الإرجاع والاستبدال'), 'linkRow')
+    const guideBody =
+      measuring(c) +
+      sizes
+        .map(
+          (b) =>
+            `<div class="between sizeLine"><bdi>${labelFor(c, b.size)}</bdi><bdi>${e(b.fit)}</bdi></div>`,
+        )
+        .join('') +
+      a(
+        'fit?model=' + encodeURIComponent(v.model),
+        icon('measure') + t('Find my size', 'اعرف مقاسي'),
+        'btn',
+      )
     return shell(
       c,
       v.name[c.L],
-      `<div class="duo product"><div><button class="picture" data-open="zoom" aria-label="${t('Zoom', 'تكبير')}">${img(v.media[0], name(v), 'primary', true)}${icon('zoom')}</button><div class="row thumbs">${gallery}${spin(c, v)}</div>${asset(v, 'film') ? `<video class="campaignFilm" controls muted playsinline crossorigin="anonymous" preload="none" poster="${e(v.media[0])}" src="${e(asset(v, 'film'))}" aria-label="${name(v)}"></video>` : ''}
-<dialog id="zoom"><button data-close>${icon('close', t('Close', 'إغلاق'))}</button>${img(v.media[0], name(v), 'primary')}<div class="row thumbs">${gallery}</div></dialog></div>
-<div class="stack"><div class="between"><b>${money(v.price[currency], currency)}</b>${heart(v)}</div>
-<div class="row">${t(e(v.style), styles[v.style] || ({ travel: 'سفر', storage: 'تخزين', care: 'عناية' } as Dict<string>)[v.style] || e(v.style))} · ${color(v.crown)} ${models
-        .filter((x) => x.name[0] === v.name[0] && x.model !== v.model)
-        .map((x) => a('product/' + x.id + '?city=' + city, color(x.crown), 'chip'))
-        .join('')}</div>
-${v.description ? '<p>' + e(v.description[c.L]) + '</p>' : ''}${specs(c, v)}<div class="between">${t('Size', 'المقاس')} ${v.equipment ? '' : a('fit?model=' + v.model, icon('fit') + t('Find my fit', 'شن مقاسي؟'), 'row')}</div>
-<div class="row sizes">${variants
-        .filter((b) => b.model === v.model)
-        .map((b) =>
-          a(
-            'product/' + b.id + '?city=' + city,
-            e(b.size === 'OS' ? b.fit : b.size + (b.chart.startsWith('Studio sample') ? ' cm' : '')) +
-              (!stock(b) ? '<small>' + state(b) + '</small>' : ''),
-            b.id === key ? 'chip active' : 'chip',
-          ),
-        )
-        .join('')}</div>
-${
-  available
-    ? `<form class="row">${routes}<button>${t('Update', 'تحديث')}</button></form>
-<p class="eta">${state(v)} ${stock(v) ? ' · ' + eta + t(' est. days · ', ' يوم تقريباً · ') + money(route.rate, route.currency) : ''}</p>
-${stock(v) ? form('add', '', { sku: key }, t('Add to Bag', 'أضف للسلة') + icon('bag')) : form('remind', '', { sku: key }, t('Save restock reminder', 'ذكّرني لما يتوفر'))}`
-    : '<p class="eta" role="status">' +
-      t('Delivery unavailable. Ordering is paused.', 'التوصيل غير متاح. الطلب متوقف توا.') +
-      '</p>'
-}
-<div class="row">${form('compare', '', { sku: key }, t('Compare', 'قارن'), 'chip')}${v.equipment ? '' : a('mirror/' + key, t('Mirror', 'المراية'), 'chip')}${v.equipment ? '' : a('match', t('Style it', 'نسّقه'), 'chip') + a('equipment?base=' + key, t('Compatible accessories', 'ملحقات مناسبة'), 'chip')}</div>
-${fold(t('Details & care', 'التفاصيل والعناية'), '<p>' + [v.material, v.height, v.closure, v.curve, v.fit, v.sku].map(e).join(' · ') + '</p>' + e(v.care[c.L]))}
-${fold(
-  t('Verified reviews', 'تقييمات المشترين'),
-  all(d.rows)
-    .filter((r) => r.kind === 'review' && r.state === 'approved' && r.data.sku === key)
-    .map((r) => e(r.data.text))
-    .join('<br>') || t('No reviews yet.', 'ما فيش تقييمات توا.'),
-)}</div></div>
-<h2>${t('More to explore', 'اختيارات ثانية')}</h2>${grid([...new Set([...(v.related || []).map((k) => d.variants[k]).filter(Boolean), ...models.filter((x) => x.model !== v.model && stock(x) > 0)])].slice(0, 4))}
-${p.recent.length ? '<h2>' + t('Recently viewed', 'شفتها مؤخراً') + '</h2>' + grid(p.recent.map((k) => d.variants[k])) : ''}`,
+      `<div class="between productNav"><a data-smart-back href="/${lang}/shop" class="row">${icon('prev')}${t('Shop', 'المتجر')}</a>
+    <div class="row">${form('compare', '', { sku: key }, icon('compare', t('Compare', 'قارن')), 'plain')}${heart(v)}<button data-share-product aria-label="${t('Share', 'مشاركة')}">${icon('share')}</button></div></div>
+    <div class="duo start product"><div class="productGallery">
+    ${v.media.length ? `<button class="picture" data-open="zoom" aria-label="${t('Zoom', 'تكبير')}">${img(v.media[0], name(v), 'primary', true)}${icon('zoom')}</button>` : emptyState('cap', t('Photograph unavailable', 'الصورة مش متاحة'))}
+    <div class="row thumbs">${gallery}</div><div class="galleryTools">${spin(c, v)}${v.equipment ? '' : a('mirror/' + key, icon('mirror') + t('Virtual Mirror', 'المرآة الافتراضية'), 'row')}</div>
+    ${asset(v, 'film') ? `<video class="campaignFilm" controls muted playsinline crossorigin="anonymous" preload="none" poster="${e(v.media[0])}" src="${e(asset(v, 'film'))}" aria-label="${name(v)}"></video>` : ''}
+    ${v.media.length ? `<dialog id="zoom"><div class="between panelTop"><strong>${name(v)}</strong><div class="row"><button data-magnify aria-label="${t('Zoom', 'تكبير')}" aria-pressed="false">${icon('zoom')}</button>${dismiss(c)}</div></div><div class="zoomStage">${img(v.media[0], name(v), 'primary')}</div><div class="row thumbs">${gallery}</div></dialog>` : ''}</div>
+    <div class="detailColumn">${summary}${options}
+    ${
+      available
+        ? `<form class="destination">${routes}<noscript><button>${t('Update', 'تحديث')}</button></noscript>
+    <small class="estimate">${stock(v) ? days(c, eta) + ' · ' + money(route.rate, route.currency) : state(v)}</small></form>`
+        : ''
+    }
+    <div class="purchase">${add}</div>
+    ${v.description ? fold(t('Description', 'الوصف'), '<p>' + e(v.description[c.L]) + '</p>') : ''}
+    ${material || v.equipment ? fold(t('Materials & details', 'الخامة والتفاصيل'), specs(c, v) + '<p>' + material + '</p>') : ''}
+    ${!v.equipment ? fold(t('Fit & sizing', 'المقاس والقصّة'), '<bdi>' + e(v.fit) + '</bdi> · ' + a('fit?model=' + v.model, guide, 'under')) : ''}
+    ${v.care[c.L] ? fold(t('Care', 'العناية'), e(v.care[c.L])) : ''}
+    ${fold(t('Shipping & returns', 'التوصيل والإرجاع'), shipping)}
+    ${fold(t('Verified reviews', 'تقييمات المشترين'), reviews.map((r) => '<p>' + e(r.data.text) + '</p>').join('') || t('No reviews yet.', 'ما فيش تقييمات حالياً.'))}
+    ${!v.equipment ? fold(t('Style it', 'نسّق مع لبستك'), a('match', icon('match') + t('Style Match', 'نسّق مع لبستك'), 'linkRow') + a('equipment?base=' + key, icon('box') + t('Compatible accessories', 'إكسسوارات مناسبة'), 'linkRow')) : ''}
+    </div></div>${!v.equipment ? panel(c, 'measure', guide, guideBody) : ''}
+    ${related.length ? fold(t('More to explore', 'اختيارات ثانية'), grid(related), true) : ''}
+    ${recent.length ? fold(t('Recently viewed', 'شفتها مؤخراً'), grid(recent)) : ''}
+    ${available && stock(v) ? `<div hidden class="buyRail"><span>${name(v)} · ${money(v.price[currency], currency)}</span><button class="btn" data-buy>${t('Add to bag', 'أضف للسلة')}${icon('bag')}</button></div>` : ''}`,
     )
   }
+
   function totals(x: Quote, receipt = false) {
     const m = (n: number) => money(n, x.currency)
     return `<dl>${[
@@ -231,7 +330,20 @@ ${p.recent.length ? '<h2>' + t('Recently viewed', 'شفتها مؤخراً') + '
       [receipt ? t('Collected', 'المقبوض') : t('Due now', 'المطلوب توا'), x.due],
       [t('Balance', 'الباقي'), x.total - x.due],
     ]
-      .map(([k, v]) => '<div class="between"><dt>' + k + '</dt><dd>' + m(+v) + '</dd></div>')
+      .filter(
+        ([, v], i) =>
+          i === 0 || i === 2 || i === 5 || (i === 6 ? receipt || x.due !== x.total : Number(v) !== 0),
+      )
+      .map(
+        ([k, v]) =>
+          '<div class="between' +
+          (k === t('Total', 'المجموع') ? ' grandTotal' : '') +
+          '"><dt>' +
+          k +
+          '</dt><dd>' +
+          m(+v) +
+          '</dd></div>',
+      )
       .join('')}</dl>`
   }
   if (page === 'bag' || page === 'checkout') {
@@ -245,10 +357,11 @@ ${p.recent.length ? '<h2>' + t('Recently viewed', 'شفتها مؤخراً') + '
     if (!bag.length)
       return display(
         bagTitle,
-        '<p>' +
-          t('Your bag is empty.', 'سلتك فاضية.') +
-          '</p>' +
+        emptyState(
+          'bag',
+          t('Your bag is empty.', 'سلتك فاضية.'),
           a('shop', t('Shop now', 'تسوّق توا'), 'btn'),
+        ) + `<input type="hidden" data-bag-token value="${e(c.csrf)}">`,
       )
     check(route?.active)
     const pre = bag.some((x) => d.variants[x.sku].mode === 'pre'),
@@ -302,17 +415,56 @@ ${p.recent.length ? '<h2>' + t('Recently viewed', 'شفتها مؤخراً') + '
         ? { black: '021 Black' }
         : {}),
     }
-    const options = `<form class="stack" action="/${lang}/checkout">${routes}${select('method', t('Payment method', 'طريقة الدفع'), Object.fromEntries(Object.entries(methods).filter(([k]) => k === 'credit' || d.cfg.methods.split(',').includes(k))), q.method)}
-${select('wrap', t('Packaging', 'العلبة'), packs, q.wrap)}<button type="button" data-preview>${t('Preview box', 'معاينة العلبة')}</button><img hidden id="boxlook" src="/pack/single.png" alt="${t('Packaging prototype', 'نموذج علبة')}" data-size="${
-      ['single', 'double', 'triple'][
-        Math.min(
-          3,
-          bag.reduce((s, x) => s + x.qty, 0),
-        ) - 1
-      ]
-    }">${mixed ? select('plan', t('Dispatch', 'الإرسال'), { all: t('Wait for all', 'شحنة وحدة'), split: t('Ready first', 'الجاهز أولاً') }, q.plan) : ''}
-${pre && +d.cfg.deposit ? tick('deposit', d.cfg.deposit + t('% advance', '٪ عربون'), !!q.deposit) : ''}
-${field('coupon', t('Coupon', 'كود خصم'), q.coupon, 'text', 'maxlength="24"')}<button class="btn">${page === 'bag' ? t('Guest checkout', 'شراء كضيف') : t('Update quote', 'حدّث الحساب')}</button></form>`
+    const atCheckout = page === 'checkout'
+    const preview = d.cfg.authority === 'demo'
+    const step = (i: number, key: string, label: string, body: string, open = false) =>
+      `<details class="step" ${open ? 'open' : ''}><summary><span class="stepNo">${i}</span>${icon(key)}${label}</summary><div class="stack">${body}</div></details>`
+    const delivery = (n: number) =>
+      step(
+        n,
+        'delivery',
+        t('Delivery method', 'طريقة التوصيل'),
+        routes +
+          '<span class="routeLabel">' +
+          (route.carrier.endsWith(' lab') ? t('Standard delivery', 'توصيل عادي') : e(route.carrier)) +
+          ' · ' +
+          days(c, route.days) +
+          '</span>' +
+          (mixed
+            ? select(
+                'plan',
+                t('Dispatch', 'الشحن'),
+                { all: t('Together', 'شحنة واحدة'), split: t('Ready first', 'الجاهز أولاً') },
+                q.plan,
+              )
+            : ''),
+        !atCheckout,
+      )
+    const payment = (n: number) =>
+      step(
+        n,
+        'wallet',
+        t('Payment method', 'طريقة الدفع'),
+        select('method', t('Pay with', 'الدفع عن طريق'), methods, q.method) +
+          (pre && +d.cfg.deposit
+            ? tick('deposit', d.cfg.deposit + t('% advance', '٪ عربون'), !!q.deposit)
+            : ''),
+        atCheckout,
+      )
+    const packageSize = ['single', 'double', 'triple'][Math.min(3, count) - 1]
+    const wrapping = fold(
+      t('The 021 Box & gifts', 'علبة 021 والهدايا'),
+      select('wrap', t('Packaging', 'التغليف'), packs, q.wrap) +
+        `<button class="under" type="button" data-preview>${icon('box')}${t('Preview box', 'معاينة العلبة')}</button><img hidden id="boxlook" loading="lazy" src="/pack/${packageSize}.png" alt="${t('Packaging sample', 'نموذج العلبة')}" data-size="${packageSize}">`,
+      !!q.wrap && q.wrap !== 'standard',
+    )
+    const coupon = fold(
+      t('Promo code', 'كود الخصم'),
+      field('coupon', t('Enter code', 'أدخل الكود'), q.coupon, 'text', 'maxlength="24"'),
+      !!q.coupon,
+    )
+    const options = `<form class="stack checkoutOptions" action="/${lang}/checkout">${delivery(atCheckout ? 3 : 1)}${payment(atCheckout ? 4 : 2)}${wrapping}${coupon}<button class="btn">${!atCheckout ? (preview ? t('Preview checkout', 'معاينة الطلب') : p.member ? t('Checkout', 'تأكيد الطلب') : t('Guest checkout', 'الشراء كضيف')) : t('Update total', 'تحديث المجموع')}${icon('next')}</button></form>`
+
     let x: Quote
     try {
       x = prices(d, q, bag, u)
@@ -347,6 +499,7 @@ ${field('coupon', t('Coupon', 'كود خصم'), q.coupon, 'text', 'maxlength="24
       .slice(0, 2)
     const pair =
       page === 'bag' &&
+      suggested.length > 0 &&
       !['Bucket', 'Beanie'].includes(first.style) &&
       bag.reduce((s, l) => s + l.qty, 0) < 3
         ? fold(
@@ -360,7 +513,7 @@ ${field('coupon', t('Coupon', 'كود خصم'), q.coupon, 'text', 'maxlength="24
               grid(suggested),
           )
         : ''
-    const review = `<p>${x.parcelDays.join(' / ')} ${t('estimated days', 'يوم تقريباً')} · ${e(x.route.carrier)}</p>
+    const review = `<p>${icon('delivery')} ${x.parcelDays.map((n) => days(c, n)).join(' / ')}${x.route.carrier.endsWith(' lab') ? '' : ' · ' + e(x.route.carrier)}</p>
 ${
   mixed
     ? ['all', 'split']
@@ -383,48 +536,88 @@ ${
 }
 ${totals(x)}<small>${x.currency === 'USD' ? t('Import charges may apply.', 'قد تنطبق رسوم جمركية.') : ''} ${pre ? d.cfg.days + t(' supplier days from ', ' يوم توريد من ') + (x.start === 'payment' ? t('payment', 'الدفع') : t('supplier confirmation', 'تأكيد المورّد')) + ' + ' + route.days + t(' local days. Balance before dispatch. If sourcing fails, full refund.', ' يوم للتوصيل. الباقي قبل الشحن. لو التوريد فشل نرجعوا المبلغ كامل.') : ''}</small>`
     const saved = addressPanel(c, city)
-    const details =
-      '<h2>' +
-      t('Delivery details', 'بيانات التوصيل') +
-      '</h2>' +
+    const attr = ' form="confirmOrder" ' + (preview ? 'disabled ' : '')
+    const phone = field(
+      'phone',
+      t('Phone with country code', 'الهاتف بمفتاح الدولة'),
+      saved.phone,
+      'tel',
+      attr +
+        'required maxlength="25" inputmode="tel" autocomplete="tel" data-local="' +
+        (x.currency === 'LYD') +
+        '"',
+    )
+    const address =
       field(
         'address',
         t('Delivery address', 'عنوان التوصيل'),
         saved.address,
         'text',
-        'required minlength="5" maxlength="300" autocomplete="street-address"',
+        attr + 'required minlength="5" maxlength="300" autocomplete="street-address"',
       ) +
-      '<button type="button" class="chip" data-pin>' +
-      t('Use my location', 'أضف موقعي') +
-      '</button><small id="pin-status" role="status"></small>' +
-      field(
-        'phone',
-        t('Phone with country code', 'الهاتف بمفتاح الدولة'),
-        saved.phone,
-        'tel',
-        'required maxlength="25" inputmode="tel" autocomplete="tel" data-local="' +
-          (x.currency === 'LYD') +
-          '"',
-      ) +
-      '<small data-checkout-help role="alert"></small>' +
-      tick('remember', t('Remember on this device', 'احفظ على الجهاز')) +
-      tick(
-        'confirmed',
-        d.cfg.authority === 'center'
-          ? t('I reviewed this order and the total.', 'راجعت الطلب والمبلغ الإجمالي.')
-          : t('I reviewed this test order. No real charges.', 'راجعت الطلب التجريبي. مافيش دفع حقيقي.'),
-        false,
+      (preview
+        ? ''
+        : `<button type="button" class="under" data-pin>${icon('location')}${t('Use my location', 'أضف موقعي')}</button><small id="pin-status" role="status"></small>`)
+    const contact =
+      step(
+        1,
+        'account',
+        t('Customer information', 'بياناتك'),
+        phone +
+          (preview
+            ? '<small>' +
+              t(
+                'Personal details stay disabled during the preview.',
+                'إدخال البيانات الشخصية مقفول في المعاينة.',
+              ) +
+              '</small>'
+            : ''),
         true,
-      )
+      ) + step(2, 'location', t('Delivery address', 'عنوان التوصيل'), saved.list + address, !preview)
+    const confirm =
+      '<small data-checkout-help role="alert"></small>' +
+      (preview
+        ? ''
+        : tick('remember', t('Remember on this device', 'احفظ على الجهاز')) +
+          tick(
+            'confirmed',
+            d.cfg.authority === 'center'
+              ? t('I reviewed this order and the total.', 'راجعت الطلب والمبلغ الإجمالي.')
+              : t(
+                  'I reviewed this test order. No real charges.',
+                  'راجعت الطلب التجريبي. ما فيش دفع حقيقي.',
+                ),
+            false,
+            true,
+          ))
+    const final = form(
+      'hold',
+      confirm,
+      { ...q, quote: fingerprint(x), key: id() },
+      d.cfg.authority === 'center'
+        ? t('Confirm order', 'تأكيد الطلب')
+        : t('Confirm test order', 'تأكيد الطلب التجريبي'),
+    ).replace('<form ', '<form id="confirmOrder" ')
     return display(
-      page === 'bag' ? bagTitle : t('Checkout', 'تأكيد الطلب'),
-      `<div class="duo start checkout"><div>${cart}${pair}${a('gift', t('Let them choose their size', 'خلّيهم يختاروا المقاس'), 'row')}${page === 'checkout' ? fold(t('Change delivery or payment', 'غيّر التوصيل أو الدفع'), options) : options}</div><div class="summary"><h2>${t('Order summary', 'ملخص الطلب')}</h2>${balances(c)}${review}${page === 'checkout' ? saved.list + form('hold', details, { ...q, quote: fingerprint(x), key: id() }, d.cfg.authority === 'center' ? t('Confirm order', 'تأكيد الطلب') : t('Confirm test order', 'تأكيد الطلب التجريبي')) : ''}</div></div>`,
+      atCheckout ? t('Checkout', 'تأكيد الطلب') : bagTitle,
+      `<div class="duo start checkout"><div>${atCheckout ? contact : '<div class="cartLines">' + cart + '</div>' + pair + a('gift', icon('gift') + t('Let them choose their size', 'خلّيهم يختاروا المقاس'), 'under')}${options}</div>
+      <aside class="summary"><h2>${atCheckout ? '<span class="stepNo">5</span> ' + t('Order review', 'مراجعة الطلب') : t('Order summary', 'ملخص الطلب')}</h2>
+      ${atCheckout ? fold(t('Your bag', 'سلّتك'), '<div class="cartLines">' + cart + '</div>', true) : ''}
+      <div data-totals>${balances(c)}${review}</div>${atCheckout ? final : ''}</aside></div>`,
     )
   }
+
   if (page === 'orders') {
     return display(
       t('Your orders', 'طلباتك'),
-      `<form action="/${lang}/track" class="row">${field('code', t('Private tracking code', 'رمز التتبّع الخاص'))}<button class="btn">${t('Track', 'تتبّع')}</button></form>` +
+      `<form action="/${lang}/track" class="row trackForm">${icon('tracking')}${field('code', t('Private tracking code', 'رمز التتبّع الخاص'))}<button class="btn">${t('Track', 'تتبّع')}</button></form>` +
+        (!all(d.orders).some((o) => o.owner === u)
+          ? emptyState(
+              'box',
+              t('No previous orders.', 'ما عندكش طلبات سابقة.'),
+              a('shop', t('Shop caps', 'تسوّق الكابات'), 'under'),
+            )
+          : '') +
         all(d.orders)
           .filter((o) => o.owner === u)
           .map((o) => a('order/' + o.id, o.id + ' · ' + e(o.status), 'line'))
@@ -473,7 +666,7 @@ ${totals(x)}<small>${x.currency === 'USD' ? t('Import charges may apply.', 'قد
           (i + 1) +
           ' · ' +
           new Date(x.eta).toLocaleDateString(lang) +
-          '</h3><ol>' +
+          '</h3><ol class="timeline">' +
           x.history
             .map(
               (h) =>
@@ -496,7 +689,7 @@ ${totals(x)}<small>${x.currency === 'USD' ? t('Import charges may apply.', 'قد
     return display(
       t('Order receipt', 'إيصال الطلب'),
       `<div class="duo start"><div><bdi>${o.id}</bdi> · ${tr(o.status)} · ${tr(o.pay)}
-${o.lines.map((l, i) => '<p>' + name(d.variants[l.sku]) + ' · ' + l.sku + ' × ' + l.qty + ' · ' + (l.parcel + 1) + '</p>' + (o.status === 'confirmed' && l.phase === 'allocated' && o.lines.length > 1 ? form('cancel', '', { ...details, index: String(i) }, t('Cancel line', 'ألغِ القطعة'), 'chip') : '')).join('')}
+${o.lines.map((l, i) => '<p>' + name(d.variants[l.sku]) + ' · ' + color(d.variants[l.sku].crown) + ' · ' + labelFor(c, d.variants[l.sku].size) + ' × ' + l.qty + ' · ' + (l.parcel + 1) + '</p>' + (o.status === 'confirmed' && l.phase === 'allocated' && o.lines.length > 1 ? form('cancel', '', { ...details, index: String(i) }, t('Cancel line', 'ألغِ القطعة'), 'chip') : '')).join('')}
 ${totals({ ...o, due: Math.max(0, o.paid - o.refunded) }, true)}
 ${bank && pay && o.transfer ? '<section class="transfer"><h2>' + t('Bank transfer', 'تحويل مصرفي') + '</h2><p>' + e(o.transfer.bank) + ' · ' + e(o.transfer.holder) + '</p><bdi>' + e(o.transfer.account) + '</bdi><p>' + money(o.status === 'holding' ? o.due : o.total - o.paid, o.currency) + '</p></section>' : ''}
 ${pay ? (hostedPayment(o) ? form('hosted', '', details, t('Open Stripe test checkout', 'الدفع التجريبي عبر Stripe')) : bank ? (o.receipt ? t('Under review', 'قيد المراجعة') : form('proof', field('photo', t('Private receipt · JPEG or PNG', 'إيصال خاص'), '', 'file', 'required accept="image/jpeg,image/png"'), details, t('Submit for review', 'أرسل للمراجعة'))) : `<p>${e(o.method)} · ${t('Sandbox', 'تجريبي')} · ${money(o.status === 'holding' ? o.due : o.total - o.paid, o.currency)}</p>${form('sandbox', '', details, t('Approve test payment', 'وافق على الدفع التجريبي'))} ${o.status === 'holding' ? form('sandbox', '', { ...details, fail: '1' }, t('Test decline', 'جرّب الرفض'), 'chip') : ''}`) : ''}

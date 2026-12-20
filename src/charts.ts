@@ -62,9 +62,7 @@ export function chartPanel(c: Ctx) {
         'key',
         t('Manufacturer and model', 'المصنّع والموديل'),
         Object.fromEntries(
-          variants
-            .filter((v) => !v.equipment)
-            .map((v) => [v.id, v.brand + ' · ' + v.model + ' · ' + v.size]),
+          variants.filter((v) => !v.equipment).map((v) => [v.id, v.name[c.L] + ' · ' + v.size]),
         ),
       ) +
         field('source', t('Manufacturer publication reference', 'مرجع المصنّع')) +
@@ -102,7 +100,7 @@ export function chartPanel(c: Ctx) {
 export function chartNotes(c: Ctx, matches: Variant[]) {
   const { variants, t, p, q } = c
   const scope = variants.filter((v) => !v.equipment && (!q.model || q.model === v.model))
-  const unknown = scope.filter((v) => !v.chart).map((v) => v.brand + ' · ' + v.model + ' · ' + v.size)
+  const unknown = scope.filter((v) => !v.chart).map((v) => v.name[c.L] + ' · ' + v.size)
   return (
     (unknown.length
       ? '<p>' + t('Chart unavailable', 'الجدول غير متوفر') + ' · ' + e(unknown.join(', ')) + '</p>'
@@ -112,7 +110,14 @@ export function chartNotes(c: Ctx, matches: Variant[]) {
           .map(
             (v) =>
               '<p>' +
-              e(v.model + ' · ' + v.size + ' · ' + v.fit + ' · ' + v.chart) +
+              e(
+                v.name[c.L] +
+                  ' · ' +
+                  v.size +
+                  ' · ' +
+                  v.fit +
+                  (v.chart.startsWith('Studio sample') ? '' : ' · ' + v.chart),
+              ) +
               (matches.some(
                 (x) => x !== v && x.brand === v.brand && x.model === v.model && x.size !== v.size,
               )

@@ -1,3 +1,4 @@
+import { matches, collections, directory, toolbar, styleStrip, labelFor } from './listing.ts'
 import { silhouettes } from './silhouette.ts'
 import { balances, elect } from './credit.ts'
 import { adjustment, chartNotes } from './charts.ts'
@@ -18,7 +19,21 @@ import {
   access,
 } from './discovery.ts'
 import { points, tier, add } from './commerce.ts'
-import { shell, e, field, select, tick, fold, img, icon, icons, styles, type Ctx } from './ui.ts'
+import {
+  measuring,
+  emptyState,
+  shell,
+  e,
+  field,
+  select,
+  tick,
+  fold,
+  img,
+  icon,
+  icons,
+  styles,
+  type Ctx,
+} from './ui.ts'
 import { stories } from './stories.ts'
 export function extra(c: Ctx) {
   const { t, d, u, path, q, p, form, a, name, grid, models, variants, money, color, lang, state } = c
@@ -29,7 +44,9 @@ export function extra(c: Ctx) {
   const passes = mine.filter((r) => r.kind === 'passport'),
     owned = passes.filter((r) => r.state === 'owned')
   const options = (arr: Variant[]) =>
-    Object.fromEntries(arr.map((v) => [v.id, [v.name[c.L], color(v.crown), v.size].join(' · ')]))
+    Object.fromEntries(
+      arr.map((v) => [v.id, [v.name[c.L], color(v.crown), labelFor(c, v.size)].join(' · ')]),
+    )
   const cNames = Object.fromEntries(Object.keys(shades).map((x) => [x, color(x)]))
   const any = t('Any', 'الكل'),
     choose = t('Choose', 'اختار')
@@ -61,10 +78,6 @@ export function extra(c: Ctx) {
         'نوافق على مراجعة صورتي لمدة 30 يوم وعندي حق استخدامها.',
       ),
     )
-  const empty = t('Nothing saved yet.', 'ما حفظتش شي توا.')
-  const filter = `<div class="filters">${field('q', t('Search', 'ابحث'), q.q, 'search', 'maxlength="140"')}${stylesField}${sel('crown', t('Crown', 'التاج'), cNames)}${sel('thread', t('Embroidery', 'التطريز'), cNames)}${sel('brim', t('Brim', 'الحافة'), cNames)}${field('min', t('From · LYD', 'من · د.ل'), q.min, 'number', 'min="0"')}${field('max', t('Up to · LYD', 'إلى · د.ل'), q.max, 'number', 'min="0"')}${select('sort', t('Sort', 'الترتيب'), { new: t('Newest', 'الأحدث'), low: t('Lowest price', 'الأرخص'), high: t('Highest price', 'الأغلى') }, q.sort)}
-${tick('ready', t('Ready now', 'متوفر توا'), !!q.ready)}${tick('pre', t('Pre-order', 'طلب مسبق'), !!q.pre)}${p.cm ? tick('fit', t('My size', 'مقاسي'), !!q.fit) : a('fit', t('Find my fit', 'اعرف مقاسي'))}
-${sel('collection', t('Collection', 'التشكيلة'), { Coast: t('Coast', 'الساحل'), 'After Hours': t('After Hours', 'بعد الدوام') })}</div>`
   if (
     ['shop', 'new', 'search', 'ready', 'color', 'styles', 'collections', 'brands', 'teams'].includes(
       page,
@@ -81,35 +94,27 @@ ${sel('collection', t('Collection', 'التشكيلة'), { Coast: t('Coast', 'ا
       brands: t('Brands', 'الماركات'),
       teams: t('Teams', 'الفرق'),
     }
+    if (page === 'teams' || page === 'brands') return show(title[page], directory(c, page === 'teams'))
+    if (page === 'collections' && !Object.keys(q).length) return show(title[page], collections(c))
     const links =
-      page === 'collections'
-        ? ['Coast', 'After Hours']
-            .map((x) => a('shop?collection=' + encodeURIComponent(x), x, 'chip'))
-            .join('')
-        : page === 'styles'
-          ? Object.entries(styleList)
-              .map(([k, v]) => a('shop?style=' + encodeURIComponent(k), v, 'chip'))
-              .join('')
+      page === 'styles'
+        ? styleStrip(c, models)
+        : page === 'color'
+          ? '<div class="colorBar">' +
+            Object.keys(shades)
+              .map((x, i) =>
+                models.some((v) => v.crown === x)
+                  ? a(
+                      'color?crown=' + encodeURIComponent(x),
+                      '<i class="sw s' + i + '"></i>' + color(x),
+                      q.crown === x ? 'selected' : '',
+                    )
+                  : '',
+              )
+              .join('') +
+            '</div>'
           : ''
-    if (page === 'teams' || page === 'brands')
-      return show(
-        title[page],
-        '<p>' +
-          t(
-            'Sourcing requests only. No affiliation or stock implied.',
-            'للطلب الخاص بس. التوفر يحتاج تأكيد.',
-          ) +
-          '</p><div class="row">' +
-          (page === 'teams' ? taxonomy.teams : taxonomy.brands.concat(taxonomy.models))
-            .map((k) => a('finder?q=' + encodeURIComponent(k), k, 'chip'))
-            .join('') +
-          '</div>',
-      )
-    const results = search(d, p, {
-      sort: page === 'new' ? 'new' : '',
-      ...q,
-      ...(page === 'ready' ? { ready: '1' } : {}),
-    })
+    const results = matches(c, page)
     if (page === 'search' && q.q && p.personal)
       row(
         d,
@@ -128,22 +133,10 @@ ${sel('collection', t('Collection', 'التشكيلة'), { Coast: t('Coast', 'ا
       )
     return show(
       title[page],
-      `<div class="row">${links}${
-        page === 'color'
-          ? Object.keys(shades)
-              .map((x, i) =>
-                a(
-                  'color?crown=' + encodeURIComponent(x),
-                  '<i class="sw s' + i + '"></i>' + color(x),
-                  'chip',
-                ),
-              )
-              .join('')
-          : ''
-      }</div>
-<div data-tools class="between"><form class="refine">${fold(t('Filters & sort', 'تصفية وترتيب'), filter + '<button class="btn">' + t('Apply', 'تطبيق') + '</button> ' + a(page, t('Clear', 'مسح')), page === 'color' || page === 'search')}</form><div class="row">${[t('Gallery', 'معرض'), t('Grid', 'شبكة'), t('Compact', 'مصغّر')].map((s, i) => `<button data-layout="${i}">${s}</button>`).join('')}</div></div>
-<p>${results.length} ${t('styles', 'موديلات')} · ${d.cfg.authority === 'center' ? t('021 collection', 'تشكيلة 021') : t('Test catalog', 'كتالوج تجريبي')}</p>${grid(results.slice(offset, offset + 8))}
-<div class="row">${offset ? jump(offset - 8) : ''}${results.length > offset + 8 ? jump(offset + 8) : ''}${!results.length ? a('shop', t('Remove all constraints', 'إلغاء القيود'), 'chip') : ''}${find}${a('visual', t('Search by image', 'بحث بالصورة'), 'chip')}</div>`,
+      `${page === 'search' ? `<button class="query" data-open="search">${icon('search')}${e(q.q) || t('Search caps', 'ابحث عن كاب')}${icon('edit')}</button>` : ''}${links}${toolbar(c, page, results.length)}
+${results.length ? grid(results.slice(offset, offset + 8)) : emptyState('search', t('No matches. Try a different color or size.', 'ما لقيناش نتيجة. جرّب لون أو مقاس ثاني.'), a('shop', t('Clear filters', 'مسح التصفية'), 'btn'))}
+<div class="row pages">${offset ? jump(offset - 8) : ''}${results.length > offset + 8 ? jump(offset + 8) : ''}</div>
+${page === 'search' || !results.length ? '<div class="row alternatives">' + find + a('visual', icon('camera') + t('Search by image', 'بحث بصورة'), 'under') + '</div>' : ''}`,
     )
   }
   if (page === 'fit') {
@@ -152,11 +145,23 @@ ${sel('collection', t('Collection', 'التشكيلة'), { Coast: t('Coast', 'ا
     )
     return show(
       t('021 Fit', 'مقاسك مع 021'),
-      `<div class="duo start"><div><p>${t('Measure level around the head just above both ears. Between sizes? Try both. Trial ranges are estimates.', 'قيس محيط راسك فوق الأذنين بشوية. بين مقاسين؟ جرّب الاثنين. الجداول التجريبية تقديرية.')}</p>${form('fit', field('cm', t('Circumference', 'المحيط'), String(p.cm || ''), 'number', 'step=".01" min="1"') + select('unit', t('Unit', 'الوحدة'), ['cm', 'in']) + select('known', t('Or a size you own', 'أو مقاس عندك'), { '': '—', ...options(variants.filter((v) => !!v.chart && v.size !== 'OS')) }) + select('choice', t('Fit preference', 'طريقة اللبس'), { auto: t('Use fit memory', 'حسب تجربتي السابقة'), '0': t('Exact measurement', 'القياس نفسه'), '-1': t('Closer', 'أضيق'), '1': t('Roomier', 'أوسع') }, String(p.fitChoice ?? 'auto')), {}, t('Recommend', 'اعرف مقاسي'))}</div><div>${chartNotes(c, matches)}${p.cm ? '<b>' + p.cm + ' cm</b>' + grid(matches) + a('shop?fit=yes', t('Shop my size', 'تسوّق مقاسي'), 'btn') : ''}</div></div>`,
+      `<div class="duo start"><div>${measuring(c)}<p>${t('Between sizes? Try both. Trial ranges are estimates.', 'بين مقاسين؟ جرّب الاثنين. الجداول التجريبية تقديرية.')}</p>${form('fit', field('cm', t('Circumference', 'المحيط'), String(p.cm || ''), 'number', 'step=".01" min="1"') + select('unit', t('Unit', 'الوحدة'), ['cm', 'in']) + select('known', t('Or a size you own', 'أو مقاس عندك'), { '': '—', ...options(variants.filter((v) => !!v.chart && v.size !== 'OS')) }) + select('choice', t('Fit preference', 'طريقة اللبس'), { auto: t('Use fit memory', 'حسب تجربتي السابقة'), '0': t('Exact measurement', 'القياس نفسه'), '-1': t('Closer', 'أضيق'), '1': t('Roomier', 'أوسع') }, String(p.fitChoice ?? 'auto')), {}, t('Recommend', 'اعرف مقاسي'))}</div><div>${chartNotes(c, matches)}${p.cm ? '<b>' + p.cm + ' cm</b>' + grid(matches) + a('shop?fit=yes', t('Shop my size', 'تسوّق مقاسي'), 'btn') : ''}</div></div>`,
     )
   }
   if (page === 'compare') {
-    const list = p.compare.map((k) => d.variants[k])
+    const list = p.compare.map((k) => d.variants[k]).filter(Boolean)
+    if (!list.length)
+      return show(
+        t('Compare', 'المقارنة'),
+        emptyState(
+          'compare',
+          t(
+            'Choose two or three caps from their product pages.',
+            'اختار كابين أو ثلاثة من صفحات المنتجات.',
+          ),
+          browse,
+        ),
+      )
     const attrs = [
       ['style', 'Silhouette', 'الشكل'],
       ['fit', 'Fit', 'المقاس'],
@@ -166,358 +171,432 @@ ${sel('collection', t('Collection', 'التشكيلة'), { Coast: t('Coast', 'ا
     ]
     return show(
       t('Side by side', 'قارن'),
-      `<div data-tools class="row"><button data-view="0">${t('Front', 'الأمام')}</button><button data-view="1">${t('Back', 'الخلف')}</button>${browse}</div><div class="comparison">${list.map((v) => '<div>' + img(v.media[0], name(v), 'sync') + '<h3>' + name(v) + '</h3>' + attrs.map(([k, en, ar]) => '<p>' + t(en, ar) + '<br><b>' + e(v[k as keyof Variant]) + '</b></p>').join('') + money(v.price.LYD) + '<p>' + state(v) + '</p>' + a('product/' + v.id, t('Details', 'التفاصيل')) + form('compare', '', { sku: v.id }, icon('close', t('Remove', 'احذف')), '') + '</div>').join('')}</div><p>${t('Fitted has a fixed circumference. Adjustable and snapback allow fine tuning. Select two or three from product pages.', 'المقاس الثابت ما يتعدّلش. السناب باك يتوسّع ويتضيّق. اختار اثنين أو ثلاثة من صفحة المنتج.')}</p>`,
+      `<div data-tools class="row"><button data-view="0" class="chip">${icon('cap')}${t('Front', 'الأمام')}</button><button data-view="1" class="chip">${icon('angles')}${t('Back', 'الخلف')}</button>${browse}</div><div class="comparison">${list.map((v) => '<div>' + img(v.media[0], name(v), 'sync') + '<h3>' + name(v) + '</h3>' + attrs.map(([k, en, ar]) => '<p>' + t(en, ar) + '<br><b>' + labelFor(c, String(v[k as keyof Variant])) + '</b></p>').join('') + money(v.price.LYD) + '<p>' + state(v) + '</p>' + a('product/' + v.id, t('Details', 'التفاصيل')) + form('compare', '', { sku: v.id }, icon('close', t('Remove', 'احذف')), '') + '</div>').join('')}</div><p>${t('Fitted has a fixed circumference. Adjustable and snapback allow fine tuning. Select two or three from product pages.', 'المقاس الثابت ما يتعدّلش. السناب باك يتوسّع ويتضيّق. اختار اثنين أو ثلاثة من صفحة المنتج.')}</p>`,
+    )
+  }
+  if (page === 'studio') {
+    const tools = [
+      [
+        'mirror',
+        'mirror',
+        'Virtual Mirror',
+        'المرآة الافتراضية',
+        'Try a shape on camera.',
+        'جرّب شكل الكاب بالكاميرا.',
+      ],
+      [
+        'match',
+        'match',
+        'Style Match',
+        'نسّق مع لبستك',
+        'Pick shades from an outfit.',
+        'اختار الألوان من صورة لبستك.',
+      ],
+      [
+        'stylist',
+        'compass',
+        'Find your cap',
+        'اختار كابك',
+        'Start with fit, occasion and budget.',
+        'ابدأ بمقاسك والمناسبة والميزانية.',
+      ],
+      [
+        'visual',
+        'visual',
+        'Visual search',
+        'البحث بصورة',
+        'Look for a similar cap.',
+        'دور على كاب يشبه اللي في الصورة.',
+      ],
+      [
+        'color',
+        'palette',
+        'Color Room',
+        'غرفة الألوان',
+        'Explore crown, brim and thread.',
+        'اختار ألوان التاج والحافة والتطريز.',
+      ],
+      [
+        'custom',
+        'custom',
+        'Custom embroidery',
+        'تطريز خاص',
+        'Preview a name or number.',
+        'جرّب اسم أو رقم على الكاب.',
+      ],
+    ]
+    const picture =
+      models
+        .find((x) => x.media.some((src) => src.includes('look')))
+        ?.media.find((src) => src.includes('look')) || models[0]?.media[0]
+    return show(
+      t('021 Studio', 'استوديو 021'),
+      `<div class="duo studio">${picture ? img(picture, t('021 Studio', 'استوديو 021'), 'portrait', true) : ''}<div>${tools.map(([href, key, en, ar, desc, arb]) => a(href, icon(key) + '<span>' + t(en, ar) + '<small>' + t(desc, arb) + '</small></span>' + icon('forward'), 'linkRow')).join('')}</div></div>`,
     )
   }
   if (['discover', 'favorites', 'account', 'club', 'orders-more'].includes(page)) {
-    const links = (ls: string[][]) =>
-      '<div class="row">' + ls.map(([k, en, ar]) => a(k, t(en, ar), 'chip')).join('') + '</div>'
+    const link = (href: string, key: string, en: string, ar: string) =>
+      a(href, icon(key) + t(en, ar) + icon('forward'), 'accountLink')
     if (page === 'discover') {
-      const v = models.find((x) => stock(x) && !p.passes.includes(x.id) && !p.likes.includes(x.id))
+      const v = models.find(
+        (x) => !x.equipment && stock(x) && !p.passes.includes(x.id) && !p.likes.includes(x.id),
+      )
+      const undo = mine.some((r) => r.kind === 'taste')
+        ? form('taste', '', { act: 'undo' }, icon('returns', t('Undo', 'تراجع')), 'undo')
+        : ''
+      const picks =
+        p.personal && p.likes.length + p.passes.length >= 3
+          ? rank(d, p, {})
+              .filter((x) => x.id !== v?.id && !p.passes.includes(x.id))
+              .slice(0, 4)
+          : []
       return show(
-        t('Discover', 'اكتشف'),
-        links([
-          ['color', 'Color Room', 'غرفة الألوان'],
-          ['stylist', 'Stylist', 'منسّقك'],
-          ['match', 'Match', 'نسّق'],
-          ['visual', 'Visual search', 'بحث بصري'],
-          ['compare', 'Compare', 'قارن'],
-          ['advisor', 'Gift advisor', 'هدايا'],
-          ['battle', 'Style battle', 'التصويت'],
-        ]) +
-          `<div data-tools class="focus">${v ? c.card(v) + ['pass', 'save'].map((act, i) => form('taste', '', { sku: v.id, act }, i ? t('Like', 'عجبني') : t('Pass', 'تخطّي'), 'chip ' + act)).join('') : browse}${form('taste', '', { act: 'undo' }, t('Undo', 'تراجع'), 'chip')}</div>${p.likes.length + p.passes.length >= 3 ? '<h2>' + t('For you', 'ليك') + '</h2>' + grid(rank(d, p, {})) : ''}`,
+        t('Discover your style', 'اكتشف ذوقك'),
+        `<div data-tools class="focus">${v ? a('product/' + v.id, img(v.media[0], name(v), 'tryImage', true) + `<h2>${name(v)}</h2><p>${color(v.crown)} · ${labelFor(c, v.style)} · ${money(v.price.LYD)}</p>`) : emptyState('check', t('You’ve seen all the available caps.', 'شفت كل الكابات المتوفرة.'), browse)}
+      <div class="swipeActions">${v ? form('taste', '', { sku: v.id, act: 'pass' }, icon('close', t('Skip', 'تخطّي')), 'pass') : ''}${undo}${v ? form('taste', '', { sku: v.id, act: 'save' }, icon('heart', t('Like', 'عجبني')), 'save') : ''}</div>
+      ${a('studio', t('021 Studio', 'استوديو 021') + icon('next'), 'under')}</div>
+      ${picks.length ? '<h2>' + t('For you', 'اختيارات ليك') + '</h2>' + grid(picks) : ''}
+      <div class="row alternatives">${a('battle', icon('compare') + t('Style vote', 'التصويت'), 'under')}${a('advisor', icon('gift') + t('Gift advisor', 'اختار هدية'), 'under')}</div>`,
       )
     }
+
     const shared = mine
       .filter(
         (r) => ['vote', 'collection', 'year', 'referral'].includes(r.kind) && r.state !== 'revoked',
       )
       .map(
         (r) =>
-          a('shared/' + r.link + '?kind=' + r.kind, e(r.kind) + ' ↗', 'chip') +
+          a('shared/' + r.link + '?kind=' + r.kind, e(r.kind) + icon('share'), 'chip') +
           form('remove', '', { key: r.id }, t('Revoke', 'إلغاء المشاركة'), 'chip'),
       )
       .join('')
     if (page === 'favorites')
       return show(
         t('Favorites', 'المفضلة'),
-        grid(p.likes.map((k) => d.variants[k])) +
-          `<h2>${t('Ask your friends', 'اسأل أصحابك')}</h2>${p.likes.length >= 2 ? form('share', '', { kind: 'vote' }, t('Create a 7-day poll', 'تصويت لمدة أسبوع')) : t('Save at least two.', 'احفظ اثنين على الأقل.')}${shared}
-<h2>${t('Price watch', 'مراقبة السعر')}</h2>${form('watch', select('sku', choose, options(variants)) + select('currency', t('Currency', 'العملة'), ['LYD', 'USD']) + field('value', t('Target', 'الهدف'), '', 'number', 'min="0.001" step="0.001" required') + tick('consent', t('Notify me once', 'نبّهني مرة وحدة'), false, true), {}, t('Watch', 'راقب السعر'))}${mine
+        (p.likes.length
+          ? grid(p.likes.map((k) => d.variants[k]))
+          : emptyState(
+              'heart',
+              t('Save a cap to find it here.', 'اضغط على القلب باش تلقى الكاب هنا.'),
+              browse,
+            )) +
+          `<details><summary>${icon('share')}${t('Ask your friends', 'اسأل أصحابك')}</summary>${p.likes.length >= 2 ? form('share', '', { kind: 'vote' }, t('Create a 7-day poll', 'تصويت لمدة أسبوع')) : t('Save at least two.', 'احفظ اثنين على الأقل.')}${shared}
+</details><details><summary>${icon('bell')}${t('Price watch', 'مراقبة السعر')}</summary>${form('watch', select('sku', choose, options(variants)) + select('currency', t('Currency', 'العملة'), ['LYD', 'USD']) + field('value', t('Target', 'الهدف'), '', 'number', 'min="0.001" step="0.001" required') + tick('consent', t('Notify me once', 'نبّهني مرة وحدة'), false, true), {}, t('Watch', 'راقب السعر'))}${mine
             .filter((r) => r.kind === 'watch')
             .map(
               (r) =>
-                e(r.data.sku) +
+                (d.variants[r.data.sku] ? name(d.variants[r.data.sku]) : '') +
                 ' ' +
                 r.state +
                 form('remove', '', { key: r.id }, t('Stop', 'إيقاف'), 'chip'),
             )
-            .join('')}`,
+            .join('')}</details>`,
       )
+    const gaps = owned.length
+      ? Object.keys(shades).filter((k) => !owned.some((r) => d.variants[r.data.sku]?.crown === k))
+      : []
     const levels = ['Member', 'Insider', 'VIP', '021 Black']
-    if (page === 'club')
+    const level = tier(d, u),
+      score = points(d, u),
+      thresholds = d.cfg.tiers.split(',').map(Number)
+    const member = levels[level]
+    if (page === 'club') {
+      const next = thresholds[level + 1]
+      const card = `<div class="membership level${p.member ? level : 0}"><div class="between"><img src="/${p.member && level > 0 ? 'reverse' : 'logo'}.png" alt="021" width="110" height="30"><span class="kicker" dir="ltr">021 CLUB</span></div>
+     <div><strong dir="auto">${p.member ? member : t('021 Club', 'نادي 021')}</strong>${p.member ? `<div class="between">${score} ${t('points', 'نقطة')}${next ? '<span dir="ltr">' + levels[level + 1] + ' · ' + next + '</span>' : ''}</div>${next ? `<progress value="${Math.max(0, score - thresholds[level])}" max="${next - thresholds[level]}" aria-label="${levels[level + 1]}"></progress>` : ''}` : ''}</div></div>`
       return show(
-        '021 Club',
-        '<h2>' +
-          levels[tier(d, u)] +
-          ' · ' +
-          points(d, u) +
-          '</h2>' +
-          d.cfg.tiers
-            .split(',')
-            .map((n, i) => '<p>' + levels[i] + ' · ' + n + ' +</p>')
-            .join('') +
-          (p.member
-            ? t('Joined', 'مشترك')
-            : form(
-                'join',
-                '',
-                {},
-                d.cfg.authority === 'center'
-                  ? t('Join 021 Club', 'انضم لنادي 021')
-                  : t('Join free in sandbox', 'اشترك في التجربة'),
-              )) +
-          links([
-            ['account', 'My collection', 'مجموعتي'],
-            ['drops', 'Secret drops', 'الإصدارات الخاصة'],
-            ['hunt', 'The 021 Hunt', 'تحدّي 021'],
-          ]) +
-          mine
-            .filter((r) => r.kind === 'referral')
-            .map((r) =>
-              all(d.rows)
-                .filter((x) => x.kind === 'attribution' && x.data.source === r.id && x.data.amount)
-                .map(
-                  (x) =>
-                    '<p>' +
-                    t('Referral credit', 'رصيد الدعوة') +
-                    ' · ' +
-                    money(Number(x.data.amount), x.data.currency === 'USD' ? 'USD' : 'LYD') +
-                    ' · ' +
-                    e(x.state) +
-                    '</p>',
-                )
-                .join(''),
-            )
-            .join('') +
-          form('share', '', { kind: 'referral' }, t('Create referral', 'رابط دعوة'), 'chip') +
-          shared,
+        t('021 Club', 'نادي 021'),
+        `<div class="duo clubLayout"><div>${card}${balances(c)}</div><div>${p.member ? '' : `<p>${t('Your collection, points and invitations in one place.', 'مجموعتك ونقاطك ودعواتك في مكان واحد.')}</p>${form('join', '', {}, d.cfg.authority === 'center' ? t('Join 021 Club', 'انضم لنادي 021') : t('Preview membership', 'جرّب العضوية'))}`}
+     ${fold(t('Membership levels', 'مستويات العضوية'), thresholds.map((n, i) => `<div class="between sizeLine"><bdi dir="ltr">${levels[i]}</bdi><span>${n} ${t('points', 'نقطة')}</span></div>`).join(''), true)}
+     ${link('account?view=collection', 'cap', 'My collection', 'مجموعتي')}${link('drops', 'bell', 'Upcoming drops', 'الإصدارات القادمة')}${link('hunt', 'compass', 'The 021 Hunt', 'تحدّي 021')}
+     ${
+       p.member
+         ? fold(
+             t('Invitations & rewards', 'الدعوات والمكافآت'),
+             mine
+               .filter((r) => r.kind === 'referral')
+               .map((r) =>
+                 all(d.rows)
+                   .filter((x) => x.kind === 'attribution' && x.data.source === r.id && x.data.amount)
+                   .map(
+                     (x) =>
+                       '<p>' +
+                       t('Referral credit', 'رصيد الدعوة') +
+                       ' · ' +
+                       money(Number(x.data.amount), x.data.currency === 'USD' ? 'USD' : 'LYD') +
+                       ' · ' +
+                       e(x.state) +
+                       '</p>',
+                   )
+                   .join(''),
+               )
+               .join('') +
+               form('share', '', { kind: 'referral' }, t('Create referral', 'رابط دعوة'), 'chip') +
+               shared,
+           )
+         : ''
+     }</div></div>`,
       )
-    const gaps = Object.keys(shades).filter(
-      (k) => !owned.some((r) => d.variants[r.data.sku].crown === k),
-    )
-    return show(
-      t('Private Room', 'مساحتك'),
-      balances(c) +
-        links([
-          ['orders', 'Orders', 'طلباتي'],
-          ['favorites', 'Favorites', 'المفضلة'],
-          ['fit', 'Fit', 'مقاسي'],
-          ['wardrobe', 'Wardrobe', 'خزانتي'],
-          ['club', 'Club', 'النادي'],
-          ['support', 'Support', 'الدعم'],
-          ['drops', 'Drops', 'إصدارات'],
-        ]) +
-        (p.member
-          ? form('logout', '', {}, t('Sign out', 'خروج'), 'chip')
-          : fold(
-              t('Member sign in', 'دخول الأعضاء'),
-              form(
-                'login',
-                field(
-                  'access',
-                  t(
-                    'Private key · signing in merges this bag and your orders',
-                    'رمز خاص · الدخول يدمج سلّتك وطلباتك',
-                  ),
-                  '',
-                  'password',
-                ),
-                {},
-                t('Sign in', 'دخول'),
-              ) + a('club', t('Create account', 'فتح حساب'), 'chip'),
-            )) +
-        fold(
-          t('Privacy & recovery', 'الخصوصية والاسترجاع'),
-          a('account/export.json', t('Download my account data', 'تنزيل بيانات حسابي'), 'chip') +
-            (p.member
-              ? form(
-                  'backup',
-                  '<p>' +
-                    t(
-                      'This replaces any previous recovery code. Save it offline.',
-                      'الرمز الجديد يلغي رمز الاسترجاع القديم. احتفظ بيه في مكان آمن.',
-                    ) +
-                    '</p>',
-                  {},
-                  t('Create recovery code', 'إنشاء رمز استرجاع'),
-                )
-              : form(
-                  'recover',
-                  field(
-                    'access',
-                    t('One-time recovery code', 'رمز استرجاع لمرة واحدة'),
-                    '',
-                    'password',
-                    'required minlength="48" maxlength="48" autocomplete="off"',
-                  ),
-                  {},
-                  t('Recover and replace key', 'استرجاع وتغيير رمز الدخول'),
-                )),
-        ) +
-        fold(
-          t('Preferences', 'تفضيلاتي'),
-          form(
-            'settings',
-            field('address', t('Saved address', 'عنوان محفوظ'), p.address, 'text', '') +
-              field(
-                'birthday',
-                t('Birthday · optional', 'عيد الميلاد · اختياري'),
-                p.birthday,
-                'date',
-                '',
+    }
+    const accounts = mine.filter((r) => r.kind === 'delivery address')
+    const saved = accounts
+      .map(
+        (r) =>
+          `<div class="between sizeLine">${icon('location')}${e(r.data.city)} · ${e(r.data.address)}${form('forget-address', '', { key: r.id }, icon('remove', t('Delete', 'حذف')), 'plain')}</div>`,
+      )
+      .join('')
+    const preferences =
+      form(
+        'settings',
+        field('address', t('Saved address', 'عنوان محفوظ'), p.address, 'text', '') +
+          field('birthday', t('Birthday · optional', 'عيد الميلاد · اختياري'), p.birthday, 'date', '') +
+          select(
+            'channel',
+            t('Preferred channel', 'قناة التحديثات'),
+            {
+              email: t('Email', 'بريد إلكتروني'),
+              sms: t('SMS', 'رسائل قصيرة'),
+              whatsapp: t('WhatsApp', 'واتساب'),
+            },
+            p.channel,
+          ) +
+          tick('personal', t('Personalize', 'تخصيص'), p.personal) +
+          tick('consent', t('Updates', 'التحديثات'), p.consent),
+        {},
+        t('Save', 'احفظ'),
+      ) + form('reset', '', {}, t('Clear preferences', 'مسح التفضيلات'), 'chip')
+    const privacy =
+      a('account/export.json', t('Download my account data', 'تنزيل بيانات حسابي'), 'chip') +
+      (p.member
+        ? form(
+            'backup',
+            '<p>' +
+              t(
+                'This replaces any previous recovery code. Save it offline.',
+                'الرمز الجديد يلغي رمز الاسترجاع القديم. احتفظ بيه في مكان آمن.',
               ) +
-              select(
-                'channel',
-                t('Preferred channel', 'قناة التحديثات'),
-                {
-                  email: t('Email', 'بريد إلكتروني'),
-                  sms: t('SMS', 'رسائل قصيرة'),
-                  whatsapp: t('WhatsApp', 'واتساب'),
-                },
-                p.channel,
-              ) +
-              tick('personal', t('Personalize', 'تخصيص'), p.personal) +
-              tick('consent', t('Updates', 'التحديثات'), p.consent),
+              '</p>',
             {},
-            t('Save', 'احفظ'),
-          ) + form('reset', '', {}, t('Clear preferences', 'مسح التفضيلات'), 'chip'),
-        ) +
-        '<h2>' +
-        t('My 021', 'مجموعتي') +
-        '</h2>' +
-        (passes.length
-          ? passes
-              .map((r) => {
-                const v = d.variants[r.data.sku]
-                return fold(
-                  '#' + r.data.card + ' · ' + e(r.data.edition) + ' · ' + name(v) + ' · ' + r.state,
-                  a('passport/' + r.link, img('/qr/' + r.link, 'QR'), 'qr') +
-                    form(
-                      'memory',
-                      select('feel', t('Fit', 'الراحة'), {
-                        '0': t('Just right', 'مناسب'),
-                        '1': t('Tight', 'ضيّق'),
-                        '-1': t('Loose', 'واسع'),
-                      }),
-                      { key: r.id },
-                      t('Remember', 'احفظ'),
-                    ) +
-                    form(
-                      'review',
-                      field('text', t('Review', 'رأيك')),
-                      { key: r.id },
-                      t('Submit review', 'إرسال التقييم'),
-                    ) +
-                    (r.state !== 'returned'
-                      ? form(
-                          'ownership',
-                          '',
-                          { key: r.id },
-                          t('Change ownership', 'تعديل الملكية'),
-                          'chip',
-                        )
-                      : ''),
+            t('Create recovery code', 'إنشاء رمز استرجاع'),
+          )
+        : form(
+            'recover',
+            field(
+              'access',
+              t('One-time recovery code', 'رمز استرجاع لمرة واحدة'),
+              '',
+              'password',
+              'required minlength="48" maxlength="48" autocomplete="off"',
+            ),
+            {},
+            t('Recover and replace key', 'استرجاع وتغيير رمز الدخول'),
+          ))
+    const collection =
+      (passes.length
+        ? passes
+            .map((r) => {
+              const v = d.variants[r.data.sku]
+              return fold(
+                '#' + r.data.card + ' · ' + e(r.data.edition) + ' · ' + name(v) + ' · ' + r.state,
+                a('passport/' + r.link, img('/qr/' + r.link, 'QR'), 'qr') +
+                  form(
+                    'memory',
+                    select('feel', t('Fit', 'الراحة'), {
+                      '0': t('Just right', 'مناسب'),
+                      '1': t('Tight', 'ضيّق'),
+                      '-1': t('Loose', 'واسع'),
+                    }),
+                    { key: r.id },
+                    t('Remember', 'احفظ'),
+                  ) +
+                  form(
+                    'review',
+                    field('text', t('Review', 'رأيك')),
+                    { key: r.id },
+                    t('Submit review', 'إرسال التقييم'),
+                  ) +
+                  (r.state !== 'returned'
+                    ? form(
+                        'ownership',
+                        '',
+                        { key: r.id },
+                        t('Change ownership', 'تعديل الملكية'),
+                        'chip',
+                      )
+                    : ''),
+              )
+            })
+            .join('')
+        : emptyState('cap', t('Your collection is empty.', 'مجموعتك ما زالت فاضية.'), browse)) +
+      (gaps.length
+        ? '<p>' + t('Missing colors', 'الألوان الناقصة') + ' · ' + gaps.map(color).join(' / ') + '</p>'
+        : '') +
+      (owned.length
+        ? ['collection', 'year']
+            .map((kind) =>
+              form(
+                'share',
+                owned.map((r) => tick('item' + r.id, name(d.variants[r.data.sku]), true)).join(''),
+                { kind },
+                kind === 'year'
+                  ? t('Share Year in Style', 'شارك ملخّص السنة')
+                  : t('Share collection', 'شارك المجموعة'),
+              ),
+            )
+            .join('')
+        : '') +
+      shared
+    const requests = mine
+      .filter((r) =>
+        ['finder', 'custom', 'team', 'support', 'reminder', 'waitlist', 'exchange', 'restore'].includes(
+          r.kind,
+        ),
+      )
+      .map((r) =>
+        fold(
+          e(r.kind) + ' · ' + r.state,
+          e(r.data.text || '') +
+            ' ' +
+            e(r.data.response || '') +
+            (r.kind === 'restore' && r.data.custody
+              ? '<ol>' +
+                JSON.parse(r.data.custody)
+                  .map(
+                    (x: { at: number; stage: string; reference: string }) =>
+                      '<li>' +
+                      e(
+                        new Date(x.at).toLocaleDateString(lang) + ' · ' + x.stage + ' · ' + x.reference,
+                      ) +
+                      '</li>',
+                  )
+                  .join('') +
+                '</ol>'
+              : '') +
+            (r.state === 'quoted' ? a('quote/' + r.link, t('Review quote', 'راجع العرض'), 'btn') : '') +
+            (['approved', 'deposit'].includes(r.state) && r.data.amount
+              ? form(
+                  'payquote',
+                  tick('confirmed', t('Confirm preview payment', 'تأكيد دفع تجريبي'), false, true),
+                  { key: r.id, version: r.data.version },
+                  t('Pay ', 'ادفع ') + money(due(r)),
                 )
-              })
-              .join('')
-          : empty) +
-        '<p>' +
-        t('Missing colors', 'الألوان الناقصة') +
-        ' · ' +
-        gaps.map(color).join(' / ') +
-        '</p>' +
-        (owned.length
-          ? ['collection', 'year']
-              .map((kind) =>
-                form(
-                  'share',
-                  owned.map((r) => tick('item' + r.id, name(d.variants[r.data.sku]), true)).join(''),
-                  { kind },
-                  kind === 'year'
-                    ? t('Share Year in Style', 'شارك ملخّص السنة')
-                    : t('Share collection', 'شارك المجموعة'),
+              : '') +
+            (r.data.invoice
+              ? '<p>' +
+                e(r.data.invoice) +
+                ' · ' +
+                money(+r.data.paid) +
+                '</p><button data-print>' +
+                t('Print invoice', 'طباعة الفاتورة') +
+                '</button>'
+              : '') +
+            (r.state === 'proof'
+              ? d.rows[r.data.proof]
+                ? img('/private/' + r.data.proof, t('Supplier proof', 'عيّنة المورّد'), 'focus') +
+                  form(
+                    'approve',
+                    tick('confirmed', t('Approve this proof', 'نعتمد العيّنة هذي'), false, true),
+                    { key: r.id, version: r.data.version },
+                    t('Approve proof', 'موافقة'),
+                  )
+                : t('Proof expired. Contact service.', 'انتهت العيّنة، تواصل معانا.')
+              : ''),
+        ),
+      )
+      .join('')
+    const recs =
+      p.personal && (p.likes.length || p.cm || p.recent.length || p.passes.length)
+        ? '<h2>' +
+          t('For you', 'اختيارات ليك') +
+          '</h2>' +
+          grid(rank(d, p, {})) +
+          fold(
+            t('Your restocks and drops', 'توفّر مقاسك والإصدارات'),
+            mine
+              .filter((x) => x.kind === 'reminder' && d.variants[x.data.sku])
+              .map((x) =>
+                a(
+                  'product/' + x.data.sku,
+                  name(d.variants[x.data.sku]) + ' · ' + state(d.variants[x.data.sku]),
+                  'chip',
                 ),
               )
-              .join('')
-          : '') +
-        shared +
-        '<h2>' +
-        t('Your requests', 'طلبات الخدمة') +
-        '</h2>' +
-        mine
-          .filter((r) =>
-            [
-              'finder',
-              'custom',
-              'team',
-              'support',
-              'reminder',
-              'waitlist',
-              'exchange',
-              'restore',
-            ].includes(r.kind),
-          )
-          .map((r) =>
-            fold(
-              e(r.kind) + ' · ' + r.state,
-              e(r.data.text || '') +
-                ' ' +
-                e(r.data.response || '') +
-                (r.kind === 'restore' && r.data.custody
-                  ? '<ol>' +
-                    JSON.parse(r.data.custody)
-                      .map(
-                        (x: { at: number; stage: string; reference: string }) =>
-                          '<li>' +
-                          e(
-                            new Date(x.at).toLocaleDateString(lang) +
-                              ' · ' +
-                              x.stage +
-                              ' · ' +
-                              x.reference,
-                          ) +
-                          '</li>',
-                      )
-                      .join('') +
-                    '</ol>'
-                  : '') +
-                (r.state === 'quoted'
-                  ? a('quote/' + r.link, t('Review quote', 'راجع العرض'), 'btn')
-                  : '') +
-                (['approved', 'deposit'].includes(r.state) && r.data.amount
-                  ? form(
-                      'payquote',
-                      tick('confirmed', t('Confirm sandbox payment', 'تأكيد دفع تجريبي'), false, true),
-                      { key: r.id, version: r.data.version },
-                      t('Pay ', 'ادفع ') + money(due(r)),
-                    )
-                  : '') +
-                (r.data.invoice
-                  ? '<p>' +
-                    e(r.data.invoice) +
-                    ' · ' +
-                    money(+r.data.paid) +
-                    '</p><button data-print>' +
-                    t('Print invoice', 'طباعة الفاتورة') +
-                    '</button>'
-                  : '') +
-                (r.state === 'proof'
-                  ? d.rows[r.data.proof]
-                    ? img('/private/' + r.data.proof, t('Supplier proof', 'عيّنة المورّد'), 'focus') +
-                      form(
-                        'approve',
-                        tick('confirmed', t('Approve this proof', 'نعتمد العيّنة هذي'), false, true),
-                        { key: r.id, version: r.data.version },
-                        t('Approve proof', 'موافقة'),
-                      )
-                    : t('Proof expired. Contact service.', 'انتهت العيّنة، تواصل معانا.')
-                  : ''),
-            ),
-          )
-          .join('') +
-        (p.personal
-          ? '<h2>' +
-            t('For your size', 'لمقاسك') +
-            '</h2>' +
-            grid(rank(d, p, {})) +
-            fold(
-              t('Your restocks and drops', 'توفّر مقاسك والإصدارات'),
-              mine
-                .filter((x) => x.kind === 'reminder' && d.variants[x.data.sku])
-                .map((x) =>
-                  a(
-                    'product/' + x.data.sku,
-                    name(d.variants[x.data.sku]) + ' · ' + state(d.variants[x.data.sku]),
-                    'chip',
-                  ),
+              .join('') +
+              all(d.rows)
+                .filter(
+                  (r) =>
+                    r.kind === 'drop' &&
+                    r.state === 'approved' &&
+                    r.until > Date.now() &&
+                    !r.data.invite &&
+                    (!r.data.member || p.member),
                 )
+                .map((r) => a('drops', e(r.data[c.lang]), 'chip'))
                 .join('') +
-                all(d.rows)
-                  .filter(
-                    (r) =>
-                      r.kind === 'drop' &&
-                      r.state === 'approved' &&
-                      r.until > Date.now() &&
-                      !r.data.invite &&
-                      (!r.data.member || p.member),
-                  )
-                  .map((r) => a('drops', e(r.data[c.lang]), 'chip'))
-                  .join('') +
-                a('drops', t('All upcoming', 'كل الإصدارات'), 'chip'),
-            ) +
-            grid(p.recent.map((k) => d.variants[k]))
-          : ''),
+              a('drops', t('All upcoming', 'كل الإصدارات'), 'chip'),
+          ) +
+          (p.recent.length
+            ? '<h2>' +
+              t('Recently viewed', 'شفتها مؤخراً') +
+              '</h2>' +
+              grid(p.recent.map((k) => d.variants[k]))
+            : '')
+        : ''
+    const pages: Dict<[string, string]> = {
+      addresses: [
+        t('Saved addresses', 'عناويني'),
+        saved + (p.address ? '<p>' + e(p.address) + '</p>' : '') ||
+          emptyState(
+            'location',
+            t('No saved addresses yet.', 'ما عندكش عناوين محفوظة.'),
+            a('account?view=settings', t('Manage details', 'إدارة بياناتي'), 'under'),
+          ),
+      ],
+      settings: [t('Profile & preferences', 'بياناتي وتفضيلاتي'), preferences],
+      security: [t('Privacy & security', 'الخصوصية والأمان'), privacy],
+      requests: [
+        t('Service requests', 'طلبات الخدمة'),
+        requests ||
+          emptyState(
+            'contact',
+            t('No open requests.', 'ما عندكش طلبات خدمة.'),
+            a('support', t('Get help', 'اطلب مساعدة'), 'under'),
+          ),
+      ],
+      collection: [t('My collection', 'مجموعتي'), collection],
+      personal: [
+        t('Your style', 'ذوقك'),
+        recs ||
+          emptyState(
+            'heart',
+            t(
+              'Save the caps you like to shape your selection.',
+              'احفظ الكابات اللي تعجبك باش نختارولك منها.',
+            ),
+            a('discover', t('Discover', 'اكتشف'), 'btn'),
+          ),
+      ],
+    }
+    const view = page === 'orders-more' ? 'requests' : q.view
+    if (Object.hasOwn(pages, view)) {
+      const [title, content] = pages[view]
+      return show(
+        title,
+        `<div class="accountView">${a('account', icon('prev') + t('My 021', 'حسابي'), 'under')}${content}</div>`,
+      )
+    }
+    const title = (en: string, ar: string) => '<h2 class="kicker">' + t(en, ar) + '</h2>'
+    const auth = p.member
+      ? `<div class="memberIntro">${icon('club')}<strong dir="ltr">${member}</strong><span>${score} ${t('points', 'نقطة')}</span></div>${balances(c)}`
+      : `<div class="guestIntro">${fold(t('Sign in', 'تسجيل الدخول'), form('login', field('access', t('Access code', 'رمز الدخول'), '', 'password', 'required autocomplete="current-password"'), {}, t('Sign in', 'دخول')))}${link('club', 'account', 'Create account', 'إنشاء حساب')}</div>`
+    return show(
+      t('My 021', 'حسابي في 021'),
+      `<div class="accountLayout"><div>${auth}
+    ${title('Shopping', 'التسوّق')}${link('orders', 'tracking', p.member ? 'My orders' : 'Track an order', p.member ? 'طلباتي' : 'تتبّع طلبك')}${link('favorites', 'heart', 'Favorites', 'المفضلة')}${link('returns', 'returns', 'Returns & exchanges', 'الإرجاع والاستبدال')}${link('account?view=addresses', 'location', 'Saved addresses', 'عناويني')}
+    ${title('Personal', 'اختياراتي')}${link('fit', 'fit', 'My size', 'مقاسي')}${link('account?view=collection', 'cap', 'My collection', 'مجموعتي')}${link('wardrobe', 'match', 'Wardrobe', 'خزانتي')}${link('account?view=personal', 'palette', 'My style & recent views', 'ذوقي وآخر مشاهداتي')}</div>
+    <div>${title('Membership', 'العضوية')}${link('club', 'club', '021 Club', 'نادي 021')}${p.member ? link('club', 'rewards', 'Rewards & invitations', 'المكافآت والدعوات') : ''}${link('drops', 'bell', 'Upcoming drops', 'الإصدارات القادمة')}
+    ${title('Settings', 'الإعدادات')}${link('account?view=settings', 'settings', 'Details & notifications', 'بياناتي والإشعارات')}${link('account?view=security', 'security', 'Privacy & security', 'الخصوصية والأمان')}<a href="/${c.ar ? 'en' : 'ar'}/account" class="accountLink">${icon('language')}${t('العربية', 'English')}${icon('forward')}</a>
+    ${link('account?view=requests', 'contact', 'Service requests', 'طلبات الخدمة')}${link('support', 'help', 'Help', 'المساعدة')}${p.member ? form('logout', '', {}, icon('returns') + t('Sign out', 'تسجيل الخروج'), 'under') : ''}</div></div>`,
     )
   }
   if (page === 'shared' || page === 'battle') {
@@ -670,14 +749,20 @@ ${sel('collection', t('Collection', 'التشكيلة'), { Coast: t('Coast', 'ا
       )
     }
     return show(
-      t('Gift', 'هدية'),
-      '<p>' +
+      t('Gifts', 'الهدايا'),
+      (d.cfg.authority === 'center'
+        ? ''
+        : '<div class="giftStory">' +
+          img('/pack/gift.png', t('021 gift box', 'علبة هدايا 021')) +
+          '</div>') +
+        a('advisor', icon('gift') + t('Find a gift', 'اختار هدية'), 'under') +
+        '<p>' +
         t(
           'Choose gift wrap and pay for one style in full. Use your billing address. Share a private link valid for 14 days. We hold dispatch for size, address and shipping differences.',
           'اختار تغليف هدية وادفع كامل قيمة موديل واحد. اكتب عنوانك وشارك رابط خاص صالح لأسبوعين. الشحن بعد تأكيد المقاس والعنوان وفرق التوصيل.',
         ) +
         '</p>' +
-        a('bag', t('Bag', 'السلة'), 'chip') +
+        a('bag', icon('bag') + t('Choose wrapping in your bag', 'اختار التغليف في السلة'), 'chip') +
         eligible
           .map((o) =>
             form('gift', field('message', t('Gift message', 'رسالة الهدية')), { order: o.id }, o.id),
@@ -701,7 +786,7 @@ ${sel('collection', t('Collection', 'التشكيلة'), { Coast: t('Coast', 'ا
                 '</p>' +
                 form(
                   'gift-difference',
-                  tick('confirmed', t('Confirm in the sandbox', 'تأكيد التجربة'), false, true),
+                  tick('confirmed', t('Confirm preview', 'تأكيد التجربة'), false, true),
                   { key: r.id, amount: r.data.delta },
                   n > 0 ? t('Pay difference', 'ادفع الفرق') : t('Accept refund', 'قبول الاسترجاع'),
                 ) +
@@ -710,7 +795,7 @@ ${sel('collection', t('Collection', 'التشكيلة'), { Coast: t('Coast', 'ا
             }
             if (r.until <= Date.now())
               return '<p>' + e(o.id) + ' · ' + t('Expired', 'انتهت الصلاحية') + '</p>'
-            return a('gift/' + r.link, e(r.state) + ' ↗', 'chip')
+            return a('gift/' + r.link, e(r.state) + icon('share'), 'chip')
           })
           .join(''),
     )
@@ -718,27 +803,28 @@ ${sel('collection', t('Collection', 'التشكيلة'), { Coast: t('Coast', 'ا
   if (page === 'mirror') {
     const v = code ? d.variants[code] : models.find((x) => !x.equipment)
     const options = v && silhouettes(c, 'cap', v)
-    if (!v || !options) return show(t('Mirror', 'المراية'), a('shop', t('Choose a cap', 'اختار كاب')))
+    if (!v || !options)
+      return show(t('Virtual Mirror', 'المرآة الافتراضية'), a('shop', t('Choose a cap', 'اختار كاب')))
     return show(
-      t('Mirror', 'المراية'),
-      `<div data-mirror class="duo"><div><video hidden playsinline muted></video><canvas width="640" height="480" hidden></canvas>${img(v.media[0], v.name[c.L], 'portrait example')}</div><div class="stack"><p>${t('Studio shapes approximate the look. Camera and photos stay on your device until you share. Adjust the width at your temples. This does not measure size.', 'النماذج تقريبية للشكل بس. التصوير على جهازك والمشاركة باختيارك. عدّل العرض على الصدغين. التجربة ما تقيسش المقاس.')}</p>${options}${field('width', t('Calibrate width', 'ضبط العرض'), '112', 'range', 'min="80" max="145"')}${field('height', t('Hair and glasses clearance', 'مسافة للشعر والنظارات'), '0', 'range', 'min="-15" max="30"')}<button class="btn" data-start>${t('Allow camera', 'شغّل الكاميرا')}</button><p role="status" id="cameraState"></p><div hidden id="capture"><button data-stop>${t('Stop', 'وقّف')}</button><button data-snap disabled>${t('Capture', 'صوّر')}</button><button data-share disabled>${t('Share latest', 'شارك الأخيرة')}</button></div><button data-clear hidden>${t('Delete captures', 'امسح الصور')}</button><div class="comparison" id="shots"></div>${a('compare', t('Compare stills', 'قارن الصور'), 'chip')}</div></div>`,
+      t('Virtual Mirror', 'المرآة الافتراضية'),
+      `<div data-mirror class="duo"><div><video hidden playsinline muted></video><canvas width="640" height="480" hidden></canvas>${img(v.media[0], v.name[c.L], 'portrait example')}</div><div class="stack"><p>${t('A visual preview, not a size measurement. The camera stays on your device until you share.', 'المعاينة للشكل فقط. صورك تبقى على جهازك لين تختار تشاركها.')}</p>${options}<button class="btn" data-start>${icon('camera')}${t('Start camera', 'شغّل الكاميرا')}</button>${fold(t('Adjust fit', 'ضبط المحاذاة'), field('width', t('Width', 'العرض'), '112', 'range', 'min="80" max="145"') + field('height', t('Hair and glasses clearance', 'مسافة للشعر والنظارات'), '0', 'range', 'min="-15" max="30"'))}<p role="status" id="cameraState"></p><div hidden id="capture"><button data-stop>${t('Stop', 'وقّف')}</button><button data-snap disabled>${icon('camera')}${t('Capture', 'صوّر')}</button><button data-share disabled>${icon('share')}${t('Share latest', 'شارك الأخيرة')}</button></div><button data-clear hidden>${icon('remove')}${t('Delete captures', 'امسح الصور')}</button><div class="comparison" id="shots"></div>${a('compare', t('Compare stills', 'قارن الصور'), 'chip')}</div></div>`,
     )
   }
   if (['match', 'visual', 'wardrobe', 'stylist', 'advisor', 'finder'].includes(page)) {
     const title: Dict<string> = {
-      match: t('Match', 'نسّق'),
+      match: t('Style Match', 'نسّق مع لبستك'),
       visual: t('Visual search', 'بحث بالصورة'),
       wardrobe: t('Wardrobe', 'خزانتي'),
-      stylist: t('AI Stylist', 'منسّقك'),
+      stylist: t('Find your cap', 'اختار كابك'),
       advisor: t('Gift advisor', 'مستشار الهدايا'),
-      finder: t('Finder', 'دور على كاب'),
+      finder: t('Special requests', 'طلب خاص'),
     }
     const pool =
       page === 'finder'
         ? search(d, p, { ...q, crown: q.color }).filter(stock)
         : rank(d, p, q, page === 'stylist')
     const image = ['match', 'visual', 'wardrobe', 'finder'].includes(page)
-      ? `<div data-tools class="stack"><p>${t('Choose a photo to process locally. Drag over one item to sample its palette, then correct the color below.', 'اختار صورة للتحليل على جهازك. حدّد القطعة بالسحب وعدّل اللون تحت.')}</p>${field('local', t('Local image', 'صورة على جهازك'), '', 'file', 'accept="image/png,image/jpeg,image/webp"')}<canvas width="500" height="300" hidden></canvas><output id="palette"></output><div id="likely" aria-live="polite" data-catalog="${e(JSON.stringify(models.filter(stock).map((v) => ({ src: v.media[0], views: v.media.slice(0, 2), name: v.name[c.L], href: c.url('product/' + v.id) }))))}"></div></div>`
+      ? `<div data-tools class="stack"><p>${t('Choose a photo to process locally. Drag over one item to sample its palette, then correct the color below.', 'اختار صورة للتحليل على جهازك. حدّد القطعة بالسحب وعدّل اللون تحت.')}</p>${field('local', page === 'match' ? t('Outfit photo', 'صورة اللبسة') : t('Choose a photo', 'اختار صورة'), '', 'file', 'accept="image/png,image/jpeg,image/webp"')}<canvas width="500" height="300" hidden></canvas><output id="palette"></output><div id="likely" aria-live="polite" data-catalog="${e(JSON.stringify(models.filter(stock).map((v) => ({ src: v.media[0], views: v.media.slice(0, 2), name: v.name[c.L], href: c.url('product/' + v.id) }))))}"></div></div>`
       : ''
     const fields =
       colors +
@@ -793,49 +879,61 @@ ${sel('collection', t('Collection', 'التشكيلة'), { Coast: t('Coast', 'ا
       return reason.join(' · ') || t('Available within the selected filters', 'متوفر حسب اختياراتك')
     }
     const results =
-      page === 'visual'
-        ? '<h3>' +
-          t('Possible matches · color only, unverified', 'تطابق محتمل حسب اللون فقط') +
-          '</h3>' +
-          grid(pool.filter((v) => v.crown === q.color)) +
-          '<h3>' +
-          t('Similar', 'شبيه') +
-          '</h3>' +
-          grid(pool.filter((v) => v.crown !== q.color))
-        : grid(pool) +
-          pool
-            .map(
-              (v) =>
-                '<p>' +
-                name(v) +
-                ' · ' +
-                color(v.crown) +
-                ' · ' +
-                v.fit +
-                ' · ' +
-                e(v.material) +
-                ' · ' +
-                state(v) +
-                '<br>' +
-                explain(v) +
-                '</p>',
-            )
+      page === 'visual' && q.color
+        ? [true, false]
+            .map((match) => {
+              const list = pool.filter((v) => (v.crown === q.color) === match)
+              return list.length
+                ? '<h3>' +
+                    (match
+                      ? t('Possible matches by color', 'نتائج محتملة حسب اللون')
+                      : t('Similar', 'كابات مشابهة')) +
+                    '</h3>' +
+                    grid(list)
+                : ''
+            })
             .join('')
+        : !pool.length
+          ? emptyState('search', t('No matching caps.', 'ما فيش كابات مطابقة.'), browse)
+          : '<div class="grid suggestions">' +
+            pool
+              .map(
+                (v) =>
+                  '<div>' +
+                  c.card(v) +
+                  fold(
+                    t('Why this cap?', 'ليش الكاب هذا؟'),
+                    [e(v.fit), labelFor(c, v.material), explain(v)].join(' · '),
+                  ) +
+                  '</div>',
+              )
+              .join('') +
+            '</div>'
+    const controls =
+      page === 'finder'
+        ? field('q', t('Model or description', 'الموديل أو الوصف'), q.q, 'search', '') +
+          fold(
+            t('More details', 'تفاصيل إضافية'),
+            fields.replace(field('q', t('Model or search', 'الموديل أو الوصف'), q.q, 'search', ''), ''),
+          )
+        : image
+          ? fold(t('Refine suggestions', 'تعديل الاختيارات'), fields, !!q.color)
+          : fields
     return show(
       title[page],
-      `<div class="duo start"><div>${image}<form class="stack">${fields}<button class="btn">${t('Find matches', 'دور على المناسب')}</button></form></div><div>${q.age === 'child' ? t('No approved child chart. Ask Finder for help.', 'ما فيش جدول أطفال معتمد. اطلب مساعدة.') : ''}${page === 'stylist' ? '<p>' + t('Selection total', 'مجموع الاختيارات') + ' · ' + money(pool.reduce((s, v) => s + v.price.LYD, 0)) + '</p>' : ''}${results}${page === 'advisor' ? a('gift', t('Send a gift', 'ابعث هدية'), 'chip') : find}</div></div>` +
+      `<div class="duo start matching"><div>${image}<form class="stack">${controls}<button class="btn">${t('Find matches', 'دور على المناسب')}</button></form></div><div>${q.age === 'child' ? t('No approved child chart. Ask Finder for help.', 'ما فيش جدول أطفال معتمد. اطلب مساعدة.') : ''}${page === 'stylist' ? '<p>' + t('Selection total', 'مجموع الاختيارات') + ' · ' + money(pool.reduce((s, v) => s + v.price.LYD, 0)) + '</p>' : ''}${image && !Object.keys(q).length ? (page === 'wardrobe' && !mine.some((r) => r.kind === 'wardrobe') ? emptyState('match', t('Save an outfit color to get started.', 'احفظ لون قطعة من لبستك باش تبدأ.'), a('match', t('Style Match', 'نسّق مع لبستك'), 'under')) : img(models.find((v) => v.media.length > 2)?.media[2] || models[0]?.media[0] || '/logo.png', t('Style preview', 'معاينة التنسيق'), 'portrait')) : results}${page === 'finder' ? '' : page === 'advisor' ? a('gift', t('Send a gift', 'ابعث هدية'), 'chip') : find}</div></div>` +
         (page === 'finder'
           ? fold(
-              t('Request sourcing', 'طلب توفير'),
+              t('Make a special request', 'طلب توفير كاب'),
               form(
                 'case',
                 field('text', t('Describe the cap and size', 'وصف الكاب والمقاس'), q.q) +
                   field('url', t('Reference link', 'رابط مرجعي'), '', 'url', '') +
                   upload,
                 { kind: 'finder' },
-                t('Send to staff', 'اطلب من الفريق'),
+                t('Send request', 'أرسل الطلب'),
               ),
-              true,
+              !!q.q,
             )
           : '') +
         (page === 'wardrobe'
@@ -873,20 +971,24 @@ ${sel('collection', t('Collection', 'التشكيلة'), { Coast: t('Coast', 'ا
     const group = page === 'team-orders'
     const inputs =
       select('sku', t('Base', 'الموديل'), options(variants.filter(stock))) +
-      select('fabric', t('Fabric', 'القماش'), cNames) +
-      select('thread', t('Thread', 'الخيط'), cNames, 'cream') +
-      field('text', t('Name', 'الاسم'), '', 'text', 'required maxlength="12"') +
-      field('number', t('Number', 'الرقم'), '', 'text', 'maxlength="2"') +
-      select('placement', t('Placement', 'المكان'), {
-        front: t('Front', 'قدّام'),
-        back: t('Back', 'ورا'),
-        side: t('Side', 'جنب'),
-      }) +
+      fold(
+        t('Fabric & embroidery', 'القماش والتطريز'),
+        select('fabric', t('Fabric', 'القماش'), cNames) +
+          select('thread', t('Thread', 'الخيط'), cNames, 'cream') +
+          field('text', t('Name', 'الاسم'), '', 'text', 'required maxlength="12"') +
+          field('number', t('Number', 'الرقم'), '', 'text', 'maxlength="2"') +
+          select('placement', t('Placement', 'المكان'), {
+            front: t('Front', 'قدّام'),
+            back: t('Back', 'ورا'),
+            side: t('Side', 'جنب'),
+          }),
+        true,
+      ) +
       (group ? field('roster', t('Sizes and counts · 56=2,58=3', 'المقاسات والعدد · 56=2,58=3')) : '') +
-      upload
+      fold(t('Artwork', 'صورة للتطريز'), upload)
     return show(
       t(group ? 'Team orders' : 'Custom', 'تطريز ' + (group ? 'الفرق' : 'خاص')),
-      `<div data-tools class="duo"><div>${form('case', inputs, { kind: group ? 'team' : 'custom' }, t('Request proof', 'اطلب عيّنة'))}</div><div><canvas width="480" height="340" id="design" data-prices="${e(JSON.stringify(Object.fromEntries(variants.map((v) => [v.id, v.price.LYD]))))}"></canvas><output id="estimate"></output></div></div>`,
+      `<div data-tools class="duo bespoke"><div>${form('case', inputs, { kind: group ? 'team' : 'custom' }, group ? t('Request a quote', 'اطلب عرض سعر') : t('Request a sample', 'اطلب عيّنة'))}</div><div><canvas width="480" height="340" id="design" data-prices="${e(JSON.stringify(Object.fromEntries(variants.map((v) => [v.id, v.price.LYD]))))}"></canvas><output id="estimate"></output></div></div>`,
     )
   }
   if (page === 'quote') {

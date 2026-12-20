@@ -21,7 +21,7 @@ import { store } from './store.ts'
 import { all, check, day, format, hash, id, own, Problem, row, type Data, type Row } from './model.ts'
 import { add, callback, cancel, expire, hold, proof, sign, signed } from './commerce.ts'
 import { home, commerce } from './shop.ts'
-import { context, e, shell, field } from './ui.ts'
+import { context, emptyState, icon, e, shell, field } from './ui.ts'
 import { extra, action } from './features.ts'
 import bwip from 'bwip-js'
 import { notify, rewards, rotate } from './operations.ts'
@@ -163,6 +163,25 @@ else {
         res.locals.staffOnly = true
       }
     }
+    next()
+  })
+}
+// Owner review uses the existing isolated storefront, never the transactional staging tenant.
+if (
+  hosted &&
+  process.env.VERCEL_ENV === 'preview' &&
+  process.env.VERCEL_GIT_COMMIT_REF === 'refine/021-storefront'
+) {
+  app.use((req, res, next) => {
+    res.set('Cache-Control', 'private, no-store')
+    if (req.path === '/' && req.method === 'GET') return res.redirect('/ar/')
+    if (req.path === '/robots.txt') return res.type('text').send('User-agent: *\nDisallow: /')
+    if (req.path === '/api/v1/health' && req.method === 'GET')
+      return res.json({ ready: true, storefront: 'browse', commerce: false })
+    if (!browseRoute(req.method, req.path)) return res.sendStatus(404)
+    if (req.method === 'POST' && req.get('origin') !== 'https://' + req.get('host'))
+      return res.sendStatus(403)
+    visits.set(req, browseVisit(req, res, key))
     next()
   })
 }
@@ -632,7 +651,15 @@ app.get(/^\/(en|ar)(?:\/(.*))?$/, async (req, res) => {
       c.p.recent = [path.slice(8), ...c.p.recent.filter((x) => x !== path.slice(8))].slice(0, 4)
     if (html) return html
     res.status(404)
-    return shell(c, '404', c.a('shop', c.t('Back to the gallery', 'ارجع للمتجر'), 'btn'))
+    return shell(
+      c,
+      c.t('Page not found', 'الصفحة مش موجودة'),
+      emptyState(
+        'compass',
+        c.t('This link is unavailable.', 'الرابط هذا مش متاح.'),
+        c.a('shop', c.t('Browse caps', 'تسوّق الكابات'), 'btn'),
+      ),
+    )
   }
   const visit = visits.get(req)
   const output = visit
@@ -957,6 +984,21 @@ app.use((err: unknown, req: express.Request, res: express.Response, _next: expre
   const ar = req.path.startsWith('/ar')
   if (!(err instanceof Problem) && !(err instanceof z.ZodError))
     console.error('021 request failure', err instanceof Error ? err.name : 'unknown')
+  if (visits.has(req) && req.get('accept') !== 'application/json') {
+    const expired = /\/(?:track|shared|passport|quote|order|gift)(?:\/|$)/.test(req.path)
+    const title = expired
+      ? ar
+        ? 'الرابط منتهي أو غير صالح'
+        : 'Link expired or unavailable'
+      : ar
+        ? 'تعذّر إكمال الطلب'
+        : 'We couldn’t complete this request'
+    return res
+      .status(400)
+      .send(
+        `<!doctype html><html lang="${ar ? 'ar' : 'en'}" dir="${ar ? 'rtl' : 'ltr'}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>021</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/shopper.css"><body class="store"><main class="page"><div class="emptyState">${icon('warning')}<h1>${title}</h1><a class="btn" href="/${ar ? 'ar' : 'en'}/${expired ? 'orders' : 'shop'}">${expired ? (ar ? 'تتبّع طلبك' : 'Track an order') : ar ? 'ارجع للمتجر' : 'Return to shop'}</a></div></main></body></html>`,
+      )
+  }
   if (prelaunch && /\/(?:do|cv)\//.test(req.path)) {
     const lang = ar ? 'ar' : 'en'
     return res

@@ -4,12 +4,14 @@ const ar = document.documentElement.lang === 'ar',
   t = (a, b) => (ar ? b : a)
 const message = (msg) => {
   const el = $('#message')
+  if (window.shopMessage) return window.shopMessage(msg)
   el.hidden = false
   el.textContent = msg
 }
 for (const el of $$('[data-open]'))
   el.onclick = () => {
-    const dlg = $('#' + el.dataset.open)
+    const dlg = document.getElementById(el.dataset.open)
+    if (window.shopDialog) return window.shopDialog(dlg, el)
     dlg.showModal()
     dlg.addEventListener('close', () => el.focus(), { once: true })
   }
@@ -43,11 +45,18 @@ let n = 0
 function rotate(delta) {
   n = (n + 4 + delta) % 4
   const i = $('#hero')
+  if (!i) return
   const model = $('#spin select')
   if (model && [...model.options].some((o) => o.value === (n < 2 ? 'C1' : 'C9')))
     model.value = n < 2 ? 'C1' : 'C9'
+  if (!i.closest('[data-hero-link]')) return
+  const link = i.closest('a')
+  link.href =
+    '/' + document.documentElement.lang + '/product/' + (n < 2 ? 'C1' : 'C9') + '-58' + link.search
   i.removeAttribute('srcset')
   i.src = '/p/' + ['hero', '0b', '8', '8b'][n] + '.webp'
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+    i.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 280 })
   i.alt = $('[data-caption]').textContent =
     t('Meridian · ', 'ميريديان · ') +
     (n < 2 ? t('Midnight', 'كحلي') : t('Blue', 'أزرق')) +
@@ -73,7 +82,7 @@ for (const el of $$('.show,.images,#zoom,.picture')) {
         },
         { once: true, capture: true },
       )
-      if (el.classList.contains('show')) rotate(Math.sign(dx))
+      if (el.classList.contains('show')) rotate((ar ? -1 : 1) * Math.sign(dx))
       else if (el.closest('.card')) el.closest('.card').classList.toggle('turn')
       else {
         const pics = $$('.product .thumbs:first-of-type [data-pic]')
@@ -81,7 +90,7 @@ for (const el of $$('.show,.images,#zoom,.picture')) {
           pics[
             (pics.findIndex((b) => b.firstChild.src === $('.primary').src) +
               pics.length +
-              Math.sign(dx)) %
+              (ar ? -1 : 1) * Math.sign(dx)) %
               pics.length
           ].click()
       }
@@ -100,6 +109,7 @@ for (const el of $$('[data-time]')) {
 }
 for (const el of $$('form'))
   el.addEventListener('submit', (event) => {
+    if (event.defaultPrevented) return
     if (el.hasAttribute('aria-busy')) {
       event.preventDefault()
       return
@@ -154,7 +164,8 @@ for (const file of $$('input[name=photo]')) {
     node.type = 'hidden'
     node.name = 'photo'
     file.form.append(node)
-    const btn = file.form.querySelector('button')
+    const btn = file.form.querySelector('button:not([type=button])') || file.form.querySelector('button')
+    if (file.form.hasAttribute('data-preview-only')) return
     btn.disabled = true
     reader.onload = () => {
       if (file.form.querySelector('[name=redacted]')) {
@@ -222,6 +233,7 @@ for (const el of $$('[data-rotate]'))
     try {
       const m = await import('/rotate.js')
       await m.view(dlg)
+      if (window.shopDialog) return window.shopDialog(dlg, el)
       dlg.showModal()
       dlg.addEventListener('close', () => el.focus(), { once: true })
     } catch {
