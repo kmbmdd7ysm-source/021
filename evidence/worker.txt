@@ -13,3 +13,9 @@ PASS · caller without a dispatch key refused, false key refused
 Isolated trial hold and expiring search stored. Waiting for the native scheduler.
 PASS · automatic expiry and retention observed within 50 seconds, inventory and packaging restored, no drift
 PASS · trial order redacted, drafts archived, temporary profile removed
+
+Rebuilt public-source worker, version 3
+PASS · caller without a dispatch key refused, false key refused
+Isolated trial hold and expiring search stored. Waiting for the native scheduler.
+PASS · automatic expiry and retention observed within 78 seconds, inventory and packaging restored, no drift
+PASS · trial order redacted, drafts archived, temporary profile removed

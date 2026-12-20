@@ -1,7 +1,8 @@
 {
   "scope": "021-isolated-preview",
   "worker": "cv021-maintain",
-  "version": 2,
+  "version": 3,
+  "domainSHA256": "da49a425e52013092cb566b6f37c43f1c2862120801d864fd1344aa7877ff723",
   "store": "cv021-store",
   "storeVersion": 4,
   "afterTrial": {

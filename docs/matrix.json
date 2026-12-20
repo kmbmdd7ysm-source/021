@@ -691,7 +691,7 @@
     "controls": "Git-linked protected deployment, database request budgets, separate private images, restricted health and catalog projections, hosted reads, local recovery and active-grant validation.",
     "dependency": "Master section 08",
     "test": "See docs/VERIFICATION.md",
-    "evidence": "verify-assets.txt, flows-release.txt, git-preview.txt, audit-release.json, requests-roles.json, edge-v3.txt, edge-v4.txt, worker.json",
+    "evidence": "checkout-git.txt, flows-release.txt, git-preview.txt, audit-release.json, requests-roles.json, edge-v3.txt, edge-v4.txt, worker.json",
     "state": "incomplete",
     "blocker": "Manual screen-reader and real-phone checks, field vitals, production monitoring, load tests and independent security review remain."
   }
