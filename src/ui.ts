@@ -9,7 +9,7 @@ export const select=(name:string,label:string,options:string[]|Dict<string>,chos
 export const tick=(name:string,label:string,checked=false,required=false)=>`<label class="row"><input type="checkbox" name="${name}" value="yes" ${checked?'checked':''} ${required?'required':''}>${e(label)}</label>`
 export const fold=(name:string,body:string,open=false)=>`<details ${open?'open':''}><summary>${e(name)}</summary>${body}</details>`
 export const styles:Dict<string>={Fitted:'مقاس ثابت',Adjustable:'قابل للتعديل','Dad Cap':'كاب منخفض',Trucker:'شبكي',Snapback:'سناب باك',Bucket:'قبعة صيد',Beanie:'قبعة صوف'}
-export const img=(src:string,alt:string,cls='',priority=false)=>`<img src="${e(src)}" alt="${e(alt)}" class="${cls}" ${priority?'fetchpriority="high"':'loading="lazy"'} width="418" height="418">`
+export const img=(src:string,alt:string,cls='',priority=false)=>`<img src="${e(src)}" alt="${e(alt)}" class="${cls}" ${cls==='alt'?'fetchpriority="low"':''} ${priority?'fetchpriority="high"':'loading="lazy"'} width="418" height="418">`
 export function context(d:Data,u:string,lang:string,path:string,q:Dict<string>,csrf:string,role='',staff=''){
 const ar=lang==='ar',t=(en:string,arabic:string)=>ar?arabic:en,L=ar?1:0,p=get(d,u)
 const url=(path:string)=>'/'+lang+'/'+path
@@ -22,7 +22,7 @@ const money=(n:number,c:'LYD'|'USD'='LYD')=>'<bdi>'+format(n,c)+'</bdi>'
 const variants=all(d.variants).sort((a,b)=>a.model.localeCompare(b.model)||a.size.localeCompare(b.size))
 const models=variants.filter((v,i)=>variants.findIndex(x=>x.model===v.model)===i)
 const heart=(v:Variant)=>form('like','',{sku:v.id},icon('heart',t('Save ','حفظ ')+name(v),p.likes.includes(v.id)),'plain')
-const card=(v:Variant)=>`<article class="card"><div class="save">${heart(v)}</div>${a('product/'+v.id,`<div class="images">${img(v.media[0],name(v))}${img(v.media[1],'','alt')}</div><div class="between"><b>${name(v)}</b>${money(v.price.LYD)}</div><small>${color(v.crown)} · ${state(v)}</small>`)}<button type="button" class="flip" aria-label="${t('Another angle','زاوية ثانية')} ${name(v)}">••</button></article>`
+const card=(v:Variant,index=9)=>`<article class="card"><div class="save">${heart(v)}</div>${a('product/'+v.id,`<div class="images">${img(v.media[0],name(v),'',index<2&&['shop','new','search','styles','ready'].includes(path))}${img(v.media[1],'','alt')}</div><div class="between"><b>${name(v)}</b>${money(v.price.LYD)}</div><small>${color(v.crown)} · ${state(v)}</small>`)}<button type="button" class="flip" aria-label="${t('Another angle','زاوية ثانية')} ${name(v)}">••</button></article>`
 const grid=(vs:Variant[])=>vs.length?'<div class="grid">'+vs.map(card).join('')+'</div>':'<p>'+t('No matches.','ما فيش نتائج.')+'</p>'
 return {d,u,lang,path,q,csrf,role,staff,ar,t,L,p,url,a,form,state,name,color,money,variants,models,heart,card,grid}
 }

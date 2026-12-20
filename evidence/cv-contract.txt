@@ -1,0 +1,1 @@
+PASS · CV Prisma schema applied in transient PostgreSQL · 8 scoped roles · brand activation and detach · schema archive and recovery · unrelated sentinel unchanged

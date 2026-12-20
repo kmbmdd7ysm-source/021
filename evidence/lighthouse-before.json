@@ -1,0 +1,86 @@
+[
+  {
+    "path": "en/",
+    "version": "13.9.1",
+    "form": "mobile",
+    "throttle": {
+      "rttMs": 150,
+      "throughputKbps": 1638.4,
+      "requestLatencyMs": 562.5,
+      "downloadThroughputKbps": 1474.5600000000002,
+      "uploadThroughputKbps": 675,
+      "cpuSlowdownMultiplier": 4
+    },
+    "score": 99,
+    "metrics": {
+      "largest-contentful-paint": 2260.1908000000003,
+      "cumulative-layout-shift": 0.001865924329526972,
+      "total-blocking-time": 9,
+      "speed-index": 925.1908000000001,
+      "first-contentful-paint": 925.1908000000001
+    }
+  },
+  {
+    "path": "ar/",
+    "version": "13.9.1",
+    "form": "mobile",
+    "throttle": {
+      "rttMs": 150,
+      "throughputKbps": 1638.4,
+      "requestLatencyMs": 562.5,
+      "downloadThroughputKbps": 1474.5600000000002,
+      "uploadThroughputKbps": 675,
+      "cpuSlowdownMultiplier": 4
+    },
+    "score": 99,
+    "metrics": {
+      "largest-contentful-paint": 2264.5292,
+      "cumulative-layout-shift": 0.00132821113864916,
+      "total-blocking-time": 39.5,
+      "speed-index": 1229.0037217271554,
+      "first-contentful-paint": 914.5292
+    }
+  },
+  {
+    "path": "en/shop",
+    "version": "13.9.1",
+    "form": "mobile",
+    "throttle": {
+      "rttMs": 150,
+      "throughputKbps": 1638.4,
+      "requestLatencyMs": 562.5,
+      "downloadThroughputKbps": 1474.5600000000002,
+      "uploadThroughputKbps": 675,
+      "cpuSlowdownMultiplier": 4
+    },
+    "score": 91,
+    "metrics": {
+      "largest-contentful-paint": 3537.8940000000007,
+      "cumulative-layout-shift": 0.0005266689531081731,
+      "total-blocking-time": 7.5,
+      "speed-index": 1357.8357000000406,
+      "first-contentful-paint": 910.3152
+    }
+  },
+  {
+    "path": "ar/product/C1-56",
+    "version": "13.9.1",
+    "form": "mobile",
+    "throttle": {
+      "rttMs": 150,
+      "throughputKbps": 1638.4,
+      "requestLatencyMs": 562.5,
+      "downloadThroughputKbps": 1474.5600000000002,
+      "uploadThroughputKbps": 675,
+      "cpuSlowdownMultiplier": 4
+    },
+    "score": 100,
+    "metrics": {
+      "largest-contentful-paint": 1505.6427,
+      "cumulative-layout-shift": 0.006619991304687414,
+      "total-blocking-time": 3.5,
+      "speed-index": 905.6427000000001,
+      "first-contentful-paint": 905.6427000000001
+    }
+  }
+]

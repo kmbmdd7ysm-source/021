@@ -5,11 +5,17 @@ type Cell={kind:keyof Data,id:string,body:unknown}
 export async function store(path?:string){
 const db=new PGlite(path)
 await db.exec(readFileSync('sql/up.sql','utf8'))
-async function tx<T>(fn:(s:Data)=>T,tenant='021'):Promise<T>{
+const tx=adapter(f=>db.transaction(q=>f(q)),true)
+return {db,tx}
+}
+export interface Query{query<T=unknown>(sql:string,params?:unknown[]):Promise<{rows:T[]}>}
+export function adapter(run:<R>(work:(q:Query)=>Promise<R>)=>Promise<R>,fixtures:boolean){
+return async function tx<T>(fn:(s:Data)=>T,tenant='021'):Promise<T>{
  check(tenant==='021')
- return db.transaction(async q=>{
+ return run(async q=>{
  await q.query('SELECT pg_advisory_xact_lock(21021)')
  const cells=(await q.query<Cell>("select kind,id,body from cv021.records where tenant='021' union all select 'posts',id,body from cv021.postings where tenant='021'")).rows
+ check(fixtures||cells.length>0)
  const s=seed(),prior=new Map<string,string>()
  if(cells.length){
  for(const k of Object.keys(s) as (keyof Data)[])s[k]={}
@@ -30,5 +36,4 @@ async function tx<T>(fn:(s:Data)=>T,tenant='021'):Promise<T>{
  return result
  })
 }
-return {db,tx}
 }

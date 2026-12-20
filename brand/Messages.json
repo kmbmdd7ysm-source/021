@@ -1,0 +1,938 @@
+[
+  {
+    "key": "received",
+    "channel": "email",
+    "locale": "en",
+    "subject": "021 · We received your order",
+    "body": "Hello,\nWe received your order. Review your selections.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/received/email/en/{{event_id}}"
+  },
+  {
+    "key": "received",
+    "channel": "email",
+    "locale": "ar",
+    "subject": "021 · وصلنا طلبك",
+    "body": "مرحباً،\nوصلنا طلبك. راجع اختياراتك.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/received/email/ar/{{event_id}}"
+  },
+  {
+    "key": "received",
+    "channel": "WhatsApp",
+    "locale": "en",
+    "subject": "021 · We received your order",
+    "body": "We received your order. Review your selections.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/received/WhatsApp/en/{{event_id}}"
+  },
+  {
+    "key": "received",
+    "channel": "WhatsApp",
+    "locale": "ar",
+    "subject": "021 · وصلنا طلبك",
+    "body": "وصلنا طلبك. راجع اختياراتك.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/received/WhatsApp/ar/{{event_id}}"
+  },
+  {
+    "key": "paid",
+    "channel": "email",
+    "locale": "en",
+    "subject": "021 · Payment is confirmed",
+    "body": "Hello,\nPayment is confirmed. Your receipt is ready.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/paid/email/en/{{event_id}}"
+  },
+  {
+    "key": "paid",
+    "channel": "email",
+    "locale": "ar",
+    "subject": "021 · تأكد الدفع وإيصالك جاهز",
+    "body": "مرحباً،\nتأكد الدفع وإيصالك جاهز.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/paid/email/ar/{{event_id}}"
+  },
+  {
+    "key": "paid",
+    "channel": "WhatsApp",
+    "locale": "en",
+    "subject": "021 · Payment is confirmed",
+    "body": "Payment is confirmed. Your receipt is ready.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/paid/WhatsApp/en/{{event_id}}"
+  },
+  {
+    "key": "paid",
+    "channel": "WhatsApp",
+    "locale": "ar",
+    "subject": "021 · تأكد الدفع وإيصالك جاهز",
+    "body": "تأكد الدفع وإيصالك جاهز.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/paid/WhatsApp/ar/{{event_id}}"
+  },
+  {
+    "key": "deposit",
+    "channel": "email",
+    "locale": "en",
+    "subject": "021 · Your advance is recorded",
+    "body": "Hello,\nYour advance is recorded. Check the balance before dispatch.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/deposit/email/en/{{event_id}}"
+  },
+  {
+    "key": "deposit",
+    "channel": "email",
+    "locale": "ar",
+    "subject": "021 · سجّلنا العربون",
+    "body": "مرحباً،\nسجّلنا العربون. راجع الباقي قبل الشحن.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/deposit/email/ar/{{event_id}}"
+  },
+  {
+    "key": "deposit",
+    "channel": "WhatsApp",
+    "locale": "en",
+    "subject": "021 · Your advance is recorded",
+    "body": "Your advance is recorded. Check the balance before dispatch.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/deposit/WhatsApp/en/{{event_id}}"
+  },
+  {
+    "key": "deposit",
+    "channel": "WhatsApp",
+    "locale": "ar",
+    "subject": "021 · سجّلنا العربون",
+    "body": "سجّلنا العربون. راجع الباقي قبل الشحن.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/deposit/WhatsApp/ar/{{event_id}}"
+  },
+  {
+    "key": "review",
+    "channel": "email",
+    "locale": "en",
+    "subject": "021 · Your transfer receipt is under review",
+    "body": "Hello,\nYour transfer receipt is under review.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/review/email/en/{{event_id}}"
+  },
+  {
+    "key": "review",
+    "channel": "email",
+    "locale": "ar",
+    "subject": "021 · إيصال الحوالة تحت المراجعة",
+    "body": "مرحباً،\nإيصال الحوالة تحت المراجعة.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/review/email/ar/{{event_id}}"
+  },
+  {
+    "key": "review",
+    "channel": "WhatsApp",
+    "locale": "en",
+    "subject": "021 · Your transfer receipt is under review",
+    "body": "Your transfer receipt is under review.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/review/WhatsApp/en/{{event_id}}"
+  },
+  {
+    "key": "review",
+    "channel": "WhatsApp",
+    "locale": "ar",
+    "subject": "021 · إيصال الحوالة تحت المراجعة",
+    "body": "إيصال الحوالة تحت المراجعة.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/review/WhatsApp/ar/{{event_id}}"
+  },
+  {
+    "key": "failed",
+    "channel": "email",
+    "locale": "en",
+    "subject": "021 · Payment was declined",
+    "body": "Hello,\nPayment was declined. Your bag is saved.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/failed/email/en/{{event_id}}"
+  },
+  {
+    "key": "failed",
+    "channel": "email",
+    "locale": "ar",
+    "subject": "021 · الدفع ما تمّش",
+    "body": "مرحباً،\nالدفع ما تمّش. سلّتك محفوظة.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/failed/email/ar/{{event_id}}"
+  },
+  {
+    "key": "failed",
+    "channel": "WhatsApp",
+    "locale": "en",
+    "subject": "021 · Payment was declined",
+    "body": "Payment was declined. Your bag is saved.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/failed/WhatsApp/en/{{event_id}}"
+  },
+  {
+    "key": "failed",
+    "channel": "WhatsApp",
+    "locale": "ar",
+    "subject": "021 · الدفع ما تمّش",
+    "body": "الدفع ما تمّش. سلّتك محفوظة.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/failed/WhatsApp/ar/{{event_id}}"
+  },
+  {
+    "key": "expired",
+    "channel": "email",
+    "locale": "en",
+    "subject": "021 · Your reservation ended",
+    "body": "Hello,\nYour reservation ended. Check stock again.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/expired/email/en/{{event_id}}"
+  },
+  {
+    "key": "expired",
+    "channel": "email",
+    "locale": "ar",
+    "subject": "021 · انتهى الحجز",
+    "body": "مرحباً،\nانتهى الحجز. راجع التوفر من جديد.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/expired/email/ar/{{event_id}}"
+  },
+  {
+    "key": "expired",
+    "channel": "WhatsApp",
+    "locale": "en",
+    "subject": "021 · Your reservation ended",
+    "body": "Your reservation ended. Check stock again.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/expired/WhatsApp/en/{{event_id}}"
+  },
+  {
+    "key": "expired",
+    "channel": "WhatsApp",
+    "locale": "ar",
+    "subject": "021 · انتهى الحجز",
+    "body": "انتهى الحجز. راجع التوفر من جديد.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/expired/WhatsApp/ar/{{event_id}}"
+  },
+  {
+    "key": "supplier",
+    "channel": "email",
+    "locale": "en",
+    "subject": "021 · The supplier confirmed the item",
+    "body": "Hello,\nThe supplier confirmed the item.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/supplier/email/en/{{event_id}}"
+  },
+  {
+    "key": "supplier",
+    "channel": "email",
+    "locale": "ar",
+    "subject": "021 · المورّد أكّد القطعة",
+    "body": "مرحباً،\nالمورّد أكّد القطعة.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/supplier/email/ar/{{event_id}}"
+  },
+  {
+    "key": "supplier",
+    "channel": "WhatsApp",
+    "locale": "en",
+    "subject": "021 · The supplier confirmed the item",
+    "body": "The supplier confirmed the item.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/supplier/WhatsApp/en/{{event_id}}"
+  },
+  {
+    "key": "supplier",
+    "channel": "WhatsApp",
+    "locale": "ar",
+    "subject": "021 · المورّد أكّد القطعة",
+    "body": "المورّد أكّد القطعة.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/supplier/WhatsApp/ar/{{event_id}}"
+  },
+  {
+    "key": "delay",
+    "channel": "email",
+    "locale": "en",
+    "subject": "021 · The estimate changed",
+    "body": "Hello,\nThe estimate changed. Review the new date or request help.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/delay/email/en/{{event_id}}"
+  },
+  {
+    "key": "delay",
+    "channel": "email",
+    "locale": "ar",
+    "subject": "021 · الموعد تغيّر",
+    "body": "مرحباً،\nالموعد تغيّر. راجع التاريخ الجديد أو اطلب مساعدة.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/delay/email/ar/{{event_id}}"
+  },
+  {
+    "key": "delay",
+    "channel": "WhatsApp",
+    "locale": "en",
+    "subject": "021 · The estimate changed",
+    "body": "The estimate changed. Review the new date or request help.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/delay/WhatsApp/en/{{event_id}}"
+  },
+  {
+    "key": "delay",
+    "channel": "WhatsApp",
+    "locale": "ar",
+    "subject": "021 · الموعد تغيّر",
+    "body": "الموعد تغيّر. راجع التاريخ الجديد أو اطلب مساعدة.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/delay/WhatsApp/ar/{{event_id}}"
+  },
+  {
+    "key": "warehouse",
+    "channel": "email",
+    "locale": "en",
+    "subject": "021 · The warehouse received your parcel",
+    "body": "Hello,\nThe warehouse received your parcel.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/warehouse/email/en/{{event_id}}"
+  },
+  {
+    "key": "warehouse",
+    "channel": "email",
+    "locale": "ar",
+    "subject": "021 · استلم المخزن الشحنة",
+    "body": "مرحباً،\nاستلم المخزن الشحنة.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/warehouse/email/ar/{{event_id}}"
+  },
+  {
+    "key": "warehouse",
+    "channel": "WhatsApp",
+    "locale": "en",
+    "subject": "021 · The warehouse received your parcel",
+    "body": "The warehouse received your parcel.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/warehouse/WhatsApp/en/{{event_id}}"
+  },
+  {
+    "key": "warehouse",
+    "channel": "WhatsApp",
+    "locale": "ar",
+    "subject": "021 · استلم المخزن الشحنة",
+    "body": "استلم المخزن الشحنة.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/warehouse/WhatsApp/ar/{{event_id}}"
+  },
+  {
+    "key": "inbound",
+    "channel": "email",
+    "locale": "en",
+    "subject": "021 · Your parcel is on the way to Libya",
+    "body": "Hello,\nYour parcel is on the way to Libya.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/inbound/email/en/{{event_id}}"
+  },
+  {
+    "key": "inbound",
+    "channel": "email",
+    "locale": "ar",
+    "subject": "021 · شحنتك في الطريق لليبيا",
+    "body": "مرحباً،\nشحنتك في الطريق لليبيا.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/inbound/email/ar/{{event_id}}"
+  },
+  {
+    "key": "inbound",
+    "channel": "WhatsApp",
+    "locale": "en",
+    "subject": "021 · Your parcel is on the way to Libya",
+    "body": "Your parcel is on the way to Libya.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/inbound/WhatsApp/en/{{event_id}}"
+  },
+  {
+    "key": "inbound",
+    "channel": "WhatsApp",
+    "locale": "ar",
+    "subject": "021 · شحنتك في الطريق لليبيا",
+    "body": "شحنتك في الطريق لليبيا.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/inbound/WhatsApp/ar/{{event_id}}"
+  },
+  {
+    "key": "arrived",
+    "channel": "email",
+    "locale": "en",
+    "subject": "021 · Your parcel arrived in Libya",
+    "body": "Hello,\nYour parcel arrived in Libya.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/arrived/email/en/{{event_id}}"
+  },
+  {
+    "key": "arrived",
+    "channel": "email",
+    "locale": "ar",
+    "subject": "021 · وصلت شحنتك لليبيا",
+    "body": "مرحباً،\nوصلت شحنتك لليبيا.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/arrived/email/ar/{{event_id}}"
+  },
+  {
+    "key": "arrived",
+    "channel": "WhatsApp",
+    "locale": "en",
+    "subject": "021 · Your parcel arrived in Libya",
+    "body": "Your parcel arrived in Libya.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/arrived/WhatsApp/en/{{event_id}}"
+  },
+  {
+    "key": "arrived",
+    "channel": "WhatsApp",
+    "locale": "ar",
+    "subject": "021 · وصلت شحنتك لليبيا",
+    "body": "وصلت شحنتك لليبيا.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/arrived/WhatsApp/ar/{{event_id}}"
+  },
+  {
+    "key": "packing",
+    "channel": "email",
+    "locale": "en",
+    "subject": "021 · Your order is being checked and packed",
+    "body": "Hello,\nYour order is being checked and packed.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/packing/email/en/{{event_id}}"
+  },
+  {
+    "key": "packing",
+    "channel": "email",
+    "locale": "ar",
+    "subject": "021 · طلبك في الفحص والتغليف",
+    "body": "مرحباً،\nطلبك في الفحص والتغليف.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/packing/email/ar/{{event_id}}"
+  },
+  {
+    "key": "packing",
+    "channel": "WhatsApp",
+    "locale": "en",
+    "subject": "021 · Your order is being checked and packed",
+    "body": "Your order is being checked and packed.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/packing/WhatsApp/en/{{event_id}}"
+  },
+  {
+    "key": "packing",
+    "channel": "WhatsApp",
+    "locale": "ar",
+    "subject": "021 · طلبك في الفحص والتغليف",
+    "body": "طلبك في الفحص والتغليف.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/packing/WhatsApp/ar/{{event_id}}"
+  },
+  {
+    "key": "courier",
+    "channel": "email",
+    "locale": "en",
+    "subject": "021 · Your parcel is with the courier",
+    "body": "Hello,\nYour parcel is with the courier.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/courier/email/en/{{event_id}}"
+  },
+  {
+    "key": "courier",
+    "channel": "email",
+    "locale": "ar",
+    "subject": "021 · الشحنة مع المندوب",
+    "body": "مرحباً،\nالشحنة مع المندوب.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/courier/email/ar/{{event_id}}"
+  },
+  {
+    "key": "courier",
+    "channel": "WhatsApp",
+    "locale": "en",
+    "subject": "021 · Your parcel is with the courier",
+    "body": "Your parcel is with the courier.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/courier/WhatsApp/en/{{event_id}}"
+  },
+  {
+    "key": "courier",
+    "channel": "WhatsApp",
+    "locale": "ar",
+    "subject": "021 · الشحنة مع المندوب",
+    "body": "الشحنة مع المندوب.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/courier/WhatsApp/ar/{{event_id}}"
+  },
+  {
+    "key": "delivered",
+    "channel": "email",
+    "locale": "en",
+    "subject": "021 · Delivered",
+    "body": "Hello,\nDelivered. How did the cap fit?\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/delivered/email/en/{{event_id}}"
+  },
+  {
+    "key": "delivered",
+    "channel": "email",
+    "locale": "ar",
+    "subject": "021 · وصلت الشحنة",
+    "body": "مرحباً،\nوصلت الشحنة. كيف طلع المقاس؟\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/delivered/email/ar/{{event_id}}"
+  },
+  {
+    "key": "delivered",
+    "channel": "WhatsApp",
+    "locale": "en",
+    "subject": "021 · Delivered",
+    "body": "Delivered. How did the cap fit?\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/delivered/WhatsApp/en/{{event_id}}"
+  },
+  {
+    "key": "delivered",
+    "channel": "WhatsApp",
+    "locale": "ar",
+    "subject": "021 · وصلت الشحنة",
+    "body": "وصلت الشحنة. كيف طلع المقاس؟\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/delivered/WhatsApp/ar/{{event_id}}"
+  },
+  {
+    "key": "cancelled",
+    "channel": "email",
+    "locale": "en",
+    "subject": "021 · Cancellation recorded",
+    "body": "Hello,\nCancellation recorded. Check refund status privately.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/cancelled/email/en/{{event_id}}"
+  },
+  {
+    "key": "cancelled",
+    "channel": "email",
+    "locale": "ar",
+    "subject": "021 · تسجّل الإلغاء",
+    "body": "مرحباً،\nتسجّل الإلغاء. راجع حالة الاسترداد من حسابك.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/cancelled/email/ar/{{event_id}}"
+  },
+  {
+    "key": "cancelled",
+    "channel": "WhatsApp",
+    "locale": "en",
+    "subject": "021 · Cancellation recorded",
+    "body": "Cancellation recorded. Check refund status privately.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/cancelled/WhatsApp/en/{{event_id}}"
+  },
+  {
+    "key": "cancelled",
+    "channel": "WhatsApp",
+    "locale": "ar",
+    "subject": "021 · تسجّل الإلغاء",
+    "body": "تسجّل الإلغاء. راجع حالة الاسترداد من حسابك.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/cancelled/WhatsApp/ar/{{event_id}}"
+  },
+  {
+    "key": "return",
+    "channel": "email",
+    "locale": "en",
+    "subject": "021 · Return received for inspection",
+    "body": "Hello,\nReturn received for inspection.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/return/email/en/{{event_id}}"
+  },
+  {
+    "key": "return",
+    "channel": "email",
+    "locale": "ar",
+    "subject": "021 · وصل المرتجع للفحص",
+    "body": "مرحباً،\nوصل المرتجع للفحص.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/return/email/ar/{{event_id}}"
+  },
+  {
+    "key": "return",
+    "channel": "WhatsApp",
+    "locale": "en",
+    "subject": "021 · Return received for inspection",
+    "body": "Return received for inspection.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/return/WhatsApp/en/{{event_id}}"
+  },
+  {
+    "key": "return",
+    "channel": "WhatsApp",
+    "locale": "ar",
+    "subject": "021 · وصل المرتجع للفحص",
+    "body": "وصل المرتجع للفحص.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/return/WhatsApp/ar/{{event_id}}"
+  },
+  {
+    "key": "exchange",
+    "channel": "email",
+    "locale": "en",
+    "subject": "021 · Review the proposed replacement",
+    "body": "Hello,\nReview the proposed replacement.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/exchange/email/en/{{event_id}}"
+  },
+  {
+    "key": "exchange",
+    "channel": "email",
+    "locale": "ar",
+    "subject": "021 · راجع البديل المقترح",
+    "body": "مرحباً،\nراجع البديل المقترح.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/exchange/email/ar/{{event_id}}"
+  },
+  {
+    "key": "exchange",
+    "channel": "WhatsApp",
+    "locale": "en",
+    "subject": "021 · Review the proposed replacement",
+    "body": "Review the proposed replacement.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/exchange/WhatsApp/en/{{event_id}}"
+  },
+  {
+    "key": "exchange",
+    "channel": "WhatsApp",
+    "locale": "ar",
+    "subject": "021 · راجع البديل المقترح",
+    "body": "راجع البديل المقترح.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/exchange/WhatsApp/ar/{{event_id}}"
+  },
+  {
+    "key": "refunded",
+    "channel": "email",
+    "locale": "en",
+    "subject": "021 · Your refund is recorded",
+    "body": "Hello,\nYour refund is recorded. Allow time for your bank.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/refunded/email/en/{{event_id}}"
+  },
+  {
+    "key": "refunded",
+    "channel": "email",
+    "locale": "ar",
+    "subject": "021 · تسجّل رد المبلغ",
+    "body": "مرحباً،\nتسجّل رد المبلغ. وصوله يعتمد على المصرف.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/refunded/email/ar/{{event_id}}"
+  },
+  {
+    "key": "refunded",
+    "channel": "WhatsApp",
+    "locale": "en",
+    "subject": "021 · Your refund is recorded",
+    "body": "Your refund is recorded. Allow time for your bank.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/refunded/WhatsApp/en/{{event_id}}"
+  },
+  {
+    "key": "refunded",
+    "channel": "WhatsApp",
+    "locale": "ar",
+    "subject": "021 · تسجّل رد المبلغ",
+    "body": "تسجّل رد المبلغ. وصوله يعتمد على المصرف.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/refunded/WhatsApp/ar/{{event_id}}"
+  },
+  {
+    "key": "price",
+    "channel": "email",
+    "locale": "en",
+    "subject": "021 · Your target price was reached",
+    "body": "Hello,\nYour target price was reached. Check current availability.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/price/email/en/{{event_id}}"
+  },
+  {
+    "key": "price",
+    "channel": "email",
+    "locale": "ar",
+    "subject": "021 · وصل السعر للي حددته",
+    "body": "مرحباً،\nوصل السعر للي حددته. راجع التوفر توا.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/price/email/ar/{{event_id}}"
+  },
+  {
+    "key": "price",
+    "channel": "WhatsApp",
+    "locale": "en",
+    "subject": "021 · Your target price was reached",
+    "body": "Your target price was reached. Check current availability.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/price/WhatsApp/en/{{event_id}}"
+  },
+  {
+    "key": "price",
+    "channel": "WhatsApp",
+    "locale": "ar",
+    "subject": "021 · وصل السعر للي حددته",
+    "body": "وصل السعر للي حددته. راجع التوفر توا.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/price/WhatsApp/ar/{{event_id}}"
+  },
+  {
+    "key": "restock",
+    "channel": "email",
+    "locale": "en",
+    "subject": "021 · Your saved size is available to check",
+    "body": "Hello,\nYour saved size is available to check.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/restock/email/en/{{event_id}}"
+  },
+  {
+    "key": "restock",
+    "channel": "email",
+    "locale": "ar",
+    "subject": "021 · مقاسك رجع",
+    "body": "مرحباً،\nمقاسك رجع. تأكد من التوفر.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/restock/email/ar/{{event_id}}"
+  },
+  {
+    "key": "restock",
+    "channel": "WhatsApp",
+    "locale": "en",
+    "subject": "021 · Your saved size is available to check",
+    "body": "Your saved size is available to check.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/restock/WhatsApp/en/{{event_id}}"
+  },
+  {
+    "key": "restock",
+    "channel": "WhatsApp",
+    "locale": "ar",
+    "subject": "021 · مقاسك رجع",
+    "body": "مقاسك رجع. تأكد من التوفر.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/restock/WhatsApp/ar/{{event_id}}"
+  },
+  {
+    "key": "gift",
+    "channel": "email",
+    "locale": "en",
+    "subject": "021 · Your private gift selection is ready",
+    "body": "Hello,\nYour private gift selection is ready.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/gift/email/en/{{event_id}}"
+  },
+  {
+    "key": "gift",
+    "channel": "email",
+    "locale": "ar",
+    "subject": "021 · تقدر تختار مقاس هديتك توا",
+    "body": "مرحباً،\nتقدر تختار مقاس هديتك توا.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/gift/email/ar/{{event_id}}"
+  },
+  {
+    "key": "gift",
+    "channel": "WhatsApp",
+    "locale": "en",
+    "subject": "021 · Your private gift selection is ready",
+    "body": "Your private gift selection is ready.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/gift/WhatsApp/en/{{event_id}}"
+  },
+  {
+    "key": "gift",
+    "channel": "WhatsApp",
+    "locale": "ar",
+    "subject": "021 · تقدر تختار مقاس هديتك توا",
+    "body": "تقدر تختار مقاس هديتك توا.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/gift/WhatsApp/ar/{{event_id}}"
+  },
+  {
+    "key": "quote",
+    "channel": "email",
+    "locale": "en",
+    "subject": "021 · Your quote is ready",
+    "body": "Hello,\nYour quote is ready. Review its expiry date.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/quote/email/en/{{event_id}}"
+  },
+  {
+    "key": "quote",
+    "channel": "email",
+    "locale": "ar",
+    "subject": "021 · عرضك جاهز",
+    "body": "مرحباً،\nعرضك جاهز. راجع تاريخ الصلاحية.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/quote/email/ar/{{event_id}}"
+  },
+  {
+    "key": "quote",
+    "channel": "WhatsApp",
+    "locale": "en",
+    "subject": "021 · Your quote is ready",
+    "body": "Your quote is ready. Review its expiry date.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/quote/WhatsApp/en/{{event_id}}"
+  },
+  {
+    "key": "quote",
+    "channel": "WhatsApp",
+    "locale": "ar",
+    "subject": "021 · عرضك جاهز",
+    "body": "عرضك جاهز. راجع تاريخ الصلاحية.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/quote/WhatsApp/ar/{{event_id}}"
+  },
+  {
+    "key": "reminder",
+    "channel": "email",
+    "locale": "en",
+    "subject": "021 · Your saved release has opened",
+    "body": "Hello,\nYour saved release has opened.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/reminder/email/en/{{event_id}}"
+  },
+  {
+    "key": "reminder",
+    "channel": "email",
+    "locale": "ar",
+    "subject": "021 · فتح الإصدار اللي حفظته",
+    "body": "مرحباً،\nفتح الإصدار اللي حفظته.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/reminder/email/ar/{{event_id}}"
+  },
+  {
+    "key": "reminder",
+    "channel": "WhatsApp",
+    "locale": "en",
+    "subject": "021 · Your saved release has opened",
+    "body": "Your saved release has opened.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/reminder/WhatsApp/en/{{event_id}}"
+  },
+  {
+    "key": "reminder",
+    "channel": "WhatsApp",
+    "locale": "ar",
+    "subject": "021 · فتح الإصدار اللي حفظته",
+    "body": "فتح الإصدار اللي حفظته.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/reminder/WhatsApp/ar/{{event_id}}"
+  },
+  {
+    "key": "balance",
+    "channel": "email",
+    "locale": "en",
+    "subject": "021 · Your remaining balance is due before dispatch",
+    "body": "Hello,\nYour remaining balance is due before dispatch.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/balance/email/en/{{event_id}}"
+  },
+  {
+    "key": "balance",
+    "channel": "email",
+    "locale": "ar",
+    "subject": "021 · كمّل الباقي قبل الشحن",
+    "body": "مرحباً،\nكمّل الباقي قبل الشحن.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/balance/email/ar/{{event_id}}"
+  },
+  {
+    "key": "balance",
+    "channel": "WhatsApp",
+    "locale": "en",
+    "subject": "021 · Your remaining balance is due before dispatch",
+    "body": "Your remaining balance is due before dispatch.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/balance/WhatsApp/en/{{event_id}}"
+  },
+  {
+    "key": "balance",
+    "channel": "WhatsApp",
+    "locale": "ar",
+    "subject": "021 · كمّل الباقي قبل الشحن",
+    "body": "كمّل الباقي قبل الشحن.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/balance/WhatsApp/ar/{{event_id}}"
+  },
+  {
+    "key": "partial cancellation",
+    "channel": "email",
+    "locale": "en",
+    "subject": "021 · Part of your order was cancelled",
+    "body": "Hello,\nPart of your order was cancelled. Check your revised receipt.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/partial cancellation/email/en/{{event_id}}"
+  },
+  {
+    "key": "partial cancellation",
+    "channel": "email",
+    "locale": "ar",
+    "subject": "021 · تلغى جزء من الطلب",
+    "body": "مرحباً،\nتلغى جزء من الطلب. راجع إيصالك الجديد.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/partial cancellation/email/ar/{{event_id}}"
+  },
+  {
+    "key": "partial cancellation",
+    "channel": "WhatsApp",
+    "locale": "en",
+    "subject": "021 · Part of your order was cancelled",
+    "body": "Part of your order was cancelled. Check your revised receipt.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/partial cancellation/WhatsApp/en/{{event_id}}"
+  },
+  {
+    "key": "partial cancellation",
+    "channel": "WhatsApp",
+    "locale": "ar",
+    "subject": "021 · تلغى جزء من الطلب",
+    "body": "تلغى جزء من الطلب. راجع إيصالك الجديد.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/partial cancellation/WhatsApp/ar/{{event_id}}"
+  },
+  {
+    "key": "settled",
+    "channel": "email",
+    "locale": "en",
+    "subject": "021 · Cash collection has been reconciled",
+    "body": "Hello,\nCash collection has been reconciled.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/settled/email/en/{{event_id}}"
+  },
+  {
+    "key": "settled",
+    "channel": "email",
+    "locale": "ar",
+    "subject": "021 · تمت مطابقة التحصيل النقدي",
+    "body": "مرحباً،\nتمت مطابقة التحصيل النقدي.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/settled/email/ar/{{event_id}}"
+  },
+  {
+    "key": "settled",
+    "channel": "WhatsApp",
+    "locale": "en",
+    "subject": "021 · Cash collection has been reconciled",
+    "body": "Cash collection has been reconciled.\nPrivate details {{secure_link}}\nManage updates {{preferences}}",
+    "status": "draft",
+    "dedup": "021/settled/WhatsApp/en/{{event_id}}"
+  },
+  {
+    "key": "settled",
+    "channel": "WhatsApp",
+    "locale": "ar",
+    "subject": "021 · تمت مطابقة التحصيل النقدي",
+    "body": "تمت مطابقة التحصيل النقدي.\nالتفاصيل الخاصة {{secure_link}}\nإدارة الإشعارات {{preferences}}",
+    "status": "draft",
+    "dedup": "021/settled/WhatsApp/ar/{{event_id}}"
+  }
+]

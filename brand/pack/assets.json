@@ -1,0 +1,87 @@
+[
+  [
+    "single",
+    "PK-SINGLE  /  228 × 288 × 158 mm",
+    "علبة فردية"
+  ],
+  [
+    "double",
+    "PK-DOUBLE  /  464 × 288 × 158 mm",
+    "علبة ثنائية"
+  ],
+  [
+    "triple",
+    "PK-TRIPLE  /  700 × 288 × 158 mm",
+    "علبة ثلاثية"
+  ],
+  [
+    "gift",
+    "PK-GIFT  /  228 × 288 × 158 mm",
+    "هدية"
+  ],
+  [
+    "black",
+    "PK-BLACK  /  228 × 288 × 158 mm",
+    "الإصدار الداكن"
+  ],
+  [
+    "shipper",
+    "PK-SHIPPER  /  272 × 332 × 202 mm",
+    "الشحن الخارجي"
+  ],
+  [
+    "tissue",
+    "Visor tissue",
+    "ورق حريري"
+  ],
+  [
+    "seal",
+    "Seal + stickers",
+    "ختم وملصقات"
+  ],
+  [
+    "tape",
+    "Paper tape",
+    "شريط ورقي"
+  ],
+  [
+    "bag",
+    "Retail bag",
+    "كيس تسوق"
+  ],
+  [
+    "dust",
+    "Cotton dust bag",
+    "كيس قماش"
+  ],
+  [
+    "support",
+    "Ventilated crown support",
+    "دعامة التاج"
+  ],
+  [
+    "stand",
+    "Fold-up display stand",
+    "قاعدة عرض"
+  ],
+  [
+    "mailer",
+    "Protective mailer",
+    "غلاف الشحن"
+  ],
+  [
+    "travel",
+    "Hard shell travel case",
+    "حافظة سفر"
+  ],
+  [
+    "storage",
+    "Clear stack · cream base",
+    "حافظة شفافة"
+  ],
+  [
+    "barber",
+    "Counter display · mirror + sample riser",
+    "عرض الحلاق"
+  ]
+]

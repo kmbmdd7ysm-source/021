@@ -1,1 +1,1 @@
-Local 24 tests passed. 84 views captured. Next finish creative print and launch kit, run backup restore and expanded regression suite.
+Proof PDFs rendered. CV schema and isolated restore passed. Next run test/extended.mjs, check CV bridge and browser tests then finalize release matrix.

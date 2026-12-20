@@ -1,3 +1,5 @@
+import {join,merge} from './contracts.ts'
+import {pgAdapter} from './pg.ts'
 import express from 'express'
 import helmet from 'helmet'
 import {rateLimit} from 'express-rate-limit'
@@ -25,9 +27,10 @@ return fs.readFileSync(f,'utf8').trim()
 }
 const key=secret('session',id()+id()),hook=secret('provider',id()+id())
 const otp=new TOTP({issuer:'CV 021 LAB',label:'Owner',secret:secret('otp',new Secret().base32)})
-const {tx}=await store(root+'/data')
+const {tx}=process.env.CV021_STAGE_URL?pgAdapter(process.env.CV021_STAGE_URL):await store(root+'/data')
 const app=express()
 app.disable('x-powered-by')
+app.use((req,res,next)=>{if(req.get('x-cv-brand-id')&&!['021','BR-021'].includes(req.get('x-cv-brand-id')!))return res.sendStatus(403);next()})
 app.use(helmet({contentSecurityPolicy:{directives:{'upgrade-insecure-requests':null,'img-src':["'self'","data:","blob:"],'media-src':["'self'","blob:"],'worker-src':["'self'","blob:"],'script-src':["'self'","'wasm-unsafe-eval'"]}},strictTransportSecurity:false,referrerPolicy:{policy:'no-referrer'}}))
 app.use((_req,res,next)=>{res.set('Permissions-Policy','camera=(self), microphone=(), geolocation=(self)').set('X-Robots-Tag','noindex, nofollow');next()})
 app.use(express.static('public',{maxAge:'1h',index:false}))
@@ -111,9 +114,21 @@ const file=req.body.photo;delete req.body.photo
 const b=schema.parse(req.body);delete b.csrf;delete b.media
 check(!b.back||/^[a-zA-Z0-9/?_&=+%.-]*$/.test(b.back))
 const back=b.back||'';delete b.back
+if(act==='join'){
+const privateKey=await tx(d=>join(d,u))
+res.type('html').send(await tx(d=>{const c=context(d,u,lang,'account',{},csrf);return shell(c,c.t('Your private access key','رمز الدخول الخاص'),'<p>'+c.t('Save this once. Anyone with it can access your account.','احفظ الرمز توا. أي حد عنده الرمز يقدر يدخل لحسابك.')+'</p><code>'+privateKey+'</code><p>'+c.a('account',c.t('Continue','متابعة'),'btn')+'</p>')}))
+return
+}
+if(act==='logout'){res.clearCookie(cookie);res.clearCookie('cv021staff');return res.redirect(303,'/'+lang+'/')}
+if(act==='login'){
+const owner=await tx(d=>merge(d,u,b.access))
+res.cookie(cookie,owner+'.'+sign(owner,key),{...s.options,maxAge:30*day})
+res.clearCookie('cv021staff')
+return res.redirect(303,'/'+lang+'/account')
+}
 if(act==='staff'||act==='ticket'){
  let r='owner',name='lab-owner',exp=Date.now()+1800000
- if(act==='staff'){check(otp.validate({token:b.otp,window:0})===0);await tx(d=>{check(d.cfg.lastOtp!==hash(b.otp));d.cfg.lastOtp=hash(b.otp)})}
+ if(act==='staff'){check(!process.env.CV021_STAGE_URL);check(otp.validate({token:b.otp,window:0})===0);await tx(d=>{check(d.cfg.lastOtp!==hash(b.otp));d.cfg.lastOtp=hash(b.otp)})}
  else{
  const [raw,sig]=b.ticket.split('.');signed(raw,sig,process.env.CV021_BRIDGE_SECRET||'')
  const ticket=JSON.parse(Buffer.from(raw,'base64url').toString())

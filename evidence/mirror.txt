@@ -1,0 +1,8 @@
+log Graph successfully started running.
+error INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+warning [.WebGL-0x10cc03305400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+warning [.WebGL-0x10cc0330a800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+warning [.WebGL-0x10cc03305400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+warning [.WebGL-0x10cc0330a800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+log Graph finished closing successfully.
+F02 PASS · fixture stream only, local model startup, switch, double capture, stopped track

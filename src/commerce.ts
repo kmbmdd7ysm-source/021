@@ -48,7 +48,7 @@ export function prices(d:Data,v:Dict<string>,bag:Item[],owner:string):Quote{
 export const fingerprint=(q:Quote)=>hash(JSON.stringify([q.lines,q.route.city,q.route.carrier,q.fx,q.currency,q.discount,q.tax,q.wrap,q.coupon,q.method,q.total,q.due,q.start,q.parcelDays]))
 export function add(d:Data,u:string,sku:string,delta:number){
 const b=get(d,u).bag,i=b.find(x=>x.sku===sku),q=(i?.qty||0)+delta
-check(d.variants[sku]&&Number.isInteger(delta)&&q>=0&&(delta<0||stock(d.variants[sku])>=q)&&q<=12)
+check(d.variants[sku]&&Number.isInteger(delta)&&q>=0&&(delta<0||stock(d.variants[sku])>=q)&&(delta<0||q<=12))
 if(!q)b.splice(b.indexOf(i!),1);else if(i)i.qty=q;else b.push({sku,qty:q})
 }
 export function note(d:Data,o:Order,state:string,at=Date.now()){

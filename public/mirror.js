@@ -52,8 +52,8 @@ const tick=()=>{
  ctx.drawImage(video,0,0,640,480)
  if(lm){
  const r=lm[454],l=lm[234],d=Math.hypot((r.x-l.x)*640,(r.y-l.y)*480,(r.z-l.z)*640)
- hat.position.set(((l.x+r.x)/2-.5)*640,(.5-lm[10].y)*480-d*.12,0);hat.scale.setScalar(d*.005*+width.value)
- hat.rotation.set(.17+(lm[1].y-lm[168].y-.09)*2,Math.atan2(l.z-r.z,r.x-l.x),-Math.atan2((r.y-l.y)*480,(r.x-l.x)*640),'ZXY')
+ hat.position.set(((l.x+r.x)/2-.5)*640,(.5-lm[10].y)*480-d*.045,0);hat.scale.setScalar(d*.0057*+width.value)
+ hat.rotation.set(.17+(lm[1].y-lm[168].y-.09)*2,Math.atan2(r.z-l.z,r.x-l.x),-Math.atan2((r.y-l.y)*480,(r.x-l.x)*640),'ZXY')
  renderer.render(scene,camera);ctx.drawImage(renderer.domElement,0,0)
  }
  frame=requestAnimationFrame(tick)
