@@ -492,7 +492,7 @@ const sources = {
   releases: 'src/releases.ts, src/commerce.ts',
   pack: 'tools/pack.mjs, brand/pack/',
   print: 'tools/print.mjs, brand/campaigns.mjs',
-  mirror: 'public/mirror.js, public/model.js',
+  mirror: 'src/silhouette.ts, public/mirror.js, public/model.js, public/rotate.js',
   tools: 'public/tools.js, src/discovery.ts',
 }
 assert.equal(features.length, 50)
@@ -579,7 +579,7 @@ patch('01', {
     'Dedicated preview on Vercel, isolated Supabase with 021-only runtime and a disposable local CV clone',
   path: 'vercel.json, api/index.mjs, src/remote.ts, sql/',
   evidence: 'isolated.json, deployment.txt, remote.txt, edge-flow.txt',
-  blocker: 'Testing only. Production activation and repository binding remain off.',
+  blocker: 'GitHub 021 linked to cv-021. Protected preview only. Production remains disabled.',
 })
 patch('04', {
   controls:
@@ -617,11 +617,11 @@ const updates = {
     'verify-release.txt, flows-release.txt, ar-charts.jpg, ar-fit.jpg',
   ],
   F02: [
-    'public/mirror.js, public/model.js',
+    'src/silhouette.ts, public/mirror.js, public/model.js, public/rotate.js',
     'mirror/C1-56',
-    'Browser-local landmarks and occluder, perspective, width, height, smoothing, permission errors, camera mute or stop, lost and restored tracking, capture, deletion and share.',
-    'Two prepared silhouettes. Validate physical iOS and Android alignment, hair and glasses occlusion, light, frame time and heat with approved assets.',
-    'mirror2.txt, mirror.jpg, practical-release.txt',
+    'Seven studio silhouettes across nine samples. Visible product colors and matching stills, device-local tracking, occlusion, calibration, interruption, recovery, capture, deletion and optional sharing.',
+    'Procedural studio shapes only. Validate approved meshes, iOS and Android alignment, hair and glasses occlusion, light, frame time and heat on real devices.',
+    'mirror-expanded.txt, mirror-expanded.jpg, silhouettes.jpg, practical-release.txt',
   ],
   F14: [
     'src/field.ts, src/office.ts, src/stories.ts',
@@ -745,7 +745,7 @@ for (const [id, [path, entry, controls, blocker, evidence]] of Object.entries(up
     evidence,
     test:
       {
-        F02: 'test/mirror.mjs, test/extended.mjs',
+        F02: 'test/mirror.mjs, test/silhouettes.mjs, test/extended.mjs',
         F18: 'test/remote.mjs, test/edge-flow.mjs, npm test',
         F23: 'test/vision.mjs, test/practical.mjs',
         F28: 'node tools/engineering.mjs',

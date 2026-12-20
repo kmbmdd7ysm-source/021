@@ -1,3 +1,4 @@
+import { silhouettes } from './silhouette.ts'
 import { balances, elect } from './credit.ts'
 import { adjustment, chartNotes } from './charts.ts'
 import { due } from './service.ts'
@@ -670,10 +671,12 @@ ${sel('collection', t('Collection', 'التشكيلة'), { Coast: t('Coast', 'ا
     )
   }
   if (page === 'mirror') {
-    const v = d.variants[code] || models[0]
+    const v = code ? d.variants[code] : models.find(x=>!x.equipment)
+    const options = v && silhouettes(c, 'cap', v)
+    if (!v || !options) return show(t('Mirror', 'المراية'), a('shop', t('Choose a cap', 'اختار كاب')))
     return show(
       t('Mirror', 'المراية'),
-      `<div data-mirror class="duo"><div><video hidden playsinline muted></video><canvas width="640" height="480" hidden></canvas>${img(v.media[2] || models[0].media[2], t('Studio example', 'مثال تجريبي'), 'portrait example')}</div><div class="stack"><p>${t('Style preview only. Two prepared silhouettes. Camera stays on your device. Use the slider to align the temples. No size measurement.', 'جرّب الشكل بس. الكاميرا على جهازك. عدّل العرض لين تضبطه على الصدغين. التجربة ما تقيسش المقاس.')}</p>${select('cap', choose, { '0': 'Meridian', '1': 'Field Club', '2': 'Meridian Blue' })}${field('width', t('Calibrate width', 'ضبط العرض'), '112', 'range', 'min="80" max="145"')}${field('height', t('Hair and glasses clearance', 'مسافة للشعر والنظارات'), '0', 'range', 'min="-15" max="30"')}<button class="btn" data-start>${t('Allow camera', 'شغّل الكاميرا')}</button><p role="status" id="cameraState"></p><div hidden id="capture"><button data-stop>${t('Stop', 'وقّف')}</button><button data-snap>${t('Capture', 'صوّر')}</button><button data-share>${t('Share latest', 'شارك الأخيرة')}</button></div><button data-clear hidden>${t('Delete captures', 'امسح الصور')}</button><div class="comparison" id="shots"></div>${a('compare', t('Compare stills', 'قارن الصور'), 'chip')}</div></div>`,
+      `<div data-mirror class="duo"><div><video hidden playsinline muted></video><canvas width="640" height="480" hidden></canvas>${img(v.media[0], v.name[c.L], 'portrait example')}</div><div class="stack"><p>${t('Studio shapes approximate the look. Camera and photos stay on your device until you share. Adjust the width at your temples. This does not measure size.', 'النماذج تقريبية للشكل بس. التصوير على جهازك والمشاركة باختيارك. عدّل العرض على الصدغين. التجربة ما تقيسش المقاس.')}</p>${options}${field('width', t('Calibrate width', 'ضبط العرض'), '112', 'range', 'min="80" max="145"')}${field('height', t('Hair and glasses clearance', 'مسافة للشعر والنظارات'), '0', 'range', 'min="-15" max="30"')}<button class="btn" data-start>${t('Allow camera', 'شغّل الكاميرا')}</button><p role="status" id="cameraState"></p><div hidden id="capture"><button data-stop>${t('Stop', 'وقّف')}</button><button data-snap disabled>${t('Capture', 'صوّر')}</button><button data-share disabled>${t('Share latest', 'شارك الأخيرة')}</button></div><button data-clear hidden>${t('Delete captures', 'امسح الصور')}</button><div class="comparison" id="shots"></div>${a('compare', t('Compare stills', 'قارن الصور'), 'chip')}</div></div>`,
     )
   }
   if (['match', 'visual', 'wardrobe', 'stylist', 'advisor', 'finder'].includes(page)) {

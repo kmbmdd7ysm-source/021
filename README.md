@@ -11,7 +11,7 @@ This is an isolated, working evaluation build. The only approved brand artwork s
 
 هذه معاينة خاصة بحساب Vercel. بياناتها تجريبية ومفصولة عن الأعمال القائمة. دخول الموظفين عبر Center Vision مقفول في المعاينة إلى حين اعتماد هوية الاختبار. أمر رمز الدخول أدناه يخص النسخة المحلية فقط.
 
-Vercel serves the compiled 021 entry and the private Supabase project stores its isolated fixture state. The Cloud preview and a fresh local checkout each have a separate local lab database. The Vercel project is file-deployed. Git provider binding remains pending. No production payment, shipment, public indexing or staff identity is enabled. See [the checkpoint](RESUME.md) for the exact open work and [the continuation brief](brand/source/Continuation.txt) for scope.
+Vercel serves the compiled 021 entry and the private Supabase project stores its isolated fixture state. The Cloud preview and a fresh local checkout each have a separate local lab database. The Vercel project is connected to [021 on GitHub](https://github.com/kmbmdd7ysm-source/021). Automatic builds from the production branch are switched off in the repository. The `preview` branch is reserved for protected evaluation. No production payment, shipment, public indexing or staff identity is enabled. See [the checkpoint](RESUME.md) for the exact open work and [the continuation brief](brand/source/Continuation.txt) for scope.
 
 ## Start on an isolated computer
 Use Node 24 with npm. From the extracted `021` directory run the following.

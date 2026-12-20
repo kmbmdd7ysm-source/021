@@ -1,10 +1,14 @@
+import { silhouettes } from './silhouette.ts'
 import { balances, wallet, choice } from './credit.ts'
 import { layout } from './content.ts'
 import { all, check, id, own, stock, type Dict, type Order, type Quote } from './model.ts'
 import { prices, fingerprint, tier } from './commerce.ts'
 import { e, field, fold, icon, img, select, shell, styles, tick, type Ctx } from './ui.ts'
-function spin(t: Ctx['t']) {
-  return `<button data-rotate aria-label="${t('Rotate 3D sample', '3D · دوّر النموذج الثلاثي الأبعاد')}">3D</button><dialog id="spin"><button data-close>${icon('close', t('Close', 'إغلاق'))}</button><p>${t('Studio model · drag to rotate', 'نموذج تجريبي · اسحب للتدوير')}</p><canvas width="900" height="600"></canvas>${field('angle', t('Rotation', 'زاوية العرض'), '325', 'range', 'min="0" max="360"')}${select('shade', t('Color', 'اللون'), { '0': 'Navy', '1': 'Cream', '2': 'Blue' })}</dialog>`
+function spin(c: Ctx, product?: Ctx['models'][number]) {
+  const { t } = c
+  const options = silhouettes(c, 'shade', product)
+  if (!options) return ''
+  return `<button data-rotate aria-label="${t('Rotate 3D sample', '3D · دوّر النموذج الثلاثي الأبعاد')}">3D</button><dialog id="spin"><button data-close>${icon('close', t('Close', 'إغلاق'))}</button><p>${t('Studio model · drag to rotate', 'نموذج تجريبي · اسحب للتدوير')}</p><canvas width="900" height="600"></canvas>${field('angle', t('Rotation', 'زاوية العرض'), '325', 'range', 'min="0" max="360"')}${options}</dialog>`
 }
 export function home(c: Ctx) {
   const { a, t, ar, d, models, grid, card } = c
@@ -46,7 +50,7 @@ ${a(d.cfg.link || 'shop', t('Shop Now', 'تسوّق توا') + icon('next'), 'bt
             artwork('poster', '') +
             '">'
         : `<img id="hero" src="/p/hero.webp" srcset="/p/hero-sm.webp 768w,/p/hero.webp 1536w" sizes="(max-width:700px) 95vw,55vw" fetchpriority="high" width="1536" height="1024" alt="${t('Navy Meridian cap', 'كاب ميريديان كحلي')}">
-<div class="row switch"><button data-frame="-1" aria-label="${t('Previous view', 'السابقة')}">${icon('prev')}</button><span data-caption>${t('Meridian · Midnight', 'ميريديان · كحلي')}</span><button data-frame="1" aria-label="${t('Next view', 'التالية')}">${icon('next')}</button>${spin(t)}</div>`
+<div class="row switch"><button data-frame="-1" aria-label="${t('Previous view', 'السابقة')}">${icon('prev')}</button><span data-caption>${t('Meridian · Midnight', 'ميريديان · كحلي')}</span><button data-frame="1" aria-label="${t('Next view', 'التالية')}">${icon('next')}</button>${spin(c, d.variants['C1-56'])}</div>`
     }</div></section>
 <section>${heading(title('arrivals', t('New Arrivals', 'وصل حديثاً')), link('arrivals', 'new'))}${grid(picks('arrivals', [1, 2, 3, 0]))}</section>
 <section>${heading(title('styles', t('Shop by Style', 'تسوّق حسب النوع')), link('styles', 'styles'))}<div class="grid">${picks(
@@ -141,7 +145,7 @@ export function commerce(c: Ctx) {
     return shell(
       c,
       v.name[c.L],
-      `<div class="duo product"><div><button class="picture" data-open="zoom" aria-label="${t('Zoom', 'تكبير')}">${img(v.media[0], name(v), 'primary', true)}${icon('zoom')}</button><div class="row thumbs">${gallery}${v.style === 'Fitted' || v.model === 'C2' ? spin(t) : ''}</div>
+      `<div class="duo product"><div><button class="picture" data-open="zoom" aria-label="${t('Zoom', 'تكبير')}">${img(v.media[0], name(v), 'primary', true)}${icon('zoom')}</button><div class="row thumbs">${gallery}${spin(c,v)}</div>
 <dialog id="zoom"><button data-close>${icon('close', t('Close', 'إغلاق'))}</button>${img(v.media[0], name(v), 'primary')}<div class="row thumbs">${gallery}</div></dialog></div>
 <div class="stack"><div class="between"><b>${money(v.price[route.currency], route.currency)}</b>${heart(v)}</div>
 <div class="row">${t(e(v.style), styles[v.style] || ({ travel: 'سفر', storage: 'تخزين', care: 'عناية' } as Dict<string>)[v.style] || e(v.style))} · ${color(v.crown)} ${models

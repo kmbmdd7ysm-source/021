@@ -9,7 +9,7 @@
     "test": "See docs/VERIFICATION.md",
     "evidence": "isolated.json, deployment.txt, remote.txt, edge-flow.txt",
     "state": "verified staging",
-    "blocker": "Testing only. Production activation and repository binding remain off."
+    "blocker": "GitHub 021 linked to cv-021. Protected preview only. Production remains disabled."
   },
   "02": {
     "requirement": "02  /  Art direction and immutable mark",
@@ -73,15 +73,15 @@
   },
   "F02": {
     "requirement": "F02  Mirror",
-    "path": "public/mirror.js, public/model.js",
+    "path": "src/silhouette.ts, public/mirror.js, public/model.js, public/rotate.js",
     "entry": "mirror/C1-56",
     "owner": "CV 021 · Prepared models",
-    "controls": "Browser-local landmarks and occluder, perspective, width, height, smoothing, permission errors, camera mute or stop, lost and restored tracking, capture, deletion and share.",
+    "controls": "Seven studio silhouettes across nine samples. Visible product colors and matching stills, device-local tracking, occlusion, calibration, interruption, recovery, capture, deletion and optional sharing.",
     "dependency": "Further implementation or verification",
-    "test": "test/mirror.mjs, test/extended.mjs",
-    "evidence": "mirror2.txt, mirror.jpg, practical-release.txt",
+    "test": "test/mirror.mjs, test/silhouettes.mjs, test/extended.mjs",
+    "evidence": "mirror-expanded.txt, mirror-expanded.jpg, silhouettes.jpg, practical-release.txt",
     "state": "incomplete",
-    "blocker": "Two prepared silhouettes. Validate physical iOS and Android alignment, hair and glasses occlusion, light, frame time and heat with approved assets."
+    "blocker": "Procedural studio shapes only. Validate approved meshes, iOS and Android alignment, hair and glasses occlusion, light, frame time and heat on real devices."
   },
   "F03": {
     "requirement": "F03  Finder",

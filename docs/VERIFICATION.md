@@ -2,6 +2,12 @@
 
 **Scope** — private 021 evaluation using fictional records. The private Vercel and Supabase checks are recorded separately. No live commerce has been verified. [The feature matrix](../MATRIX.html) links each covered capability to its evidence. “Verified local” means the described fixture workflow passed the specified tests. It does not imply every device, supplier, payment provider or release condition was exercised.
 
+## Git connection and Mirror
+
+The first publication to the dedicated public repository used a separate history with private emails replaced, CV source patches omitted and the Cloud lab address removed. The full working history remains in the owner bundle. The first automatic main build stopped at the production restriction. Subsequent commits disable that trigger. Only the preview branch should be deployed during evaluation.
+
+[Studio renders](../evidence/silhouettes.jpg) · [Camera exercise](../evidence/mirror-expanded.jpg) · [Results](../evidence/mirror-expanded.txt). The selection follows the current product, filters restricted inventory and falls back to the corresponding product image when a matching worn sample is unavailable. Chromium used a synthetic camera feed and software WebGL. Physical acceptance remains open.
+
 ## Continuation results
 
 | Scope | Execution and evidence |

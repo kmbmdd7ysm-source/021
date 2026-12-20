@@ -19,7 +19,7 @@
     "backup": "node tools/lab.ts backup",
     "restore": "node tools/lab.ts restore",
     "kit": "node tools/identity.mjs && node tools/media.mjs && node tools/pack.mjs && node tools/print.mjs && node tools/campaign-data.mjs && node tools/check-kit.mjs",
-    "browser": "node test/flow.mjs && node test/extended.mjs && node test/viewer.mjs && node test/mirror.mjs && node test/screens.mjs",
+    "browser": "node test/flow.mjs && node test/extended.mjs && node test/viewer.mjs && node test/silhouettes.mjs && node test/mirror.mjs && node test/screens.mjs",
     "performance": "node test/lab.mjs",
     "format": "prettier --write --single-quote --no-semi --print-width 105 \"src/*.ts\" \"test/*.{ts,mjs}\" \"tools/*.{mjs,ts}\" \"public/*.js\" \"public/*.css\""
   },

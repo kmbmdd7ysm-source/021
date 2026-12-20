@@ -952,6 +952,38 @@ pre {
   }
 }
 
+[data-mirror] input[type='range'] {
+  accent-color: var(--navy);
+}
+[data-mirror] .example:not([src*='/look']) {
+  object-fit: contain;
+  aspect-ratio: 4/3;
+}
+[data-mirror] canvas {
+  display: block;
+  max-height: 58svh;
+  object-fit: contain;
+  touch-action: pan-y;
+}
+#capture:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+#capture button:enabled {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+@media (max-width: 700px) {
+  [data-mirror] > div:first-child:has(canvas:not([hidden])) {
+    position: sticky;
+    top: 66px;
+    z-index: 1;
+    background: var(--paper);
+  }
+  [data-mirror] canvas {max-height: 36svh}
+  [data-mirror] [type='range'] {padding-inline: 0}
+}
 #spin {
   width: min(680px, 95vw);
   text-align: start;

@@ -30,6 +30,8 @@ let n = 0
 function rotate(delta) {
   n = (n + 4 + delta) % 4
   const i = $('#hero')
+  const model = $('#spin select')
+  if(model && [...model.options].some(o=>o.value === (n<2?'C1':'C9'))) model.value=n<2?'C1':'C9'
   i.removeAttribute('srcset')
   i.src = '/p/' + ['hero', '0b', '8', '8b'][n] + '.webp'
   i.alt = $('[data-caption]').textContent =

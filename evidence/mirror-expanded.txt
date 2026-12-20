@@ -1,0 +1,4 @@
+PASS · 14 mirror layouts, English and Arabic 320–1920, two axe scans, selected product fallback and no camera model before consent
+PASS · nine distinct WebGL renderings across seven shapes, product selection, permission denial and matching fallback switch
+F02 PASS · fixture stream only, local model startup, switch, double capture, erase, lost and reacquired landmarks, orientation event, revoked track, restart, stopped track
+PASS · delayed 3D load, keyboard rotation, Escape handling, menu and dialog focus return
