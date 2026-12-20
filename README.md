@@ -7,7 +7,7 @@ This is an isolated, working evaluation build. The only approved brand artwork s
 
 ## Protected release
 
-[العربية](https://cv-021-q3pktwama-kmbmdd7ysm-sources-projects.vercel.app/ar/) · [English](https://cv-021-q3pktwama-kmbmdd7ysm-sources-projects.vercel.app/en/) · [Deployment checks](evidence/deployment.txt)
+[العربية](https://cv-021-git-preview-kmbmdd7ysm-sources-projects.vercel.app/ar/) · [English](https://cv-021-git-preview-kmbmdd7ysm-sources-projects.vercel.app/en/) · [Deployment checks](evidence/git-preview.txt)
 
 هذه معاينة خاصة بحساب Vercel. بياناتها تجريبية ومفصولة عن الأعمال القائمة. دخول الموظفين عبر Center Vision مقفول في المعاينة إلى حين اعتماد هوية الاختبار. أمر رمز الدخول أدناه يخص النسخة المحلية فقط.
 

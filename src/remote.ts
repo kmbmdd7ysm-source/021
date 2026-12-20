@@ -1,3 +1,5 @@
+import type { AccessClass } from './requests.ts'
+import { catalogFromCells } from './projection.ts'
 import { check, type Data } from './model.ts'
 import { evolve, type Cell } from './store.ts'
 export function edgeAdapter(origin: string, token: string) {
@@ -17,9 +19,23 @@ export function edgeAdapter(origin: string, token: string) {
         'Preview storage HTTP ' + r.status + ' ' + (/^[A-Z0-9]{5}$/.test(error.code) ? error.code : ''),
       )
     }
-    return (await r.json()) as { ok?: boolean; cells: Cell[]; version: string }
+    return (await r.json()) as { ok?: boolean; cells: Cell[]; version: string; retry?: number }
   }
   return {
+    async admit(bucket: { category: AccessClass; digest: string }) {
+      const result = await rpc({ action: 'admit', category: bucket.category, digest: bucket.digest })
+      const retry = result?.retry
+      check(typeof retry === 'number' && Number.isSafeInteger(retry) && retry >= 0 && retry <= 60)
+      return retry
+    },
+    async health() {
+      return (await rpc({ action: 'health' }))?.ok === true
+    },
+    async catalog(subject: string) {
+      const r = await rpc({ action: 'catalog', subject })
+      check(r && Array.isArray(r.cells))
+      return catalogFromCells(r.cells, subject)
+    },
     async tx<T>(fn: (d: Data) => T, tenant = '021'): Promise<T> {
       check(tenant === '021')
       for (let i = 0; i < 6; i++) {

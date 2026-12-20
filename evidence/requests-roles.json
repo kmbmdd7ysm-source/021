@@ -1,0 +1,11 @@
+{
+  "environment": "isolated-preview",
+  "sample_skus": 13,
+  "staff_grants": 0,
+  "public_admit": false,
+  "public_catalog": false,
+  "runtime_reads_counters": false,
+  "runtime_admit": true,
+  "runtime_catalog": true,
+  "journal_update": false
+}

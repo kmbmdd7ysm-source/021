@@ -1,4 +1,6 @@
 import { hostedPayment, stripe, testAccount } from './stripe.ts'
+import { requestBucket } from './requests.ts'
+import { catalog } from './projection.ts'
 import { allow, audit } from './operations.ts'
 import { edgeAdapter } from './remote.ts'
 import { tap, visiblePhoto } from './field.ts'
@@ -53,11 +55,10 @@ const otp = stage
       label: 'Owner',
       secret: secret('otp', new Secret().base32),
     })
-const database = edge
-  ? edgeAdapter(edge, process.env.CV021_STORE_KEY || '')
-  : process.env.CV021_STAGE_URL
-    ? pgAdapter(process.env.CV021_STAGE_URL)
-    : await store(root + '/data')
+const gateway = edge ? edgeAdapter(edge, process.env.CV021_STORE_KEY || '') : undefined
+const database =
+  gateway ??
+  (process.env.CV021_STAGE_URL ? pgAdapter(process.env.CV021_STAGE_URL) : await store(root + '/data'))
 const { tx } = database
 const app = express()
 export default app
@@ -98,6 +99,22 @@ app.get('/sitemap.xml', (_, res) =>
 app.get('/', (_, res) => res.redirect('/en/'))
 app.use(
   rateLimit({ limit: 300, windowMs: 60000 }),
+  async (req, res, next) => {
+    if (gateway) {
+      try {
+        const retry = await gateway.admit(requestBucket(req.ip || '', req.method, req.path, key))
+        if (retry)
+          return res.set('Retry-After', String(retry)).set('Cache-Control', 'no-store').sendStatus(429)
+      } catch {
+        return res
+          .set('Cache-Control', 'no-store')
+          .set('Retry-After', '10')
+          .status(503)
+          .json({ ready: false })
+      }
+    }
+    next()
+  },
   express.urlencoded({ extended: false, limit: '5mb', parameterLimit: 90 }),
 )
 const schema = z.record(z.string().regex(/^[\w-]{1,50}$/), z.string().max(4200))
@@ -248,14 +265,12 @@ app.get('/code/:kind/:token', async (req, res) => {
   })
   const origin = process.env.CV021_PASSPORT_ORIGIN || ''
   check(!origin || (new URL(origin).protocol === 'https:' && new URL(origin).origin === origin))
-  res
-    .type('png')
-    .send(
-      await QRCode.toBuffer(origin + (kind === 'tag' ? '/tap/' : '/en/' + kind + '/') + token, {
-        width: 384,
-        margin: 4,
-      }),
-    )
+  res.type('png').send(
+    await QRCode.toBuffer(origin + (kind === 'tag' ? '/tap/' : '/en/' + kind + '/') + token, {
+      width: 384,
+      margin: 4,
+    }),
+  )
 })
 app.get('/community/:code', async (req, res) => {
   const { u } = session(req, res)
@@ -306,9 +321,7 @@ app.get('/qr/:code', async (req, res) => {
 app.get('/api/v1/health', async (_req, res) => {
   res.set('Cache-Control', 'private, no-store')
   try {
-    const ready = await tx(
-      (d) => Object.keys(d.cfg).length > 0 && (!edge || d.cfg.preview === 'isolated'),
-    )
+    const ready = gateway ? await gateway.health() : await tx((d) => Object.keys(d.cfg).length > 0)
     res.status(ready ? 200 : 503).json({ ready })
   } catch {
     console.error('021 health check failed')
@@ -318,22 +331,7 @@ app.get('/api/v1/health', async (_req, res) => {
 app.get('/api/v1/catalog', async (req, res) => {
   const { u } = session(req, res)
   check(!req.get('x-cv-brand-id') || req.get('x-cv-brand-id') === '021')
-  res.json(
-    await tx((d) => ({
-      tenant: '021',
-      variants: all(visible(d, u, 'catalog').variants).map(
-        ({ id, name, price, media, mode, size, available }) => ({
-          id,
-          name,
-          price,
-          media,
-          mode,
-          size,
-          available,
-        }),
-      ),
-    })),
-  )
+  res.json(gateway ? await gateway.catalog(u) : await tx((d) => catalog(d, u)))
 })
 app.get('/api/v1/orders/:id', async (req, res) => {
   const s = session(req, res)

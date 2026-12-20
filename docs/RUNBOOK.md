@@ -72,6 +72,14 @@ Under Orders, a finance operator can match a statement line to an order by type,
 For a local collaboration, choose the contributor category and ID, approved SKU, rights reference and provisional split. Record the rights review in Cases. A separate finance identity must approve the agreement on Finance. Local unit tests use distinct simulated identities. The single local owner cannot bypass the two-person check. Real assignments and agreements are required for a staged approval.
 
 
+## Git previews and request limits
+
+Only push reviewed 021 source to the dedicated public repository. Do not copy the private integration patch, staff data, credentials or local runtime. Use a normal fast-forward push to `preview`, verify the SHA in the Vercel status and test the protected URL in both languages. Advance `main` to the same commit after checks. The project ignores automatic main deployments. The build and runtime reject the production environment independently. A rollback should revert the affected commits and use the same preview checks. Never disable the release guard to obtain a successful status.
+
+The isolated Edge service uses [a separate migration](../sql/preview-requests.sql) for server-side quotas. A keyed digest groups a single IPv4 address or IPv6 /56 by request class. The database allows 300 reads, 70 writes or 12 authentication requests per class in a 60-second window. The existing per-process limits also apply. Expired entries are invalid immediately and swept in bounded batches on subsequent calls. Retry requests receive HTTP 429 and a wait time. Unavailable admission returns HTTP 503. No addresses or customer identifiers are stored in the quota table.
+
+The health read only checks the environment flag. A catalog read selects public SKU properties, active release rules and the current buyer's minimum eligibility fields. It runs the same visibility checks as the transactional path. Test with `node test/edge-read.mjs` against the dedicated isolated preview only. It exercises disposable counters, avoiding all stock and identity changes. To revert, first restore the earlier protected app and gateway, then [detach the quota and projection functions](../sql/detach-requests.sql). Counter data is isolated from the commerce ledger.
+
 ## Aggregate monitoring and maintenance
 
 Run `node tools/monitor.mjs inspect` in a restricted worker with only the approved Supabase preview URL and store key. The target is pinned. It reports elapsed time, inventory drift, journal imbalance, unsent backlog, oldest wait, failed payments, stale holds, inspection and carrier queues, delayed parcels, refunds, and unmatched amounts over seven days. Exit 0 indicates no urgent condition, 2 requires operational review, and 1 means the check itself failed. Review low stock separately. No order, customer or staff keys appear in this output. [Observed counters](../evidence/monitor.txt) are a test snapshot.

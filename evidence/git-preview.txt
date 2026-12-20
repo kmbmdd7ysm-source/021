@@ -1,0 +1,19 @@
+GitHub repository kmbmdd7ysm-source/021 · Vercel cv-021
+Public source approved by the owner. Preview access requires Vercel sign-in.
+The automatic production build of ac8893ed2cadee87957d5b8959e1814974cf2255 was refused by tools/preview.mjs.
+Automatic main deployments disabled by vercel.json. Production runtime disabled.
+GitHub preview and main at efc901e8f43a9e9f495862f4d464d49b7c367f39
+Git delivery dpl_AZjTsggpCsvmdhcHiTXHkKW3nfjM READY. Vercel status success in GitHub.
+Unauthenticated /ar/ HTTP 302 to Vercel authentication.
+Protected GET checks at https://cv-021-git-preview-kmbmdd7ysm-sources-projects.vercel.app
+PASS 200 /ar/ no-store noindex CSP
+PASS 200 /en/ no-store noindex CSP
+PASS 200 /ar/product/C6-OS no-store noindex CSP
+PASS 200 /en/mirror/C7-OS no-store noindex CSP
+PASS 200 /api/v1/catalog no-store noindex CSP
+PASS 200 /api/v1/health no-store noindex CSP
+PASS 200 /robots.txt noindex CSP
+PASS 200 /en/cv no-store noindex CSP
+PASS 200 /sitemap.xml noindex CSP
+PASS 404 /en/does-not-exist no-store noindex CSP
+PASS 200 /model.js noindex

@@ -578,7 +578,7 @@ patch('01', {
   controls:
     'Dedicated preview on Vercel, isolated Supabase with 021-only runtime and a disposable local CV clone',
   path: 'vercel.json, api/index.mjs, src/remote.ts, sql/',
-  evidence: 'isolated.json, deployment.txt, remote.txt, edge-flow.txt',
+  evidence: 'isolated.json, git-preview.txt, remote.txt, edge-v3.txt',
   blocker: 'GitHub 021 linked to cv-021. Protected preview only. Production remains disabled.',
 })
 patch('04', {
@@ -604,9 +604,9 @@ patch('06', {
 patch('07', { evidence: 'pack.txt, print.txt, print-layout.txt, engineering.txt' })
 patch('08', {
   evidence:
-    'verify-release.txt, flows-release.txt, deployment.txt, audit-release.json, isolated.json, ci.txt',
+    'verify-git.txt, flows-release.txt, git-preview.txt, audit-release.json, requests-roles.json, edge-v3.txt',
   controls:
-    'Build, automated checks, manual screen review, isolated recovery, hosted read checks and active-grant validation.',
+    'Git-linked protected deployment, database request budgets, restricted health and catalog projections, hosted reads, local recovery and active-grant validation.',
 })
 const updates = {
   F01: [

@@ -7,7 +7,7 @@
     "controls": "Dedicated preview on Vercel, isolated Supabase with 021-only runtime and a disposable local CV clone",
     "dependency": "Master section 01",
     "test": "See docs/VERIFICATION.md",
-    "evidence": "isolated.json, deployment.txt, remote.txt, edge-flow.txt",
+    "evidence": "isolated.json, git-preview.txt, remote.txt, edge-v3.txt",
     "state": "verified staging",
     "blocker": "GitHub 021 linked to cv-021. Protected preview only. Production remains disabled."
   },
@@ -688,10 +688,10 @@
     "path": "test/, tools/, src/contracts.ts",
     "entry": "README.md → docs/RUNBOOK.md",
     "owner": "Engineering",
-    "controls": "Build, automated checks, manual screen review, isolated recovery, hosted read checks and active-grant validation.",
+    "controls": "Git-linked protected deployment, database request budgets, restricted health and catalog projections, hosted reads, local recovery and active-grant validation.",
     "dependency": "Master section 08",
     "test": "See docs/VERIFICATION.md",
-    "evidence": "verify-release.txt, flows-release.txt, deployment.txt, audit-release.json, isolated.json, ci.txt",
+    "evidence": "verify-git.txt, flows-release.txt, git-preview.txt, audit-release.json, requests-roles.json, edge-v3.txt",
     "state": "incomplete",
     "blocker": "Manual screen-reader and real-phone checks, field vitals, production monitoring, load tests and independent security review remain."
   }
