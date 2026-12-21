@@ -10,6 +10,7 @@ export function stories(c: Ctx, upload: string) {
   const { t, d, u, path, q, a, form, lang, grid, models } = c
   const [page, code] = path.split('/')
   const show = (title: string, body: string) => shell(c, title, body)
+  const gallery = d.cfg.authority === 'demo'
   const copy: Dict<[string, string, string, string]> = {
     shipping: [
       'Delivery',
@@ -38,8 +39,12 @@ export function stories(c: Ctx, upload: string) {
     edit: [
       'The 021 Edit',
       'اختيارات 021',
-      'From court to coast. A cream crown catches the light. A forest brim keeps it out of your eyes.',
-      'من الملعب للبحر. لون كريمي يعكس الضوء وحافة خضراء تظلّل عيونك.',
+      gallery
+        ? 'Two AMIRI truckers. A white MA monogram on navy, or a silver Pegasus on black.'
+        : 'From court to coast. A cream crown catches the light. A forest brim keeps it out of your eyes.',
+      gallery
+        ? 'موديلين تراكر من أميري. شعار MA أبيض على الكحلي، أو بيغاسوس فضي على الأسود.'
+        : 'من الملعب للبحر. لون كريمي يعكس الضوء وحافة خضراء تظلّل عيونك.',
     ],
   }
   if (copy[page]) {
@@ -85,7 +90,7 @@ export function stories(c: Ctx, upload: string) {
     if (page === 'story' || page === 'edit')
       return show(
         t(en, ar),
-        `<div class="duo editorial">${photo ? img(photo, t(en, ar), 'portrait', true) : ''}<div>${intro}${page === 'edit' ? grid(models.slice(0, 2)) : link('collections', 'cap', t('Explore collections', 'اكتشف التشكيلات'))}${help}</div></div>`,
+        `<div class="duo editorial">${photo ? img(photo, t(en, ar), 'portrait', true) : ''}<div>${intro}${page === 'edit' ? grid(gallery ? [d.variants['P75-OS'], d.variants['C5-OS']] : models.slice(0, 2)) : link('collections', 'cap', t('Explore collections', 'اكتشف التشكيلات'))}${help}</div></div>`,
       )
     return show(
       t(en, ar),

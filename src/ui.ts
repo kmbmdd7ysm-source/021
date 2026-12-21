@@ -8,7 +8,7 @@ import {
   all,
   get,
   stock,
-  shades,
+  displayShades as shades,
   format,
   type Data,
   type Dict,
@@ -77,7 +77,7 @@ export const styles: Dict<string> = {
   Beanie: 'قبعة صوف',
 }
 export const img = (src: string, alt: string, cls = '', priority = false) =>
-  `<img src="${e(src)}" alt="${e(alt)}" class="${cls}" ${cls === 'alt' ? 'fetchpriority="low"' : ''} ${priority ? 'fetchpriority="high"' : 'loading="lazy"'} width="418" height="418">`
+  `<img src="${e(src)}" ${src.startsWith('/p/caps/') && cls !== 'primary' && cls !== 'portrait' ? 'srcset="' + e(src.replace('/caps/', '/small/')) + ' 1x"' : ''} alt="${e(alt)}" class="${cls}" ${cls === 'alt' ? 'fetchpriority="low"' : ''} ${priority ? 'fetchpriority="high"' : 'loading="lazy"'} width="418" height="418">`
 export function context(
   d: Data,
   u: string,

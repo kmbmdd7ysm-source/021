@@ -3,7 +3,19 @@ import { silhouettes } from './silhouette.ts'
 import { balances, elect } from './credit.ts'
 import { adjustment, chartNotes } from './charts.ts'
 import { due } from './service.ts'
-import { all, check, day, own, row, shades, stock, taxonomy, type Dict, type Variant } from './model.ts'
+import {
+  all,
+  check,
+  day,
+  own,
+  row,
+  shades,
+  displayShades,
+  stock,
+  taxonomy,
+  type Dict,
+  type Variant,
+} from './model.ts'
 import {
   fit,
   measure,
@@ -126,7 +138,7 @@ export function extra(c: Ctx) {
         ? styleStrip(c, models)
         : page === 'color'
           ? '<div class="colorBar">' +
-            Object.keys(shades)
+            Object.keys(displayShades)
               .map((x, i) =>
                 models.some((v) => v.crown === x)
                   ? a(

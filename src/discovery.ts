@@ -155,6 +155,29 @@ export function search(d: Data, p: Profile, q: Dict<string>) {
   x.team ??= facets('team')
   x.brand ??= facets('brand')
   x.model ??= facets('model')
+  const gallery = d.cfg.authority === 'demo'
+  const palette: Dict<string[]> = {
+    'washed black': ['black'],
+    forest: ['green', 'olive'],
+    blue: ['sky'],
+    cream: ['white'],
+    stone: ['tan'],
+  }
+  if (gallery && !x.color) {
+    const colors = {
+      red: 'احمر',
+      pink: 'وردي',
+      orange: 'برتقالي',
+      yellow: 'اصفر',
+      grey: 'رمادي',
+      olive: 'زيتي',
+      teal: 'فيروزي',
+      camo: 'مموه',
+      sky: 'سماوي',
+      tan: 'جملي',
+    }
+    x.color = Object.entries(colors).find(([key, ar]) => terms.includes(key) || terms.includes(ar))?.[0]
+  }
   const byCode = all(d.variants).find((v) =>
     [v.sku, v.id, v.barcode].some((s) => s && terms.includes(normalize(s))),
   )
@@ -174,13 +197,17 @@ export function search(d: Data, p: Profile, q: Dict<string>) {
       (!collection || v.collection === collection) &&
       (!byCode || byCode.id === v.id) &&
       (!x.team || v.team === x.team) &&
-      (!x.brand || v.brand === x.brand) &&
-      (!x.model || v.model === x.model) &&
+      (!x.brand ||
+        v.brand === x.brand ||
+        (gallery && x.brand === 'New Era' && /New Era|59FIFTY|9TWENTY/.test(v.name[0]))) &&
+      (!x.model ||
+        v.model === x.model ||
+        (gallery && (v.name[0].includes(x.model) || (x.model === '59FIFTY' && v.style === 'Fitted')))) &&
       (!x.size || v.size === x.size) &&
       (!x.min || v.price.LYD >= Number(x.min) * 1000) &&
-      (!x.color || x.color === v.crown) &&
+      (!x.color || x.color === v.crown || (gallery && palette[x.color]?.includes(v.crown))) &&
       (!x.style || x.style === v.style) &&
-      (!x.light || v.thread === 'cream') &&
+      (!x.light || v.thread === 'cream' || (gallery && v.thread === 'white')) &&
       (!x.small || v.smallLogo) &&
       (!x.front || v.frontLogo) &&
       (!x.max || v.price.LYD <= +x.max * 1000) &&

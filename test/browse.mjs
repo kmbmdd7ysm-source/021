@@ -56,8 +56,8 @@ try {
   const data = { sku: 'C1-58', csrf }
   assert.match(page, /data-section="4"/)
   assert.doesNotMatch(page, /••/)
-  const filtered = await read('/en/shop?material=Wool&style=Fitted&size=58')
-  assert.match(filtered, /data-count="2"/)
+  const filtered = await read('/en/shop?team=Yankees&brand=New%20Era&style=Fitted&size=58')
+  assert.match(filtered, /data-count="4"/)
   assert.match(filtered, /data-product="C1-58"/)
   assert.match(filtered, /data-quick/)
   assert.match(filtered, /id="filters"/)
@@ -98,7 +98,7 @@ try {
   assert.ok((await read('/en/favorites')).includes('href="/en/product/C1-58"'))
   assert.ok(!(await other('/en/favorites')).includes('href="/en/product/C1-58"'))
   assert.equal(await read('/ar/do/add', data), '/ar/bag')
-  assert.match(await read('/ar/bag'), /ميريديان/)
+  assert.match(await read('/ar/bag'), /يانكيز/)
   assert.match(await other('/en/bag'), /Your bag is empty/)
   const preview = await read('/en/checkout?city=Tripoli&method=bank')
   assert.match(preview, /297 LYD/)
@@ -129,7 +129,26 @@ try {
   const cat = JSON.parse(await read('/api/v1/catalog'))
   assert.equal(cat.demo, true)
   assert.equal(cat.commerce, false)
-  assert.equal(cat.variants.length, 13)
+  assert.equal(cat.variants.length, 174)
+  assert.equal(new Set(cat.variants.map((v) => v.id.split('-')[0])).size, 92)
+  const { seed } = await import('../src/model.ts')
+  const before = seed().variants
+  for (const [key, v] of Object.entries(before)) {
+    const current = cat.variants.find((x) => x.id === key)
+    assert.deepEqual(current.price, v.price)
+    assert.equal(current.size, v.size)
+    assert.equal(current.mode, v.mode)
+    assert.equal(current.available, v.available)
+  }
+  for (const v of cat.variants) {
+    assert.ok(v.media.length && v.media.every((src) => src.startsWith('/p/caps/')))
+    assert.ok(v.name[0] && v.name[1])
+    assert.ok(
+      Object.values(before).some(
+        (x) => x.price.USD === v.price.USD && x.price.LYD === v.price.LYD && x.size === v.size,
+      ),
+    )
+  }
   assert.equal(cat.variants[0].cost, undefined)
   for (const act of [
     'hold',
@@ -162,7 +181,7 @@ try {
   await other('/en/do/add', data, 400)
   assert.equal(network, 0)
   console.log(
-    'PASS · isolated browsing, both languages, personal lists, cart, checkout preview, 13 SKUs, account, cross-session safety and commerce refusal. No upstream calls.',
+    'PASS · isolated browsing, both languages, personal lists, cart, checkout preview, 92 models, account, cross-session safety and commerce refusal. No upstream calls.',
   )
 } finally {
   globalThis.fetch = http

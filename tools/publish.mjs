@@ -8,16 +8,29 @@ const browse = prod && process.env.CV021_MODE === 'browse'
 const review =
   process.env.VERCEL_ENV === 'preview' && process.env.VERCEL_GIT_COMMIT_REF === 'refine/021-storefront'
 if (browse) {
-  fs.mkdirSync(out + '/p', { recursive: true })
-  for (const name of [
-    'hero',
-    'hero-sm',
-    'look0',
-    'look1',
-    ...Array.from({ length: 9 }, (_, i) => [String(i), i + 'b']).flat(),
-  ]) {
-    fs.copyFileSync('public/p/' + name + '.webp', out + '/p/' + name + '.webp')
+  const { default: sharp } = await import('sharp')
+  const root = out + '/p/'
+  fs.cpSync('public/p/caps', root + 'caps', { recursive: true })
+  fs.mkdirSync(root + 'small', { recursive: true })
+  // Lightweight cards and thumbnails. Details and zoom use the full file.
+  const photos = fs.readdirSync(root + 'caps').filter((file) => file.endsWith('.webp'))
+  for (let i = 0; i < photos.length; i += 4)
+    await Promise.all(
+      photos.slice(i, i + 4).map((file) =>
+        sharp(root + 'caps/' + file)
+          .resize(520, 520, { fit: 'inside', withoutEnlargement: true })
+          .webp({ quality: 88 })
+          .toFile(root + 'small/' + file),
+      ),
+    )
+  // Existing campaign pages use these fixed image slots.
+  const aliases = { hero: '01-1', 'hero-sm': '01-1', look0: '82-8', look1: '75-4' }
+  for (const [i, folder] of ['01', '73', '66', '22', '82', '87', '60', '27', '23'].entries()) {
+    aliases[i] = folder + '-1'
+    aliases[i + 'b'] = folder + '-2'
   }
+  for (const [alias, image] of Object.entries(aliases))
+    fs.copyFileSync(root + 'caps/' + image + '.webp', root + alias + '.webp')
 }
 if (browse || review) {
   fs.mkdirSync(out + '/pack', { recursive: true })

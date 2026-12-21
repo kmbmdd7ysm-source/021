@@ -986,6 +986,10 @@
   display: block;
   touch-action: pan-y;
 }
+.store [data-frames] #hero {
+  object-fit: contain;
+  width: 100%;
+}
 .store #hero {
   transform: scale(1.05);
   height: auto;
