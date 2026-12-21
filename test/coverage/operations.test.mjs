@@ -432,3 +432,49 @@ test('021 one-time count keeps supplier units separate, honors domestic tariff a
   assert.equal(days(ctx(d, 'shipping'), 0), 'Same day')
   assert.equal(days(ctx(d, 'shipping', {}, '', 'ar'), 0), 'في اليوم نفسه')
 })
+
+test('Authenticated owner launch approval requires the live session, verified packaging and both decisions', async () => {
+  const { openingDecision, launchPanel } = await import('../../src/opening.ts')
+  const d = seed()
+  stockRecord(d)
+  Object.assign(d.cfg, {
+    preModels: 'C3,P40,P46',
+    targetMargin: '30',
+    libyaRate: '20000',
+    fx: '9000',
+    standard: '500',
+    cost_standard: '15000',
+    methods: 'cod',
+    days: '15',
+    deposit: '50',
+  })
+  const owner = ctx(d, 'cv', {}, 'owner'),
+    other = ctx(d, 'cv', {}, 'warehouse'),
+    form = { confirmed: 'yes', consent: 'yes', packCount: '500', packCost: '15000' }
+  assert.match(office(owner), /Confirm launch approval/)
+  assert.equal(launchPanel(other), '')
+  assert.throws(() => openingDecision(owner, form))
+  assert.throws(() => openingDecision(other, form, 'verified'))
+  for (const delta of [{ consent: '' }, { confirmed: '' }, { packCount: '300' }, { packCost: '30' }])
+    assert.throws(() => openingDecision(owner, { ...form, ...delta }, 'verified'))
+  assert.equal(all(d.posts).length, 0)
+  d.cfg.cost_standard = '0'
+  assert.equal(launchPanel(owner), '')
+  assert.throws(() => openingDecision(owner, { ...form, packCost: '175000' }, 'verified'))
+  d.cfg.cost_standard = '15000'
+  openingDecision(owner, form, 'verified')
+  assert.equal(d.cfg.cost_standard, '15000')
+  assert.equal(all(d.posts).length, 172)
+  assert.equal(
+    all(d.posts).reduce((s, p) => s + p.amount, 0),
+    79242500,
+  )
+  assert.equal(balance(d).check, 0)
+  assert.match(launchPanel(owner), /Approval recorded/)
+  openingDecision(owner, form, 'verified')
+  assert.equal(all(d.audit).filter((r) => r.kind === 'commercial consent').length, 1)
+  assert.equal(all(d.posts).length, 172)
+  d.audit['commercial-release-021-v1'] = { state: 'approved' }
+  assert.equal(launchPanel(owner), '')
+  assert.throws(() => openingDecision(owner, form, 'verified'))
+})
