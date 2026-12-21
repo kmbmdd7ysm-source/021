@@ -23,7 +23,7 @@ import { registerPanel, register, attachImage } from './catalog.ts'
 import { publishChart, chartPanel } from './charts.ts'
 import { openStatement, reconcile } from './reconciliation.ts'
 import { draft, slots, mediaFiles, films, destinations } from './content.ts'
-import { all, id, check, hash, row, type Dict } from './model.ts'
+import { all, id, check, hash, row, format, type Dict } from './model.ts'
 import { e, field, select, shell, tick, fold, img, type Ctx } from './ui.ts'
 import {
   allow,
@@ -721,10 +721,23 @@ export function officeView(c: Ctx, journal = false) {
   const code = (v: unknown) => '<pre dir="auto">' + e(JSON.stringify(v, null, 2)) + '</pre>'
   if (tab === 'journal') {
     for (const p of all(d.posts).sort((a, b) => b.at - a.at)) {
+      const value = format(p.amount, p.currency, c.ar)
+      const line = (label: string, detail: string) =>
+        '<div><dt>' + e(label) + '</dt><dd dir="auto">' + e(detail) + '</dd></div>'
+      const date = new Date(p.at).toLocaleString(c.ar ? 'ar-LY-u-nu-latn' : 'en-GB', {
+        timeZone: 'Africa/Tripoli',
+      })
       collect(
         p.id,
-        e([p.doc, p.ref, c.money(p.amount, p.currency), p.debit + ' → ' + p.credit, p.id].join(' · ')),
-        code({ ...p, date: new Date(p.at).toISOString(), formatted: c.money(p.amount, p.currency) }),
+        e([p.doc, p.ref, value, p.debit + ' → ' + p.credit].join(' · ')),
+        '<dl>' +
+          line(t('Debit', 'مدين'), p.debit) +
+          line(t('Credit', 'دائن'), p.credit) +
+          line(t('Amount', 'المبلغ'), value) +
+          line(t('Exchange rate', 'سعر الصرف'), String(p.fx / 1000)) +
+          line(t('Tripoli time', 'توقيت طرابلس'), date) +
+          '</dl>' +
+          fold(t('Entry details', 'تفاصيل القيد'), code(p)),
       )
     }
   }
