@@ -33,7 +33,7 @@ export function options(d: Data, r: Route, kind: 'initial' | 'balance' | 'ready'
   return (a.authority === 'center' ? [...methods, 'jawwal'] : methods).filter((m) => {
     if (!listed(a.methods, m) || !listed(kind === 'balance' ? a.balanceMethods : a.firstMethods, m))
       return false
-    if (r.currency !== 'LYD' || !r.active) return false
+    if (r.currency !== 'LYD' || !r.active || (r.country && r.country !== 'LY')) return false
     if (m === 'cod') {
       if (
         (a.cashCities && !listed(a.cashCities, r.city)) ||
@@ -42,7 +42,7 @@ export function options(d: Data, r: Route, kind: 'initial' | 'balance' | 'ready'
       )
         return false
       return kind === 'initial'
-        ? ['point', 'courier'].includes(a.cashMode) && !!a.cashInstructions?.trim()
+        ? (a.cashMode === 'point' || (a.cashMode === 'courier' && r.cod)) && !!a.cashInstructions?.trim()
         : r.cod && a.deliveryCash !== 'off'
     }
     // The signed Center adapter accepts only supported live methods. Demo credentials never unlock it.
@@ -393,6 +393,12 @@ export function verifyPart(d: Data, o: Order, b: Dict<string>, staff: string, at
       at,
     )
   if (b.reject) {
+    const customerReason = b.customerReason?.trim() || ''
+    if (d.cfg.authority === 'center' && d.cfg.gallery && p.method === 'bank')
+      check(
+        customerReason.length >= 3 && customerReason.length <= 300,
+        'Explain the correction / وضّح سبب رفض الإيصال',
+      )
     delete p.reviewed
     p.status = 'failed'
     p.revision++
@@ -402,7 +408,7 @@ export function verifyPart(d: Data, o: Order, b: Dict<string>, staff: string, at
       d,
       'collection',
       o.owner,
-      { order: o.id, installment: p.id, method: p.method, staff },
+      { order: o.id, installment: p.id, method: p.method, staff, customerReason },
       'rejected',
       0,
       'events',

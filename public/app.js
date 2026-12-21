@@ -156,9 +156,20 @@ for (const file of $$('input[name=photo]')) {
     const blob = file.files[0]
     file.form.querySelector('input[type=hidden][name=photo]')?.remove()
     if (!blob) return
-    if (blob.size > 2800000 || !/^image\/(png|jpeg|webp)$/.test(blob.type)) {
+    const receipt = file.form.matches('form[action$="/do/proof"]')
+    if (
+      blob.size > 2800000 ||
+      (!(receipt && blob.type === 'application/pdf') && !/^image\/(png|jpeg|webp)$/.test(blob.type))
+    ) {
       file.value = ''
-      message(t('Use a smaller JPEG, PNG or WebP.', 'اختار صورة أصغر.'))
+      message(
+        receipt
+          ? t(
+              'Use a single-page PDF or image up to 2.8 MB.',
+              'أرفق صورة أو PDF من صفحة واحدة حتى 2.8 ميغا.',
+            )
+          : t('Use a smaller JPEG, PNG or WebP.', 'اختار صورة أصغر.'),
+      )
       return
     }
     const reader = new FileReader(),

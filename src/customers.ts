@@ -16,13 +16,9 @@ export function sessionOwner(d: Data, token: string) {
   const r = d.rows[hash(token)]
   if (r?.kind === sessionKind && r.until > Date.now() && d.profiles[r.owner]?.member) return r.owner
 }
-function invalidate(d: Data, u: string, reset = false) {
+function invalidate(d: Data, u: string) {
   for (const r of all(d.rows))
-    if (
-      r.owner === u &&
-      (r.kind === sessionKind || (reset && ['recovery', 'email code'].includes(r.kind)))
-    )
-      delete d.rows[r.id]
+    if (r.owner === u && [sessionKind, 'recovery', 'email code'].includes(r.kind)) delete d.rows[r.id]
 }
 function open(d: Data, owner: string) {
   const token = id() + id()
@@ -196,7 +192,7 @@ export async function accountAction(
       const r = loginFor(d, code.owner)
       check(r, denied)
       Object.assign(r.data, credentials)
-      invalidate(d, r.owner, true)
+      invalidate(d, r.owner)
       return { path: 'account?reset=1', token: '' }
     })
   }
@@ -219,7 +215,7 @@ export async function accountAction(
     }
     if (changed) {
       Object.assign(r.data, changed)
-      invalidate(d, u, true)
+      invalidate(d, u)
       return { path: security, token: open(d, u) }
     }
     check(act === 'close-account' && b.confirmed === 'yes')
@@ -236,7 +232,7 @@ export async function accountAction(
       !all(d.rows).some((x) => x.owner === u && x.kind === 'support' && x.state === 'open'),
       'Resolve open requests first / أكمل الطلبات المفتوحة أولاً',
     )
-    invalidate(d, u, true)
+    invalidate(d, u)
     for (const x of all(d.rows))
       if (
         x.owner === u &&

@@ -1,3 +1,4 @@
+import { confirmOpening, openingForm } from './opening.ts'
 import { verifyPart, payable, collectable, outstanding } from './payments.ts'
 import { locations, pick, recount, transferUnits } from './locations.ts'
 import { asset, setStudio } from './studio.ts'
@@ -71,6 +72,7 @@ const groups: Dict<string[]> = {
   period: ['period'],
   reverse: ['reverse'],
   admin: [
+    'opening',
     'studio',
     'packSpec',
     'publication',
@@ -93,7 +95,7 @@ export function operate(c: Ctx, b: Dict<string>) {
   const { d, role, staff } = c,
     { key, op, reason } = b,
     perm = Object.keys(groups).find((k) => groups[k].includes(op))
-  check(perm && allow(role, perm) && reason.trim().length >= 3)
+  check(perm && allow(role, perm) && reason?.trim().length >= 3)
   const v = d.variants[key],
     o = d.orders[key],
     r = d.rows[key],
@@ -211,6 +213,8 @@ export function operate(c: Ctx, b: Dict<string>) {
       )
       break
     }
+    case 'opening':
+      return confirmOpening(c, b)
     case 'bank': {
       check(
         b.bank?.trim() &&
@@ -581,6 +585,7 @@ export function operate(c: Ctx, b: Dict<string>) {
     case 'route':
       check(/^[A-Za-z -]{2,48}$/.test(key) && b.ar && b.carrier && ['USD', 'LYD'].includes(b.currency))
       check(!(key in Object.prototype) && (!b.country || /^[A-Z]{2}$/.test(b.country)))
+      check(b.carrier.trim() && (b.currency !== 'LYD' || !b.country || b.country === 'LY'))
       check(!b.exclude || b.exclude.split(',').every((x) => Object.hasOwn(d.variants, x.trim())))
       d.routes[key] = {
         exclude: b.exclude ? b.exclude.split(',').map((x) => x.trim()) : [],
@@ -758,8 +763,15 @@ export function office(c: Ctx) {
       const k = v.id
       collect(
         k,
-        [k, v.barcode, v.name[c.L], v.location, '×' + v.available].join(' · '),
+        [
+          k,
+          (v.galleryFolder ? t('Internal Code 128', 'رمز داخلي 128') + ' ' : '') + v.barcode,
+          v.name[c.L],
+          v.location,
+          '×' + v.available,
+        ].join(' · '),
         code(v) +
+          openingForm(c, v, action) +
           (can('inventory')
             ? fold(
                 t('Available by location', 'المتاح حسب الموقع'),
@@ -912,6 +924,13 @@ export function office(c: Ctx) {
                         p.reviewed?.reference || '',
                         'text',
                         p.reviewed ? 'readonly' : 'maxlength="90"',
+                      ) +
+                      opt(
+                        'customerReason',
+                        t(
+                          'If rejected, explain the correction to the customer',
+                          'عند الرفض وضّح المطلوب للزبون',
+                        ),
                       ) +
                       tick('reject', t('Reject', 'رفض')),
                     p.reviewed

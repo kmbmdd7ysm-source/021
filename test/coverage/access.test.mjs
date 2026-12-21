@@ -24,8 +24,9 @@ import {
 import { sign, progress, cancel, callback } from '../../src/commerce.ts'
 import { hash } from '../../src/model.ts'
 const endpoint = '/api/v1/'
-async function fixture(t, mode) {
+async function fixture(t, mode, external) {
   hosted(mode)
+  if (external) Object.assign(process.env, external.env)
   const { default: app } = await import('../../src/server.ts?test=' + mode + '-' + id())
   const url = await loopback(app, t)
   const d = seed(),
@@ -41,6 +42,8 @@ async function fixture(t, mode) {
   for (const v of all(d.variants)) v.publication = 'published'
   const calls = []
   t.mock.method(globalThis, 'fetch', async (target, opts) => {
+    if (external && target !== service + endpoint + 'cv021/operations')
+      return external.request(target, opts)
     assert.equal(target, service + endpoint + 'cv021/operations')
     const p = JSON.parse(opts.body)
     assert.equal(p.tenant, '021')
@@ -513,7 +516,12 @@ test('Operational catalog persists accounts, locks commercial writes and never b
   const username = 'fixture-' + id().slice(0, 10).toLowerCase(),
     password = token()
   await c.open()
-  await c.post('like', { sku: ready })
+  await c.post('like', { sku: ready, back: 'https://outside.invalid' }, 400)
+  assert.equal(
+    all(d.profiles).some((p) => p.likes.includes(ready)),
+    false,
+  )
+  await c.post('like', { sku: ready, back: 'shop?q=cap' })
   await c.post('add', { sku: ready }, 400)
   await c.post('hold', { confirmed: 'yes' }, 404)
   await c.post('register-account', { username, password })
@@ -685,4 +693,283 @@ test('Signed store journey joins the guest cart, reconciles split cash and bank,
   assert.ok((await c.request('/en/orders')).s.includes(order.id))
   assert.equal((await c.request('/ar/account/export.json')).json().orders.length, 2)
   await as().request('/api/v1/orders/' + order.id, 400)
+})
+
+function onePageProof() {
+  const paint = '0 0 0 rg 25 25 60 10 re f\n'
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Count 1 /Kids [3 0 R] >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Resources << >> /Contents 4 0 R >>',
+    '<< /Length ' + paint.length + ' >>\nstream\n' + paint + 'endstream',
+  ]
+  let pdf = '%PDF-1.4\n',
+    xref = 'xref\n0 5\n0000000000 65535 f \n'
+  for (const [i, obj] of objects.entries()) {
+    xref += String(pdf.length).padStart(10, '0') + ' 00000 n \n'
+    pdf += i + 1 + ' 0 obj\n' + obj + '\nendobj\n'
+  }
+  pdf += xref + 'trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n' + pdf.length + '\n%%EOF\n'
+  return 'data:application/pdf;base64,' + Buffer.from(pdf).toString('base64')
+}
+test('Private PDF proof is rasterized, merchant callbacks remain closed and only the reviewer can confirm a transfer', async (t) => {
+  const { d, as, state } = await fixture(t, 'live')
+  const { receiptPage } = await import('../../src/receipt.ts')
+  const { publishedPhoto } = await import('../../src/gallery.ts')
+  const { approvedCatalog } = await import('../../tools/operational-catalog.mjs')
+  const c = as(),
+    finance = as('finance'),
+    other = as()
+  await c.open()
+  const buyer = c.cookies.cv021.split('.')[0]
+  const otherSku = approvedCatalog()[0]
+  assert.equal((await c.request(otherSku.media[0], 302)).url, publishedPhoto(otherSku.media[0]))
+  await c.request('/api/v1/lyd/local', 404, {})
+  await c.request('/api/v1/lyd/jawwal', 404, {})
+  await c.request('/api/v1/lyd/other', 404, {})
+  await c.request('/api/v1/lyd/local', 404)
+  await c.request('/api/v1/stripe', 404, {})
+  await c.request('/api/v1/events', 404, {})
+  await c.post('hosted', {}, 404)
+  await c.post('dinar', {}, 400)
+  await c.post('cv', { op: 'stripeRefund' }, 400)
+  await c.post('login', { access: 'not-a-key' }, 400)
+  await c.post('cv', { op: 'dispatchNotice' }, 400)
+  const o = checkout(d, [ready], { method: 'bank' }, buyer),
+    p = o.installments[0]
+  const photo = onePageProof()
+  const details = { order: o.id, installment: p.id, photo }
+  await other.open()
+  await other.post('proof', details, 400)
+  await assert.rejects(receiptPage('data:application/pdf;base64,Zm9v'))
+  await assert.rejects(receiptPage(photo.slice(0, -12)))
+  await c.post('proof', { ...details, photo: photo.replace('application/pdf', 'image/jpeg') }, 400)
+  await c.post('proof', details)
+  const stored = d.orders[o.id]
+  assert.equal(stored.paid, 0)
+  assert.equal(stored.pay, 'review')
+  const item = all(d.rows).find((r) => r.kind === 'private' && r.data.order === o.id)
+  state.body = item.data.body
+  item.data.assetHash = hash(state.body)
+  assert.equal(Buffer.from(state.body, 'base64').toString('ascii', 8, 12), 'WEBP')
+  await other.request('/private/' + item.id, 400)
+  await as('marketing').request('/private/' + item.id, 400)
+  const history = await finance.open('/en/cv?tab=orders')
+  assert.match(history.s, /Verify bank receipt/)
+  const img = await finance.request('/private/' + item.id)
+  assert.equal(img.res.headers.get('content-type'), 'image/webp')
+  assert.match(img.res.headers.get('cache-control'), /no-store/)
+  await c.post('proof', details, 400)
+  const funds = {
+    op: 'collectPart',
+    reason: 'Statement entry matched',
+    key: o.id,
+    installment: p.id,
+    digest: stored.installments[0].digest,
+    n: String(p.amount),
+    reference: id(),
+  }
+  await finance.post('cv', funds)
+  await finance.post('cv', funds, 400)
+  for (const stage of ['packing', 'courier', 'delivered']) progress(d, d.orders[o.id], 0, stage)
+  await finance.post('cv', {
+    op: 'statement',
+    amount: String(p.amount),
+    key: o.id,
+    kind: 'bank',
+    currency: 'LYD',
+    fee: '0',
+    reference: id(),
+    reason: 'Payment matched',
+  })
+  assert.equal(d.orders[o.id].status, 'complete')
+  const { openStatement } = await import('../../src/reconciliation.ts')
+  assert.equal(openStatement(d, d.orders[o.id]).bankToMatch, 0)
+  assert.ok((await c.request('/en/order/' + o.id)).s.includes('Invoice'))
+  const gift = checkout(d, [ready], { method: 'bank', wrap: 'gift' }, buyer)
+  await c.post('proof', {
+    order: gift.id,
+    photo: 'data:image/webp;base64,' + readFileSync('public/p/caps/85-1.webp').toString('base64'),
+  })
+  assert.equal(d.orders[gift.id].paid, 0)
+})
+test('Catalog account and staff handoff stay separate, authentication emails are rate limited and private', async (t) => {
+  const inbox = []
+  const { as, d } = await fixture(t, 'catalog', {
+    env: { CV021_RESEND_KEY: token(), CV021_MAIL_FROM: 'from@example.invalid' },
+    request: (url, opts) => {
+      assert.equal(url, 'https://api.resend.com/emails')
+      inbox.push(JSON.parse(opts.body))
+      return Response.json({ id: id() })
+    },
+  })
+  d.cfg.gallery = (await import('../../src/gallery.ts')).edition
+  const c = as()
+  assert.equal((await c.request('/', 302)).url, '/ar/')
+  await c.request('/api/v1/lyd/local', 404, {})
+  const signIn = await c.open('/ar/account')
+  assert.match(signIn.s, /do\/forgot/)
+  await c.post('login', { access: 'unknown' }, 400)
+  const auth = { username: 'fixture-' + id(), password: token() }
+  await c.post('register-account', auth, 303, {}, 'ar')
+  const s = await c.open('/ar/account?view=security')
+  assert.match(s.s, /do\/verify-email/)
+  assert.match((await c.request('/ar/cv/start')).s, /dir="rtl"/)
+  const email = 'registered@example.invalid'
+  await c.post('send-code', { email }, 303, {}, 'ar')
+  await c.post('send-code', { email })
+  assert.equal(inbox.length, 1)
+  await c.post('verify-email', {}, 400)
+  await c.post('verify-email', { code: inbox[0].text.split('\n').at(-1) })
+  assert.match((await c.request('/ar/account?view=security')).s, /registered@example.invalid/)
+  await c.post('send-code', { email })
+  assert.equal((await c.post('logout', { office: 'yes' })).url, '/en/cv/start')
+  await c.open()
+  const before = c.cookies.cv021
+  await c.post('forgot', { email: 'other@example.invalid' })
+  assert.equal(c.cookies.cv021, before)
+  await c.post('forgot', { email })
+  assert.equal(inbox.length, 2)
+  assert.match(inbox[1].subject, /Reset/)
+  await c.post('logout')
+})
+test('Hosted checkout, authenticated inquiries and staff mail use only signed isolated transports', async (t) => {
+  const origin = 'https://processor.example.invalid',
+    hook = token(),
+    stripeKey = 'sk_live_' + token(),
+    webhook = 'whsec_' + token()
+  const env = {
+    CV021_ONLINE_PAYMENTS: 'enabled',
+    CV021_LOCAL_LIVE_ORIGIN: origin,
+    CV021_LOCAL_LIVE_ENDPOINT: origin + '/api',
+    CV021_LOCAL_LIVE_MERCHANT: 'fixture',
+    CV021_LOCAL_LIVE_WEBHOOK: hook,
+    CV021_LOCAL_LIVE_KEY: token(),
+    CV021_STRIPE_LIVE_KEY: stripeKey,
+    CV021_STRIPE_LIVE_WEBHOOK: webhook,
+    CV021_RESEND_KEY: token(),
+    CV021_MAIL_FROM: 'from@example.invalid',
+  }
+  let fields,
+    notice,
+    usd,
+    unsigned = false
+  const { as, d } = await fixture(t, 'live', {
+    env,
+    request: (url, opts) => {
+      if (url === 'https://api.resend.com/emails') return Response.json({ id: 'email-accepted' })
+      if (url === 'https://api.stripe.com/v1/checkout/sessions') {
+        assert.equal(opts.headers.authorization, 'Bearer ' + stripeKey)
+        return Response.json({
+          id: 'cs_live_fixture',
+          livemode: true,
+          status: 'open',
+          mode: 'payment',
+          currency: 'usd',
+          payment_status: 'unpaid',
+          payment_intent: null,
+          amount_total: usd.due,
+          metadata: { order: usd.id, attempt: hash([usd.id, 0, usd.due].join(':')) },
+          client_reference_id: usd.id,
+          url: 'https://checkout.stripe.com/c/pay/fixture',
+        })
+      }
+      assert.equal(url, origin + '/api')
+      const msg = JSON.parse(opts.body)
+      if (msg.action === 'start') fields = msg
+      const raw = JSON.stringify(
+        msg.action === 'start' ? { attempt: msg.attempt, live: true, url: origin + '/payment' } : notice,
+      )
+      return new Response(raw, {
+        headers: unsigned
+          ? {}
+          : {
+              'x-021-signature': sign(
+                '021/lyd/v1/response.' + opts.headers['X-021-Time'] + '.' + raw,
+                hook,
+              ),
+            },
+      })
+    },
+  })
+  Object.assign(d.cfg, {
+    methods: 'local,card,bank,cod',
+    localCheckout: 'local-v1',
+    usdCheckout: 'stripe-v1',
+  })
+  const c = as(),
+    staff = as('owner')
+  await c.open()
+  const buyer = c.cookies.cv021.split('.')[0]
+  const order = checkout(d, [ready], { method: 'local' }, buyer),
+    p = order.installments[0]
+  const item = { order: order.id, installment: p.id }
+  assert.match((await c.request('/en/order/' + order.id)).s, /do\/dinar/)
+  unsigned = true
+  await c.post('dinar', item, 400)
+  unsigned = false
+  assert.equal((await c.post('dinar', item)).url, origin + '/payment')
+  const path = '/api/v1/lyd/local'
+  await c.request(path, 400, '{}', { 'content-type': 'application/json' })
+  const send = async (status) => {
+    notice = {
+      tenant: '021',
+      live: true,
+      merchant: 'fixture',
+      method: 'local',
+      currency: 'LYD',
+      amount: p.amount,
+      order: order.id,
+      installment: p.id,
+      revision: p.revision,
+      attempt: fields.attempt,
+      event: id(),
+      reference: 'transfer-021',
+      status,
+    }
+    const raw = JSON.stringify(notice),
+      time = String(Date.now())
+    await c.request(path, 204, raw, {
+      'content-type': 'application/json',
+      'x-021-time': time,
+      'x-021-signature': sign('021/lyd/v1/event.' + time + '.' + raw, hook),
+    })
+  }
+  await send('pending')
+  await send('paid')
+  await send('paid')
+  assert.equal(d.orders[order.id].paid, p.amount)
+  usd = checkout(d, [ready], { city: 'London', phone: '+441234567890', method: 'card' }, buyer)
+  assert.match((await c.request('/en/order/' + usd.id)).s, /Pay by card/)
+  assert.equal(
+    (await c.post('hosted', { order: usd.id })).url,
+    'https://checkout.stripe.com/c/pay/fixture',
+  )
+  await c.post('cv', { op: 'stripeRefund' }, 400)
+  const raw = JSON.stringify({
+    livemode: true,
+    id: 'evt_ignored',
+    type: 'other',
+    data: { object: { id: 'cs_live_fixture' } },
+  })
+  const at = Math.floor(Date.now() / 1000)
+  await c.request('/api/v1/stripe', 204, raw, {
+    'content-type': 'application/json',
+    'stripe-signature': 't=' + at + ',v1=' + sign(at + '.' + raw, webhook),
+  })
+  await c.request('/api/v1/stripe', 404)
+  get(d, buyer).member = true
+  row(d, 'identity', buyer, { username: 'example', email: 'buyer@example.invalid' }, 'active')
+  const j = row(
+    d,
+    'notice',
+    buyer,
+    { order: order.id, state: 'paid', channel: 'email' },
+    'draft',
+    0,
+    'jobs',
+  )
+  assert.match((await staff.open('/en/cv?tab=notices')).s, /dispatchNotice/)
+  await staff.post('cv', { op: 'dispatchNotice', key: j.id, reason: 'Send verified notice' })
+  assert.equal(d.jobs[j.id].state, 'accepted')
 })

@@ -11,7 +11,7 @@ function pattern(group, { style, colors, flat, badge }) {
     group.add(part)
     return part
   }
-  const stitch = (fn, n = 36, r = 0.006, material = fabric, closed = false) => {
+  const stitch = (fn, n, r, material = fabric, closed = false) => {
     const pts = Array.from({ length: n + (closed ? 0 : 1) }, (_, i) => fn(i / n))
     return mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts, closed), n, r, 5, closed), material)
   }

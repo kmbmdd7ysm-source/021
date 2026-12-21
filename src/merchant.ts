@@ -6,6 +6,7 @@ export function liveMerchant(env = process.env) {
     webhook = env.CV021_STRIPE_LIVE_WEBHOOK,
     origin = env.CV021_STOREFRONT_ORIGIN
   if (
+    env.CV021_ONLINE_PAYMENTS !== 'enabled' ||
     env.CV021_MODE !== 'live' ||
     env.CV021_RELEASE !== 'approved' ||
     (env.VERCEL ? env.VERCEL_ENV !== 'production' : env.NODE_ENV !== 'production') ||
@@ -29,6 +30,7 @@ export function canHost(d: Data, method: string) {
 export function dinarMerchant(method: string, env = process.env) {
   if (
     !['local', 'jawwal'].includes(method) ||
+    env.CV021_ONLINE_PAYMENTS !== 'enabled' ||
     env.CV021_MODE !== 'live' ||
     env.CV021_RELEASE !== 'approved' ||
     (env.VERCEL ? env.VERCEL_ENV !== 'production' : env.NODE_ENV !== 'production')
