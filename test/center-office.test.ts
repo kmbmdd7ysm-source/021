@@ -89,7 +89,7 @@ test('signed 021 owner access reuses every office section with no read-side chan
       assert.equal(result.status, 200, lang + ' ' + tab)
       const { value: v, version } = result.data as {
         version: string
-        value: { actions: string[]; items: { body: string }[] }
+        value: { register?: { key: string }; actions: string[]; items: { body: string }[] }
       }
       assert.equal(version, '8')
       if (tab === 'journal') {
@@ -102,7 +102,11 @@ test('signed 021 owner access reuses every office section with no read-side chan
       post(d, 'cost', 'Inventory', 'Capital', 15500)
       const web = office(context(d, 'local', lang, 'cv', { tab }, '', 'owner', 'A'))
       const native = controls(v.actions.join('') + v.items.map((x) => x.body).join(''))
-      assert.deepEqual(native, controls(web), tab)
+      if (tab === 'till') {
+        assert.match(v.register!.key, /^[\w-]{24}$/)
+        native.push('pos')
+      }
+      assert.deepEqual(native.sort(), controls(web).sort(), tab)
       native.forEach((x) => ops.add(x))
     }
   assert.ok(ops.size > 15)

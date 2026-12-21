@@ -1,3 +1,4 @@
+import { needsDetails } from './payments.ts'
 import {
   plan,
   paymentStage,
@@ -683,6 +684,7 @@ export function callback(d: Data, e: Callback, now = Date.now(), verifiedAttempt
 }
 export function proof(d: Data, u: string, order: string, digest: string, key = '') {
   const o = own(d.orders[order], u)
+  check(!needsDetails(d, o))
   if (o.installments) {
     const eligible = o.installments.filter(
       (p) => p.method === 'bank' && payable(o, p) && p.status !== 'review',

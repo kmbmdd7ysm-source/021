@@ -440,18 +440,30 @@ test('An addressless local socket fails closed before calling the connected gate
   const app = (await import('../../src/server.ts?local-socket')).default
   const dir = mkdtempSync(join(tmpdir(), '021-socket-'))
   const socketPath = join(dir, 'trial.sock')
-  const server = app.listen(socketPath)
+  let server = app.listen(socketPath)
   t.after(() => {
     server.close()
     rmSync(dir, { recursive: true, force: true })
   })
-  await once(server, 'listening')
+  let destination = { socketPath }
+  try {
+    await once(server, 'listening')
+  } catch (error) {
+    if (error.code !== 'EPERM') throw error
+    // On hosts without local domain sockets exercise the same missing-address path over loopback.
+    server = app.listen(0, '127.0.0.1')
+    server.prependListener('connection', (socket) =>
+      Object.defineProperty(socket, 'remoteAddress', { value: undefined }),
+    )
+    await once(server, 'listening')
+    destination = { hostname: '127.0.0.1', port: server.address().port }
+  }
   const diagnostics = t.mock.method(console, 'error', () => {})
   const gateway = t.mock.method(globalThis, 'fetch', async () => {
     throw Error('no upstream')
   })
   const res = await new Promise((resolve, reject) =>
-    request({ socketPath, path: '/api/v1/health' }, resolve).on('error', reject).end(),
+    request({ ...destination, path: '/api/v1/health' }, resolve).on('error', reject).end(),
   )
   res.resume()
   assert.equal(res.statusCode, 503)

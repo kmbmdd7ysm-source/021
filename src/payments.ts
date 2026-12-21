@@ -47,7 +47,9 @@ export function options(d: Data, r: Route, kind: 'initial' | 'balance' | 'ready'
     }
     // The signed Center adapter accepts only supported live methods. Demo credentials never unlock it.
     if (a.authority === 'center')
-      return m === 'bank' ? !!(a.bankName && a.bankHolder && a.bankAccount) : dinarEnabled(d, m)
+      return m === 'bank'
+        ? a.bankFlow === 'request' || !!(a.bankName && a.bankHolder && a.bankAccount)
+        : dinarEnabled(d, m)
     return true
   })
 }
@@ -245,10 +247,25 @@ export function switchMethod(d: Data, u: string, o: Order, key: string, m: strin
     o.schedule!.collection = d.cfg.cashInstructions
     o.schedule!.cashMode = d.cfg.cashMode
   }
-  if (m === 'bank' && d.cfg.bankAccount)
+  if (m === 'bank' && d.cfg.bankAccount && !o.transfer)
     o.transfer = { bank: d.cfg.bankName, account: d.cfg.bankAccount, holder: d.cfg.bankHolder }
 }
+export function awaitingBank(o: Order) {
+  if (
+    o.transfer ||
+    !['holding', 'confirmed'].includes(o.status) ||
+    (o.status === 'holding' && o.expires <= Date.now())
+  )
+    return false
+  return o.installments
+    ? o.installments.some((p) => p.method === 'bank' && unpaid(p) && p.status !== 'review')
+    : o.method === 'bank' && !o.receipt && o.paid < o.total
+}
+export function needsDetails(d: Data, o: Order) {
+  return d.cfg.authority === 'center' && d.cfg.bankFlow === 'request' && !o.transfer
+}
 export function submitProof(d: Data, o: Order, key: string, digest: string) {
+  check(!needsDetails(d, o))
   const p = part(o, key)
   check(
     p.method === 'bank' &&
@@ -278,7 +295,11 @@ export function record(d: Data, o: Order, p: Installment, reference: string, sta
       reference.trim() &&
       (!['cod', 'bank'].includes(p.method) || staff.trim()),
   )
-  check(!all(d.events).some((x) => x.state === 'paid' && x.data.reference === reference))
+  check(
+    !all(d.events).some(
+      (x) => x.state === 'paid' && x.data.reference?.toUpperCase() === reference.toUpperCase(),
+    ),
+  )
   const delivery = p.method === 'cod' && p.when === 'delivery'
   const debit = delivery
     ? 'Carrier cash'
@@ -353,11 +374,15 @@ export function verifyPart(d: Data, o: Order, b: Dict<string>, staff: string, at
   if (!b.reject) {
     check(
       /^[a-zA-Z0-9_-]{5,90}$/.test(b.reference) &&
-        !all(d.events).some((e) => e.state === 'paid' && e.data.reference === b.reference),
+        !all(d.events).some(
+          (e) => e.state === 'paid' && e.data.reference?.toUpperCase() === b.reference.toUpperCase(),
+        ),
     )
     check(
       !all(d.orders).some((other) =>
-        other.installments?.some((i) => i.id !== p.id && i.reviewed?.reference === b.reference),
+        other.installments?.some(
+          (i) => i.id !== p.id && i.reviewed?.reference.toUpperCase() === b.reference.toUpperCase(),
+        ),
       ),
     )
     if (

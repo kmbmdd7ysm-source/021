@@ -1,3 +1,4 @@
+import { tillView, tillReport } from './till.ts'
 import { z } from 'zod'
 import bwip from 'bwip-js'
 import QRCode from 'qrcode'
@@ -117,6 +118,7 @@ export async function ownerCommand(
     if (i.kind === 'media') return reply(200, { image: await image(gateway, i.asset || '') })
     if (i.kind !== 'run') {
       const page = await gateway.inspect((d) => {
+        if (i.kind === 'view' && i.tab === 'sales') return tillReport(d)
         if (i.kind === 'export') return exportProducts(d)
         if (i.kind === 'journal') return all(d.posts).sort((a, b) => b.at - a.at)
         if (i.kind === 'label') {
@@ -138,7 +140,9 @@ export async function ownerCommand(
         })
         return {
           ...officeView(c, true),
-          blocked: ['pos', 'openingConsent', ...(!stripeAccount()?.live ? ['stripeRefund'] : [])],
+          ...(i.tab === 'till' ? { register: tillView(d) } : {}),
+          ...(['orders', 'finance'].includes(i.tab || 'dashboard') ? { sales: tillReport(d) } : {}),
+          blocked: ['openingConsent', ...(!stripeAccount()?.live ? ['stripeRefund'] : [])],
         }
       })
       return reply(200, page)
@@ -149,7 +153,8 @@ export async function ownerCommand(
         i.version &&
         b.op &&
         b.reason?.trim().length >= 3 &&
-        !['pos', 'openingConsent'].includes(b.op),
+        b.op !== 'openingConsent' &&
+        (b.op !== 'pos' || !!b.cart),
     )
     check(
       Object.entries(b).every(

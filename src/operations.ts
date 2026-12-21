@@ -1,3 +1,4 @@
+import { retailUnits, tickets, saleLines } from './till.ts'
 import { locations, pick, putBack } from './locations.ts'
 import { prepareNotice } from './notices.ts'
 import { issue } from './lots.ts'
@@ -197,7 +198,7 @@ export function balance(d: Data) {
     check: all(accounts).reduce((s, x) => s + x, 0),
     gross,
     contribution,
-    net: contribution - sum('Expenses', 'FX'),
+    net: contribution - sum('Expenses', 'FX', 'Inventory variance'),
   }
 }
 export function rewards(d: Data, now = Date.now()) {
@@ -281,12 +282,17 @@ export function insight(d: Data, now = Date.now()) {
       return r
     }, {})
   const lines = sold.flatMap((o) => o.lines).filter((l) => l.phase === 'delivered')
+  const shop = retailUnits(d, now)
+  const counter = tickets(d).filter((x) => x.state !== 'void')
+  const counterSkus = counter.flatMap((r) =>
+    saleLines(r).flatMap((l) => Array<string>(l.qty).fill(l.sku)),
+  )
   const replenishment = all(d.variants).map((v) => {
     const units = sold
       .filter((o) => o.at > now - 30 * day)
       .flatMap((o) => o.lines)
       .filter((l) => l.sku === v.id && l.phase === 'delivered')
-      .reduce((s, l) => s + l.qty, 0)
+      .reduce((s, l) => s + l.qty, shop.get(v.id) || 0)
     return {
       sku: v.id,
       votesLastWeek: rows.filter(
@@ -345,12 +351,18 @@ export function insight(d: Data, now = Date.now()) {
     },
     sourcing: { total: queries.length, identified: displayed },
     campaigns: campaignReport(d),
-    orders: orders.length,
-    completed: sold.length,
+    orders: orders.length + counter.length,
+    completed: sold.length + counter.length,
     abandoned: orders.filter((x) => x.status === 'expired').length,
     city: count(orders.map((o) => o.route.city)),
-    color: count(lines.map((l) => d.variants[l.sku].crown)),
-    size: count(lines.map((l) => d.variants[l.sku].size)),
+    color: count([
+      ...lines.map((l) => d.variants[l.sku].crown),
+      ...counterSkus.map((s) => d.variants[s].crown),
+    ]),
+    size: count([
+      ...lines.map((l) => d.variants[l.sku].size),
+      ...counterSkus.map((s) => d.variants[s].size),
+    ]),
     priceDemand: count(rows.filter((r) => r.kind === 'watch').map((r) => r.data.sku)),
     failed: failed.length,
     requests: count(

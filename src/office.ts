@@ -1,5 +1,6 @@
+import { adjustStock, recordSale, voidSale, saleLines, tickets } from './till.ts'
 import { launchPanel, approveBatch, confirmOpening, openingForm } from './opening.ts'
-import { verifyPart, payable, collectable, outstanding } from './payments.ts'
+import { awaitingBank, verifyPart, payable, collectable, outstanding } from './payments.ts'
 import { locations, pick, recount, transferUnits } from './locations.ts'
 import { asset, setStudio } from './studio.ts'
 import { noticePanel, setTemplate } from './notices.ts'
@@ -58,7 +59,7 @@ const groups: Dict<string[]> = {
   price: ['price'],
   ship: ['assign', 'blackQC', 'ship', 'parcel'],
   capture: ['capture'],
-  administerTill: ['pos'],
+  administerTill: ['pos', 'voidSale'],
   settle: ['closeShift', 'recovery', 'returnCost', 'remit', 'settle', 'statement', 'agreement'],
   verify: ['verify', 'collectPart'],
   refund: ['refund', 'replay'],
@@ -80,6 +81,8 @@ const groups: Dict<string[]> = {
     'duplicate',
     'import',
     'bank',
+    'bankForOrder',
+    'paymentChannels',
     'details',
     'register',
     'catalogImage',
@@ -109,7 +112,16 @@ export function operate(c: Ctx, b: Dict<string>) {
   const n = () => units(b.n)
   let after: unknown
   switch (op) {
+    case 'voidSale':
+      check(role === 'owner' && d.cfg.authority === 'center')
+      after = voidSale(d, staff, b)
+      break
     case 'pos': {
+      if (d.cfg.authority === 'center') {
+        check(role === 'owner' && b.cart)
+        after = recordSale(d, staff, b)
+        break
+      }
       check(
         /^[\w-]{24}$/.test(key) && !all(d.rows).some((x) => x.kind === 'shift' && x.data.key === key),
       )
@@ -220,6 +232,16 @@ export function operate(c: Ctx, b: Dict<string>) {
     case 'opening':
       if (key === 'opening-021-v1') return approveBatch(c, b)
       return confirmOpening(c, b)
+    case 'paymentChannels': {
+      check(role === 'owner' && d.cfg.authority === 'center' && ['cod', 'cod,bank'].includes(b.value))
+      d.cfg.bankFlow = 'request'
+      d.cfg.methods = b.value
+      d.cfg.firstMethods = b.value
+      d.cfg.balanceMethods = b.value
+      after = { methods: b.value, bankFlow: 'request' }
+      break
+    }
+    case 'bankForOrder':
     case 'bank': {
       check(
         b.bank?.trim() &&
@@ -228,9 +250,31 @@ export function operate(c: Ctx, b: Dict<string>) {
           b.holder.length < 120 &&
           /^[A-Za-z0-9 -]{6,48}$/.test(b.account),
       )
+      if (d.cfg.authority === 'center') {
+        check(
+          !/[<>\p{Cc}]/u.test(b.bank + b.holder) &&
+            b.account.replace(/[ -]/g, '').length >= 6 &&
+            ((d.cfg.bankFlow !== 'request' && !d.cfg.gallery) || /\d/.test(b.account)),
+        )
+        if (op === 'bankForOrder') {
+          check(o && awaitingBank(o) && d.cfg.bankFlow === 'request')
+          o.transfer = { bank: b.bank.trim(), holder: b.holder.trim(), account: b.account.trim() }
+          after = { order: o.id, ending: b.account.slice(-4) }
+          break
+        }
+      }
+      check(op === 'bank')
       d.cfg.bankName = b.bank.trim()
       d.cfg.bankHolder = b.holder.trim()
       d.cfg.bankAccount = b.account.trim()
+      if (d.cfg.authority === 'center' && b.pending === 'yes')
+        for (const order of all(d.orders))
+          if (awaitingBank(order))
+            order.transfer = {
+              bank: d.cfg.bankName,
+              holder: d.cfg.bankHolder,
+              account: d.cfg.bankAccount,
+            }
       after = { bank: b.bank, ending: b.account.slice(-4) }
       break
     }
@@ -238,8 +282,14 @@ export function operate(c: Ctx, b: Dict<string>) {
       setStudio(v, b)
       break
     case 'unitCost':
-      check(v && v.galleryFolder && v.publication !== 'published' && !v.held && !v.allocated && n() > 0)
-      v.cost = n()
+      check(v && v.galleryFolder && !v.held && !v.allocated && n() > 0)
+      if (d.cfg.authority === 'center') {
+        check(role === 'owner')
+        adjustStock(d, staff, v, 0, n())
+      } else {
+        check(v.publication !== 'published')
+        v.cost = n()
+      }
       break
     case 'publication':
       publishProduct(d, v, b)
@@ -277,7 +327,11 @@ export function operate(c: Ctx, b: Dict<string>) {
     case 'inspection':
     case 'warehouse':
       check(v)
-      if (op === 'stock') recount(v, b.location || v.location, n())
+      if (op === 'stock') {
+        const initial = v.available
+        recount(v, b.location || v.location, n())
+        adjustStock(d, staff, v, v.available - initial)
+      }
       if (op === 'damage') {
         check(n() <= v.available)
         pick(v, n(), b.location || v.location)
@@ -304,6 +358,25 @@ export function operate(c: Ctx, b: Dict<string>) {
       break
     case 'product':
       check(v && b.en && b.ar && ['ready', 'pre', 'soon', 'restock'].includes(b.mode))
+      if (b.size !== undefined && b.size !== v.size) {
+        check(
+          role === 'owner' &&
+            b.size.trim().length > 0 &&
+            b.size.trim().length <= 32 &&
+            !/[<>\p{Cc}]/u.test(b.size) &&
+            !v.held &&
+            !v.allocated,
+        )
+        check(
+          !all(d.variants).some(
+            (x) =>
+              x.model === v.model &&
+              x.id !== v.id &&
+              x.size.toLowerCase() === b.size.trim().toLowerCase(),
+          ),
+        )
+        v.size = b.size.trim()
+      }
       v.name = [b.en, b.ar]
       v.mode = b.mode as typeof v.mode
       v.collection = b.collection
@@ -312,10 +385,13 @@ export function operate(c: Ctx, b: Dict<string>) {
     case 'chart':
       after = publishChart(d, b, staff)
       break
-    case 'bulk':
+    case 'bulk': {
       check(b.digest === hash(JSON.stringify(bulk(d, b.data))))
-      after = bulk(d, b.data, true)
+      const plan = bulk(d, b.data, true)
+      for (const item of plan) adjustStock(d, staff, d.variants[item.sku], item.after - item.before)
+      after = plan
       break
+    }
     case 'purchase':
       check(v && n() && b.supplier)
       after = row(d, 'PO', staff, { sku: v.id, supplier: b.supplier, qty: b.n, left: b.n }, 'ordered')
@@ -532,7 +608,12 @@ export function operate(c: Ctx, b: Dict<string>) {
         cost_black: 10000000,
         blackMargin: 10000000,
       }
-      if (Object.hasOwn(limits, key)) {
+      if (key === 'libyaRate') {
+        check(role === 'owner' && d.cfg.authority === 'center')
+        const rate = units(b.value, 10000000)
+        for (const route of all(d.routes))
+          if (route.currency === 'LYD' && (!route.country || route.country === 'LY')) route.rate = rate
+      } else if (Object.hasOwn(limits, key)) {
         const value = units(b.value, limits[key])
         if (['fx', 'hold', 'expiry', 'paymentExpiry', 'deposit'].includes(key)) check(value >= 1)
       } else if (key === 'valuation')
@@ -577,7 +658,7 @@ export function operate(c: Ctx, b: Dict<string>) {
               b.value
                 .split(',')
                 .every((x) => ['bank', 'cod'].includes(x) || canHost(d, x) || dinarEnabled(d, x))) &&
-              (!b.value.includes('bank') || d.cfg.bankAccount),
+              (!b.value.includes('bank') || d.cfg.bankAccount || d.cfg.bankFlow === 'request'),
           )
       } else if (key === 'launch') check(Number.isFinite(+b.value))
       else if (key === 'coupon') check(/^[A-Z0-9]{1,16}$/.test(b.value))
@@ -614,6 +695,8 @@ export function operate(c: Ctx, b: Dict<string>) {
       d.cfg.closed = b.value
       break
     case 'reverse':
+      check(d.rows[d.posts[key]?.ref]?.kind !== 'stock adjustment')
+      check(!d.rows[d.posts[key]?.ref]?.data.lines || d.rows[d.posts[key]?.ref]?.kind !== 'shift')
       after = reverse(d, key)
       break
     case 'cost':
@@ -745,7 +828,7 @@ export function officeView(c: Ctx, journal = false) {
   if (tab === 'dashboard')
     actions.push(
       launchPanel(c),
-      overview(c),
+      overview(c, journal),
       fold(
         t('Operational checks', 'فحص العمليات'),
         code({
@@ -865,7 +948,20 @@ export function officeView(c: Ctx, journal = false) {
                   action(
                     op,
                     k,
-                    qty +
+                    (op === 'stock'
+                      ? count(
+                          t('Verified count at this location', 'الكمية الفعلية في الموقع'),
+                          String(locations(v)[0].qty),
+                        ) +
+                        (d.cfg.authority === 'center'
+                          ? '<small>' +
+                            t(
+                              'The inventory value changes by the count difference.',
+                              'يُسجّل فرق الجرد في قيمة المخزون.',
+                            ) +
+                            '</small>'
+                          : '')
+                      : qty) +
                       (op === 'stock'
                         ? field('location', t('Count at location', 'الجرد في موقع'), v.location)
                         : op === 'damage'
@@ -901,7 +997,19 @@ export function officeView(c: Ctx, journal = false) {
               )
             : '') +
           (can('price')
-            ? action('price', k, currency + amount, t('Set price', 'تعديل السعر')) +
+            ? action(
+                'price',
+                k,
+                currency +
+                  count(
+                    t(
+                      'Price in dirhams for LYD or cents for USD',
+                      'السعر بالدرهم للدينار أو بالسنت للدولار',
+                    ),
+                    String(v.price.LYD),
+                  ),
+                t('Set price', 'تعديل السعر'),
+              ) +
               action(
                 'purchase',
                 k,
@@ -932,6 +1040,7 @@ export function officeView(c: Ctx, journal = false) {
                 field('en', 'English', v.name[0]) +
                   field('ar', 'العربية', v.name[1]) +
                   field('collection', t('Collection', 'التشكيلة'), v.collection) +
+                  field('size', t('Size label', 'المقاس'), v.size) +
                   select('mode', t('State', 'الحالة'), ['ready', 'pre', 'soon', 'restock'], v.mode) +
                   count(t('Incoming', 'وارد'), String(v.incoming)),
                 t('Edit variant', 'تعديل النوع'),
@@ -941,7 +1050,9 @@ export function officeView(c: Ctx, journal = false) {
     }
   }
   if (tab === 'orders')
-    for (const o of all(d.orders)) {
+    for (const o of all(d.orders).sort(
+      (a, b) => Number(awaitingBank(b)) - Number(awaitingBank(a)) || b.at - a.at,
+    )) {
       const k = o.id,
         recipient = all(d.rows).find((x) => x.kind === 'recipient' && x.data.order === k)
       const proof = all(d.rows).find(
@@ -949,66 +1060,86 @@ export function officeView(c: Ctx, journal = false) {
       )
       collect(
         k,
-        [k, o.status, o.pay, o.route.city, o.method].join(' · '),
-        (o.installments
-          ? code({
-              percent: o.schedule?.percent,
-              days: o.parcelDays,
-              remaining: outstanding(o),
-              cod: o.parcels.map((_, i) => collectable(o, i)),
-            }) +
-            o.installments
-              .map((p) => {
-                if (!can('verify') && !can('settle')) return ''
-                const file = all(d.rows).find(
-                  (r) =>
-                    r.kind === 'private' &&
-                    r.owner === o.owner &&
-                    r.data.order === k &&
-                    p.digest &&
-                    r.data.receipt === p.digest,
-                )
-                const info = code(p)
-                if (
-                  !can('verify') ||
-                  p.reviewed?.staff === staff ||
-                  !payable(o, p) ||
-                  !(p.method === 'cod' || (p.method === 'bank' && p.status === 'review' && file))
-                )
-                  return info
-                return (
-                  info +
-                  (file ? img('/private/' + file.id, t('Transfer proof', 'إثبات التحويل')) : '') +
-                  action(
-                    'collectPart',
-                    k,
-                    `<input type="hidden" name="installment" value="${e(p.id)}"><input type="hidden" name="digest" value="${e(p.digest || '')}">` +
-                      count(t('Actual amount in minor units', 'المبلغ المستلم بالوحدة الصغرى'), '') +
-                      field(
-                        'reference',
-                        t('Unique collection or transfer ID', 'مرجع التحصيل أو التحويل الفريد'),
-                        p.reviewed?.reference || '',
-                        'text',
-                        p.reviewed ? 'readonly' : 'maxlength="90"',
-                      ) +
-                      opt(
-                        'customerReason',
-                        t(
-                          'If rejected, explain the correction to the customer',
-                          'عند الرفض وضّح المطلوب للزبون',
-                        ),
-                      ) +
-                      tick('reject', t('Reject', 'رفض')),
-                    p.reviewed
-                      ? t('Second approval', 'الاعتماد الثاني')
-                      : p.method === 'bank'
-                        ? t('Verify bank receipt', 'تحقق من الحوالة')
-                        : t('Verify cash received', 'تأكيد استلام الكاش'),
-                  )
-                )
-              })
-              .join('')
+        [
+          k,
+          o.status,
+          o.pay,
+          o.route.city,
+          o.method,
+          ...o.lines.map((l) => l.sku),
+          ...(awaitingBank(o) && d.cfg.bankFlow === 'request'
+            ? [t('Bank details needed', 'بانتظار بيانات المصرف')]
+            : []),
+        ].join(' · '),
+        (can('admin') && awaitingBank(o) && d.cfg.bankFlow === 'request'
+          ? action(
+              'bankForOrder',
+              k,
+              field('bank', t('Bank', 'المصرف'), d.cfg.bankName) +
+                field('holder', t('Account holder', 'اسم صاحب الحساب'), d.cfg.bankHolder) +
+                field('account', t('Account or IBAN', 'رقم الحساب أو الآيبان'), d.cfg.bankAccount),
+              t('Provide bank details for this order only', 'إضافة بيانات التحويل لهذا الطلب فقط'),
+            )
           : '') +
+          (o.installments
+            ? code({
+                percent: o.schedule?.percent,
+                days: o.parcelDays,
+                remaining: outstanding(o),
+                cod: o.parcels.map((_, i) => collectable(o, i)),
+              }) +
+              o.installments
+                .map((p) => {
+                  if (!can('verify') && !can('settle')) return ''
+                  const file = all(d.rows).find(
+                    (r) =>
+                      r.kind === 'private' &&
+                      r.owner === o.owner &&
+                      r.data.order === k &&
+                      p.digest &&
+                      r.data.receipt === p.digest,
+                  )
+                  const info = code(p)
+                  if (
+                    !can('verify') ||
+                    p.reviewed?.staff === staff ||
+                    !payable(o, p) ||
+                    !(p.method === 'cod' || (p.method === 'bank' && p.status === 'review' && file))
+                  )
+                    return info
+                  return (
+                    info +
+                    (file ? img('/private/' + file.id, t('Transfer proof', 'إثبات التحويل')) : '') +
+                    action(
+                      'collectPart',
+                      k,
+                      `<input type="hidden" name="installment" value="${e(p.id)}"><input type="hidden" name="digest" value="${e(p.digest || '')}">` +
+                        count(t('Actual amount in minor units', 'المبلغ المستلم بالوحدة الصغرى'), '') +
+                        field(
+                          'reference',
+                          t('Unique collection or transfer ID', 'مرجع التحصيل أو التحويل الفريد'),
+                          p.reviewed?.reference || '',
+                          'text',
+                          p.reviewed ? 'readonly' : 'maxlength="90"',
+                        ) +
+                        opt(
+                          'customerReason',
+                          t(
+                            'If rejected, explain the correction to the customer',
+                            'عند الرفض وضّح المطلوب للزبون',
+                          ),
+                        ) +
+                        tick('reject', t('Reject', 'رفض')),
+                      p.reviewed
+                        ? t('Second approval', 'الاعتماد الثاني')
+                        : p.method === 'bank'
+                          ? t('Verify bank receipt', 'تحقق من الحوالة')
+                          : t('Verify cash received', 'تأكيد استلام الكاش'),
+                    )
+                  )
+                })
+                .join('')
+            : '') +
           (can('settle')
             ? code(openStatement(d, o)) +
               action(
@@ -1357,8 +1488,103 @@ export function officeView(c: Ctx, journal = false) {
             : ''),
       )
     }
+  if ((tab === 'till' || tab === 'orders') && can('administerTill')) {
+    for (const r of tickets(d)) {
+      const x = r.data
+      const status =
+        r.state === 'void'
+          ? t('Voided', 'ملغي')
+          : r.state === 'open'
+            ? t('Awaiting count', 'بانتظار الجرد')
+            : r.state === 'balanced'
+              ? t('Balanced', 'مطابق')
+              : t('Check difference', 'راجع الفرق')
+      const method = x.method === 'bank' ? t('Bank transfer', 'حوالة مصرفية') : t('Cash', 'كاش')
+      const stamp = new Date(r.at).toLocaleString(c.ar ? 'ar-LY-u-nu-latn' : 'en-GB', {
+        timeZone: 'Africa/Tripoli',
+      })
+      const amount = (n: number) => format(n, 'LYD', c.ar)
+      collect(
+        r.id,
+        e(['021 POS', r.id, stamp, method, x.sku, amount(+x.amount), status].join(' · ')),
+        '<h3>' +
+          t('021 · Store receipt', '021 · إيصال مبيعات') +
+          '</h3>' +
+          saleLines(r)
+            .map(
+              (l) =>
+                '<p>' +
+                e(
+                  [
+                    l.name[c.L],
+                    l.size,
+                    l.sku,
+                    l.qty + ' × ' + amount(l.price),
+                    amount(l.price * l.qty),
+                  ].join(' · '),
+                ) +
+                '</p>',
+            )
+            .join('') +
+          '<p>' +
+          t('Total', 'الإجمالي') +
+          ' · ' +
+          e(amount(+x.amount)) +
+          '</p><button data-print>' +
+          t('Print receipt', 'طباعة الإيصال') +
+          '</button>' +
+          fold(
+            t('Cost and profit', 'التكلفة والربح'),
+            '<p>' +
+              t('Goods', 'البضاعة') +
+              ' · ' +
+              amount(+x.cost) +
+              '</p><p>' +
+              t('Packaging', 'التغليف') +
+              ' · ' +
+              amount(+x.packaging) +
+              '</p><p>' +
+              t('Profit', 'الربح') +
+              ' · ' +
+              amount(r.state === 'void' ? 0 : +x.profit) +
+              '</p>' +
+              code({
+                reference: x.reference,
+                counted: x.counted,
+                staff: r.owner,
+                postings: all(d.posts).filter((p) => p.ref === r.id),
+              }),
+          ) +
+          (r.state === 'open'
+            ? action(
+                'closeShift',
+                r.id,
+                count(t('Cash counted in dirhams', 'قيمة الكاش بعد الجرد بالدرهم')),
+                t('Close and compare', 'إقفال ومطابقة'),
+              )
+            : '') +
+          (r.state !== 'void'
+            ? action(
+                'voidSale',
+                r.id,
+                field('confirm', t('Re-enter the receipt ID', 'أعد إدخال رقم الإيصال')) +
+                  tick(
+                    'returned',
+                    t(
+                      'Payment was returned or never received, and goods and unused packaging are back in stock',
+                      'أُعيد المبلغ أو لم يُستلم، ورجعت البضاعة والعبوة غير المستعملة للمخزون',
+                    ),
+                    false,
+                    true,
+                  ),
+                t('Void and restore stock', 'إلغاء البيع وإرجاع المخزون'),
+              )
+            : ''),
+      )
+    }
+  }
   if (tab === 'till') {
-    if (can('administerTill'))
+    if (can('administerTill') && !(journal && d.cfg.authority === 'center'))
       actions.push(
         action(
           'pos',
@@ -1368,7 +1594,7 @@ export function officeView(c: Ctx, journal = false) {
           t('Record cash sale', 'تسجيل بيع نقدي'),
         ),
       )
-    for (const r of all(d.rows).filter((x) => x.kind === 'shift'))
+    for (const r of all(d.rows).filter((x) => x.kind === 'shift' && !x.data.lines))
       collect(
         r.id,
         r.data.sku + ' · ' + r.state,
@@ -1777,13 +2003,46 @@ export function officeView(c: Ctx, journal = false) {
     )
     for (const r of all(d.rows).filter((x) => x.kind === 'packSpec'))
       collect(r.id, r.data.type + ' · ' + r.state + ' · ' + r.data.mm, code(r.data))
+    if (d.cfg.authority === 'center')
+      actions.push(
+        '<p>' +
+          t(
+            'Cash and manual bank transfers only. Online processors remain disabled.',
+            'الكاش والحوالات المصرفية اليدوية فقط. الدفع الإلكتروني موقوف.',
+          ) +
+          '</p>',
+        action(
+          'paymentChannels',
+          'methods',
+          select(
+            'value',
+            t('Checkout methods', 'طرق الدفع عند الطلب'),
+            {
+              cod: t('Cash only', 'كاش فقط'),
+              'cod,bank': t('Cash and bank transfer by request', 'كاش وحوالة مصرفية عند الطلب'),
+            },
+            d.cfg.methods,
+          ),
+          t('Configure cash and bank transfers', 'إعداد الكاش والحوالات المصرفية'),
+        ),
+      )
     actions.push(
       action(
         'bank',
         '',
         field('bank', t('Bank', 'المصرف'), d.cfg.bankName) +
           field('holder', t('Account holder', 'اسم صاحب الحساب'), d.cfg.bankHolder) +
-          field('account', t('Account or IBAN', 'رقم الحساب أو الآيبان'), d.cfg.bankAccount),
+          field('account', t('Account or IBAN', 'رقم الحساب أو الآيبان'), d.cfg.bankAccount) +
+          (d.cfg.authority === 'center'
+            ? tick(
+                'pending',
+                t(
+                  'Also supply these details to open transfers still awaiting instructions',
+                  'إظهار البيانات أيضًا للطلبات المفتوحة التي تنتظر تعليمات التحويل',
+                ),
+              )
+            : ''),
+
         t('Bank transfer details', 'بيانات التحويل المصرفي'),
       ),
     )
@@ -1822,7 +2081,7 @@ export function officeView(c: Ctx, journal = false) {
         (x) => ['show' + x, t('Visibility', 'ظهور') + ' · ' + x, ['on', 'off']] as const,
       ),
     ] as const) {
-      const val = d.cfg[k] ?? (k.endsWith('Methods') ? 'card,local,jawwal,bank,cod' : values[0] || '')
+      const val = d.cfg[k] ?? (k.endsWith('Methods') ? d.cfg.methods : values[0] || '')
       collect(
         k,
         label + ' · ' + val,
@@ -1904,7 +2163,46 @@ export function officeView(c: Ctx, journal = false) {
         t('Create or revise route', 'إضافة أو تعديل منطقة'),
       ),
     )
-    for (const r of all(d.routes)) collect(r.city, r.city + ' · ' + r.carrier, code(r))
+    if (d.cfg.authority === 'center') {
+      const label = t('Libya shipping rate in dirhams', 'تعرفة التوصيل داخل ليبيا بالدرهم')
+      collect(
+        'libyaRate',
+        label + ' · ' + d.cfg.libyaRate,
+        action(
+          'config',
+          'libyaRate',
+          count(label, d.cfg.libyaRate, 'value'),
+          t('Update all Libya routes for new orders', 'تعديل تعرفة كل مناطق ليبيا للطلبات الجديدة'),
+        ),
+      )
+    }
+    for (const r of all(d.routes))
+      collect(
+        r.city,
+        r.city + ' · ' + r.ar + ' · ' + r.carrier,
+        code(r) +
+          action(
+            'route',
+            r.city,
+            field('ar', t('Arabic city name', 'المدينة بالعربية'), r.ar) +
+              field('carrier', t('Carrier', 'شركة التوصيل'), r.carrier) +
+              opt('country', t('Country code', 'رمز الدولة'), r.country || '') +
+              opt('exclude', t('Excluded SKUs', 'رموز القطع المستثناة'), r.exclude?.join(',') || '') +
+              opt(
+                'expense',
+                t('Expense in minor units', 'تكلفة الشحنة بالوحدة الصغرى'),
+                String(r.expense ?? ''),
+              ) +
+              select('currency', t('Currency', 'العملة'), ['LYD', 'USD'], r.currency) +
+              (r.currency === 'LYD' && d.cfg.libyaRate
+                ? '<small>' + t('Libya uses the shared rate.', 'تُطبّق تعرفة ليبيا الموحّدة.') + '</small>'
+                : count(t('Delivery fee in minor units', 'التعرفة بالوحدة الصغرى'), String(r.rate))) +
+              count(t('Days', 'الأيام'), String(r.days), 'days') +
+              tick('active', t('Active', 'تفعيل'), r.active) +
+              tick('cod', t('Cash collection', 'تحصيل الكاش'), r.cod),
+            t('Edit delivery area', 'تعديل منطقة التوصيل'),
+          ),
+      )
   }
   if (tab === 'history')
     for (const r of all(d.audit))
@@ -1947,7 +2245,9 @@ export function officeView(c: Ctx, journal = false) {
               })),
           ),
       )
-  items = items.filter((r) => r.title.toLowerCase().includes((q.filter || '').toLowerCase()))
+  const term = (q.filter || '').trim().toLowerCase()
+  const exact = items.filter((r) => r.id.toLowerCase() === term)
+  items = term && exact.length ? exact : items.filter((r) => r.title.toLowerCase().includes(term))
   const at = Math.max(0, +q.at || 0)
   return { title, tab, tabs, at, actions, total: items.length, items: items.slice(at, at + 12) }
 }
