@@ -107,7 +107,7 @@ export function directory(c: Ctx, teams: boolean) {
           .join('')}</section>`,
     )
     .join('')
-  return `<div class="directory">${entries || emptyState('search', t('Looking for a particular cap?', 'تدوّر على كاب معيّن؟'), a('finder', t('Make a request', 'اطلبه'), 'btn'))}</div>`
+  return `<div class="directory">${entries || emptyState('search', t('Looking for a particular cap?', 'هل تبحث عن قبعة محددة؟'), a('finder', t('Make a request', 'اطلبه'), 'btn'))}</div>`
 }
 export function collections(c: Ctx) {
   const { t, a, models } = c
@@ -115,8 +115,8 @@ export function collections(c: Ctx) {
   if (!list.length)
     return emptyState(
       'gallery',
-      t('No collections yet.', 'ما فيش تشكيلات حالياً.'),
-      a('shop', t('Browse caps', 'تسوّق الكابات'), 'btn'),
+      t('No collections yet.', 'لا توجد تشكيلات متاحة حالياً.'),
+      a('shop', t('Browse caps', 'تسوّق القبعات'), 'btn'),
     )
   return list
     .map((x, i) => {
@@ -127,7 +127,7 @@ export function collections(c: Ctx) {
           ? x === 'Coast'
             ? t(
                 'Deep blues and warm earth tones, from fitted caps to bucket hats.',
-                'درجات الأزرق وألوان الأرض، من الكاب الثابت لقبعات الصيد.',
+                'درجات الأزرق والألوان الترابية في قبعات بمقاس ثابت وقبعات باكت.',
               )
             : t('Soft cotton, dark tones and a flash of green.', 'قطن ناعم ودرجات داكنة بلمسة خضراء.')
           : vs.slice(0, 3).map(c.name).join(' · ')
@@ -136,7 +136,7 @@ export function collections(c: Ctx) {
         .map((v) => a('product/' + v.id, img(v.media[0], c.name(v))))
         .join(
           '',
-        )}</div>${a('shop?collection=' + encodeURIComponent(x), t('Explore collection', 'شوف التشكيلة') + icon('next'), 'under')}</div></section>`
+        )}</div>${a('shop?collection=' + encodeURIComponent(x), t('Explore collection', 'استكشف التشكيلة') + icon('next'), 'under')}</div></section>`
     })
     .join('')
 }
@@ -245,7 +245,7 @@ export function toolbar(c: Ctx, page: string, count: number) {
       ? group(
           t('Availability', 'التوفّر'),
           [
-            ['ready', t('Ready now', 'متوفر توا')],
+            ['ready', t('Ready now', 'متاح الآن')],
             ['pre', t('Pre-order', 'طلب مسبق')],
           ]
             .map(([key, text]) => {

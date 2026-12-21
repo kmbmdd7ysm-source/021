@@ -344,3 +344,34 @@ test('Selecting a PDF on a bank installment and replacing it with an invalid fil
   assert.match(await p.locator('body').innerText(), /single-page PDF or image up to 2.8 MB/)
   await collect()
 })
+
+test('021 central rate, fixed prices, opening projection and bilingual non-binding inquiries', async () => {
+  const { commerce } = await import('../../src/shop.ts')
+  const { stories } = await import('../../src/stories.ts')
+  const d = seed()
+  stockRecord(d)
+  d.cfg.fx = '0'
+  const prices = all(d.variants).map((v) => ({ ...v.price }))
+  const config = () => office(ctx(d, 'cv', { tab: 'config' }, 'owner'))
+  assert.match(config(), /460 units at list price/)
+  for (const value of ['0', '5.1201', '50.001', '1e1'])
+    assert.throws(() => admin(d, 'config', 'fxDecimal', { value }))
+  assert.throws(() => admin(d, 'config', 'fxDecimal', { value: '5' }, 'service'))
+  admin(d, 'config', 'fxDecimal', { value: '5.125' })
+  assert.equal(d.cfg.fx, '5125')
+  assert.match(config(), /5\.125/)
+  assert.deepEqual(
+    all(d.variants).map((v) => v.price),
+    prices,
+  )
+  for (const lang of ['en', 'ar']) {
+    const html = commerce(ctx(d, 'product/C1-56', {}, '', lang))
+    assert.match(html, /support\?interest=C1-56/)
+    assert.doesNotMatch(html, /\/do\/add/)
+    const page = stories(ctx(d, 'support', { interest: 'C1-56' }, '', lang), '')
+    assert.match(page, /<textarea[^>]*>[^<]*C1-56/)
+    assert.match(page, lang === 'en' ? /does not reserve stock/ : /هذا استفسار فقط/)
+    assert.doesNotMatch(stories(ctx(d, 'support', { interest: 'unknown' }, '', lang), ''), /C1-56/)
+  }
+  assert.equal(all(d.orders).length, 0)
+})

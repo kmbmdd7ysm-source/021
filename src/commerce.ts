@@ -116,7 +116,7 @@ export function prices(d: Data, v: Dict<string>, bag: Item[], owner: string): Qu
           (i) => !d.variants[i.sku].equipment && !['Bucket', 'Beanie'].includes(d.variants[i.sku].style),
         ) &&
         !split,
-      'Box fits 2–3 baseball caps / العلبة لكابين أو ثلاثة',
+      'Box fits 2–3 baseball caps / تتسع العلبة لقبعتين أو ثلاث',
     )
   if (wrap === 'gift' || wrap === 'black') check(n === 1 && !split && !d.variants[bag[0].sku].equipment)
   if (wrap === 'gift')
@@ -125,7 +125,7 @@ export function prices(d: Data, v: Dict<string>, bag: Item[], owner: string): Qu
         !pre &&
         method !== 'cod' &&
         !(d.cfg.authority === 'center' && ['local', 'jawwal'].includes(method)),
-      'Gift needs one paid ready cap / اختار كاب واحد جاهز وادفع مسبقاً',
+      'Gift needs one paid ready cap / اختر قبعة واحدة جاهزة وادفع مسبقاً',
     )
   const lines = bag.map(({ sku, qty }) => {
     const a = d.variants[sku]
@@ -179,7 +179,7 @@ export function prices(d: Data, v: Dict<string>, bag: Item[], owner: string): Qu
   if (method === 'credit')
     check(
       wallet(d, owner, c) >= total,
-      'Store credit must cover the full order / رصيد المتجر لازم يغطي كامل الطلب',
+      'Store credit must cover the full order / يجب أن يغطي الرصيد كامل قيمة الطلب',
     )
   const schedule = staged ? plan(d, route, lines, v, shipping, tax, pack) : undefined
   const deposit = pre && c === 'USD' && v.deposit === 'yes'
@@ -278,7 +278,7 @@ export function hold(d: Data, u: string, v: Dict<string>, now = Date.now()) {
   if (prev) return prev
   check(
     v.key?.length >= 12 && !all(d.orders).some((x) => x.owner === u && x.status === 'holding'),
-    'Existing hold / عندك حجز',
+    'Existing hold / لديك حجز قائم',
   )
   const p = get(d, u),
     q = prices(d, v, p.bag, u)

@@ -92,6 +92,10 @@ const groups: Dict<string[]> = {
   supply: ['procure'],
 }
 export function operate(c: Ctx, b: Dict<string>) {
+  if (b.op === 'config' && b.key === 'fxDecimal') {
+    check(/^\d{1,2}(?:\.\d{1,3})?$/.test(b.value))
+    b = { ...b, key: 'fx', value: String(Math.round(Number(b.value) * 1000)) }
+  }
   const { d, role, staff } = c,
     { key, op, reason } = b,
     perm = Object.keys(groups).find((k) => groups[k].includes(op))
@@ -1606,6 +1610,68 @@ export function office(c: Ctx) {
     actions.push(
       action(
         'config',
+        'fxDecimal',
+        field(
+          'value',
+          t('021 exchange rate · LYD per USD', 'سعر الصرف في 021 · دينار ليبي لكل دولار'),
+          +d.cfg.fx ? String(+d.cfg.fx / 1000) : '',
+          'number',
+          'min="0.001" max="50" step="0.001" required',
+        ) +
+          '<small>' +
+          t(
+            'Applies to new calculations. Listed prices and earlier transactions stay unchanged.',
+            'يسري على الحسابات الجديدة. تبقى أسعار البيع والمعاملات السابقة ثابتة.',
+          ) +
+          '</small>',
+        t('Update rate', 'تحديث سعر الصرف'),
+      ),
+    )
+    const plan = d.audit['opening-021-v1']
+    if (role === 'owner' && plan?.kind === 'opening proposal') {
+      let total = 0,
+        qty = 0
+      for (const v of all(d.variants)) {
+        const n = Number(plan.data[v.id] || 0)
+        total += n * v.price.LYD
+        qty += n
+      }
+      const money = (amount: number) => c.money(amount, 'LYD')
+      actions.push(
+        '<section><h3>' +
+          t('Opening plan · estimated gross profit', 'خطة الافتتاح · تقديرات إجمالي الربح') +
+          '</h3><p>' +
+          qty +
+          t(' units at list price · ', ' قطعة بسعر البيع الحالي · ') +
+          money(total) +
+          '</p><p>' +
+          t(
+            'Assumes all units sell. Cost limits include packaging. Estimates exclude delivery, fees, tax and overhead. No entries are posted.',
+            'بافتراض بيع جميع القطع. يشمل سقف التكلفة التغليف ولا يشمل التوصيل والرسوم والضرائب والمصاريف التشغيلية. لا تُسجّل هذه التقديرات في الحسابات.',
+          ) +
+          '</p>' +
+          [30, 40, 50]
+            .map((rate) => {
+              const profit = Math.round((total * rate) / 100),
+                budget = total - profit
+              return (
+                '<p>' +
+                rate +
+                t('% margin · gross profit ', '٪ هامش ربح · إجمالي الربح ') +
+                money(profit) +
+                t(' · cost limit ', ' · سقف التكلفة ') +
+                money(budget) +
+                (+d.cfg.fx ? ' ≈ ' + c.money(Math.round((budget * 100) / +d.cfg.fx), 'USD') : '') +
+                '</p>'
+              )
+            })
+            .join('') +
+          '</section>',
+      )
+    }
+    actions.push(
+      action(
+        'config',
         'displayMode',
         select(
           'value',
@@ -1662,7 +1728,7 @@ export function office(c: Ctx) {
     for (const [k, label, values] of [
       ['fullPayment', t('Full prepayment', 'الدفع بالكامل'), ['on', 'off']],
       ['splitPayment', t('Split payments', 'تقسيم الدفعات'), ['on', 'off']],
-      ['deliveryCash', t('Cash on delivery', 'كاش عند الاستلام'), ['on', 'off']],
+      ['deliveryCash', t('Cash on delivery', 'الدفع عند الاستلام'), ['on', 'off']],
       [
         'bankChecks',
         t('Bank receipt verification · staff required', 'اعتماد الحوالة من موظف أو اثنين'),
@@ -1732,7 +1798,6 @@ export function office(c: Ctx) {
       'tiers',
       'percent',
       'coupon',
-      'fx',
       'standard',
       'gift',
       'black',

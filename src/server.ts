@@ -811,7 +811,7 @@ app.get(/^\/(en|ar)(?:\/(.*))?$/, async (req, res) => {
                 ? c.a('cv/start', c.t('Sign in with Center Vision', 'الدخول من سنتر فيجن'), 'btn')
                 : c.t(
                     'The preview is private. Staff access requires the connected Center Vision workspace.',
-                    'التجربة خاصة. دخول الموظفين يحتاج ربط مساحة سنتر فيجن.',
+                    'هذه تجربة خاصة. يتطلب دخول الموظفين الربط بمساحة عمل سنتر فيجن.',
                   )
               : c.form(
                   'staff',
@@ -827,11 +827,11 @@ app.get(/^\/(en|ar)(?:\/(.*))?$/, async (req, res) => {
     res.status(404)
     return shell(
       c,
-      c.t('Page not found', 'الصفحة مش موجودة'),
+      c.t('Page not found', 'الصفحة غير موجودة'),
       emptyState(
         'compass',
-        c.t('This link is unavailable.', 'الرابط هذا مش متاح.'),
-        c.a('shop', c.t('Browse caps', 'تسوّق الكابات'), 'btn'),
+        c.t('This link is unavailable.', 'هذا الرابط غير متاح.'),
+        c.a('shop', c.t('Browse caps', 'تسوّق القبعات'), 'btn'),
       ),
     )
   }
@@ -992,7 +992,7 @@ app.post('/:lang/do/:action', rateLimit({ limit: 70, windowMs: 60000 }), async (
           '<p>' +
             c.t(
               'Save this once. Anyone with it can access your account.',
-              'احفظ الرمز توا. أي حد عنده الرمز يقدر يدخل لحسابك.',
+              'احفظ الرمز الآن ولا تشاركه مع أحد. يمكن لمن يملكه الدخول إلى حسابك.',
             ) +
             '</p><code>' +
             privateKey +

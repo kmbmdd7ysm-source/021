@@ -130,7 +130,7 @@ export function securityControls(c: Ctx) {
             'confirmed',
             t(
               'Delete my sign-in and personal preferences. Order and accounting records are retained.',
-              'حذف بيانات الدخول وتفضيلاتي. تبقى سجلات الطلبات والمحاسبة محفوظة.',
+              'حذف بيانات الدخول والتفضيلات. نحتفظ بسجلات الطلبات والمحاسبة.',
             ),
             false,
             true,

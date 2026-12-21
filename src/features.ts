@@ -90,7 +90,7 @@ export function extra(c: Ctx) {
     )
   const cNames = Object.fromEntries(Object.keys(shades).map((x) => [x, color(x)]))
   const any = t('Any', 'الكل'),
-    choose = t('Choose', 'اختار')
+    choose = t('Choose', 'اختر')
   const styleList = Object.fromEntries(taxonomy.styles.map((x) => [x, t(x, styles[x])]))
   const sel = (k: string, label: string, items: Dict<string>) =>
     select(k, label, { '': any, ...items }, q[k])
@@ -103,7 +103,7 @@ export function extra(c: Ctx) {
     daily: t('Everyday', 'يومي'),
   })
   const find = visibleSection(c, 'finder') ? a('finder', t('Ask Finder', 'اسألنا على كاب'), 'chip') : ''
-  const browse = a('shop', t('Browse caps', 'تسوّق الكابات'), 'chip')
+  const browse = a('shop', t('Browse caps', 'تسوّق القبعات'), 'chip')
   const upload =
     field(
       'photo',
@@ -116,7 +116,7 @@ export function extra(c: Ctx) {
       'rights',
       t(
         'I can share this image for review for 30 days.',
-        'نوافق على مراجعة صورتي لمدة 30 يوم وعندي حق استخدامها.',
+        'أملك حق استخدام هذه الصورة وأوافق على مراجعتها لمدة 30 يوماً.',
       ),
     )
   if (
@@ -175,7 +175,7 @@ export function extra(c: Ctx) {
     return show(
       title[page],
       `${page === 'search' ? `<button class="query" data-open="search">${icon('search')}${e(q.q) || t('Search caps', 'ابحث عن كاب')}${icon('edit')}</button>` : ''}${links}${toolbar(c, page, results.length)}
-${results.length ? grid(results.slice(offset, offset + 8)) : emptyState('search', t('No matches. Try a different color or size.', 'ما لقيناش نتيجة. جرّب لون أو مقاس ثاني.'), a('shop', t('Clear filters', 'مسح التصفية'), 'btn'))}
+${results.length ? grid(results.slice(offset, offset + 8)) : emptyState('search', t('No results. Try another color or size.', 'لا توجد نتائج مطابقة. جرّب لوناً أو مقاساً آخر.'), a('shop', t('Clear filters', 'مسح التصفية'), 'btn'))}
 <div class="row pages">${offset ? jump(offset - 8) : ''}${results.length > offset + 8 ? jump(offset + 8) : ''}</div>
 ${page === 'search' || !results.length ? '<div class="row alternatives">' + find + a('visual', icon('camera') + t('Search by image', 'بحث بصورة'), 'under') + '</div>' : ''}`,
     )
@@ -186,7 +186,7 @@ ${page === 'search' || !results.length ? '<div class="row alternatives">' + find
     )
     return show(
       t('021 Fit', 'مقاسك مع 021'),
-      `<div class="duo start"><div>${measuring(c)}<p>${t('Between sizes? Try both. Trial ranges are estimates.', 'بين مقاسين؟ جرّب الاثنين. الجداول التجريبية تقديرية.')}</p>${form('fit', field('cm', t('Circumference', 'المحيط'), String(p.cm || ''), 'number', 'step=".01" min="1"') + select('unit', t('Unit', 'الوحدة'), ['cm', 'in']) + select('known', t('Or a size you own', 'أو مقاس عندك'), { '': '—', ...options(variants.filter((v) => !!v.chart && v.size !== 'OS')) }) + select('choice', t('Fit preference', 'طريقة اللبس'), { auto: t('Use fit memory', 'حسب تجربتي السابقة'), '0': t('Exact measurement', 'القياس نفسه'), '-1': t('Closer', 'أضيق'), '1': t('Roomier', 'أوسع') }, String(p.fitChoice ?? 'auto')), {}, t('Recommend', 'اعرف مقاسي'))}</div><div>${chartNotes(c, matches)}${p.cm ? '<b>' + p.cm + ' cm</b>' + grid(matches) + a('shop?fit=yes', t('Shop my size', 'تسوّق مقاسي'), 'btn') : ''}</div></div>`,
+      `<div class="duo start"><div>${measuring(c)}<p>${t('Between sizes? Try both. Trial ranges are estimates.', 'بين مقاسين؟ جرّب كليهما. المقاسات التجريبية تقديرية.')}</p>${form('fit', field('cm', t('Circumference', 'المحيط'), String(p.cm || ''), 'number', 'step=".01" min="1"') + select('unit', t('Unit', 'الوحدة'), ['cm', 'in']) + select('known', t('Or a size you own', 'أو مقاس عندك'), { '': '—', ...options(variants.filter((v) => !!v.chart && v.size !== 'OS')) }) + select('choice', t('Fit preference', 'طريقة اللبس'), { auto: t('Use fit memory', 'حسب تجربتي السابقة'), '0': t('Exact measurement', 'القياس نفسه'), '-1': t('Closer', 'أضيق'), '1': t('Roomier', 'أوسع') }, String(p.fitChoice ?? 'auto')), {}, t('Recommend', 'اعرف مقاسي'))}</div><div>${chartNotes(c, matches)}${p.cm ? '<b>' + p.cm + ' cm</b>' + grid(matches) + a('shop?fit=yes', t('Shop my size', 'تسوّق مقاسي'), 'btn') : ''}</div></div>`,
     )
   }
   if (page === 'compare') {
@@ -198,7 +198,7 @@ ${page === 'search' || !results.length ? '<div class="row alternatives">' + find
           'compare',
           t(
             'Choose two or three caps from their product pages.',
-            'اختار كابين أو ثلاثة من صفحات المنتجات.',
+            'اختر قبعتين أو ثلاثاً من صفحات المنتجات.',
           ),
           browse,
         ),
@@ -212,7 +212,7 @@ ${page === 'search' || !results.length ? '<div class="row alternatives">' + find
     ]
     return show(
       t('Side by side', 'قارن'),
-      `<div data-tools class="row"><button data-view="0" class="chip">${icon('cap')}${t('Front', 'الأمام')}</button><button data-view="1" class="chip">${icon('angles')}${t('Back', 'الخلف')}</button>${browse}</div><div class="comparison">${list.map((v) => '<div>' + img(v.media[0], name(v), 'sync') + '<h3>' + name(v) + '</h3>' + attrs.map(([k, en, ar]) => '<p>' + t(en, ar) + '<br><b>' + labelFor(c, String(v[k as keyof Variant])) + '</b></p>').join('') + money(v.price.LYD) + '<p>' + state(v) + '</p>' + a('product/' + v.id, t('Details', 'التفاصيل')) + form('compare', '', { sku: v.id }, icon('close', t('Remove', 'احذف')), '') + '</div>').join('')}</div><p>${t('Fitted has a fixed circumference. Adjustable and snapback allow fine tuning. Select two or three from product pages.', 'المقاس الثابت ما يتعدّلش. السناب باك يتوسّع ويتضيّق. اختار اثنين أو ثلاثة من صفحة المنتج.')}</p>`,
+      `<div data-tools class="row"><button data-view="0" class="chip">${icon('cap')}${t('Front', 'الأمام')}</button><button data-view="1" class="chip">${icon('angles')}${t('Back', 'الخلف')}</button>${browse}</div><div class="comparison">${list.map((v) => '<div>' + img(v.media[0], name(v), 'sync') + '<h3>' + name(v) + '</h3>' + attrs.map(([k, en, ar]) => '<p>' + t(en, ar) + '<br><b>' + labelFor(c, String(v[k as keyof Variant])) + '</b></p>').join('') + money(v.price.LYD) + '<p>' + state(v) + '</p>' + a('product/' + v.id, t('Details', 'التفاصيل')) + form('compare', '', { sku: v.id }, icon('close', t('Remove', 'احذف')), '') + '</div>').join('')}</div><p>${t('Fitted caps have a fixed size. Adjustable caps and snapbacks let you change the fit. Choose two or three caps to compare.', 'المقاس الثابت ما يتعدّلش. السناب باك يتوسّع ويتضيّق. اختار اثنين أو ثلاثة من صفحة المنتج.')}</p>`,
     )
   }
   if (page === 'studio') {
@@ -223,21 +223,21 @@ ${page === 'search' || !results.length ? '<div class="row alternatives">' + find
         'Virtual Mirror',
         'المرآة الافتراضية',
         'Try a shape on camera.',
-        'جرّب شكل الكاب بالكاميرا.',
+        'جرّب القبعة باستخدام الكاميرا.',
       ],
       [
         'match',
         'match',
         'Style Match',
-        'نسّق مع لبستك',
+        'نسّق إطلالتك',
         'Pick shades from an outfit.',
-        'اختار الألوان من صورة لبستك.',
+        'اختر ألواناً من صورة ملابسك.',
       ],
       [
         'stylist',
         'compass',
         'Find your cap',
-        'اختار كابك',
+        'اختر قبعتك',
         'Start with fit, occasion and budget.',
         'ابدأ بمقاسك والمناسبة والميزانية.',
       ],
@@ -247,7 +247,7 @@ ${page === 'search' || !results.length ? '<div class="row alternatives">' + find
         'Visual search',
         'البحث بصورة',
         'Look for a similar cap.',
-        'دور على كاب يشبه اللي في الصورة.',
+        'ابحث عن قبعة تشبه التي في الصورة.',
       ],
       [
         'color',
@@ -255,7 +255,7 @@ ${page === 'search' || !results.length ? '<div class="row alternatives">' + find
         'Color Room',
         'غرفة الألوان',
         'Explore crown, brim and thread.',
-        'اختار ألوان التاج والحافة والتطريز.',
+        'اختر ألوان التاج والحافة والتطريز.',
       ],
       [
         'custom',
@@ -263,7 +263,7 @@ ${page === 'search' || !results.length ? '<div class="row alternatives">' + find
         'Custom embroidery',
         'تطريز خاص',
         'Preview a name or number.',
-        'جرّب اسم أو رقم على الكاب.',
+        'جرّب إضافة اسم أو رقم إلى القبعة.',
       ],
     ]
     const picture =
@@ -308,7 +308,7 @@ ${page === 'search' || !results.length ? '<div class="row alternatives">' + find
           : []
       return show(
         t('Discover your style', 'اكتشف ذوقك'),
-        `<div data-tools class="focus">${v ? a('product/' + v.id, img(v.media[0], name(v), 'tryImage', true) + `<h2>${name(v)}</h2><p>${color(v.crown)} · ${labelFor(c, v.style)} · ${money(v.price.LYD)}</p>`) : emptyState('check', t('You’ve seen all the available caps.', 'شفت كل الكابات المتوفرة.'), browse)}
+        `<div data-tools class="focus">${v ? a('product/' + v.id, img(v.media[0], name(v), 'tryImage', true) + `<h2>${name(v)}</h2><p>${color(v.crown)} · ${labelFor(c, v.style)} · ${money(v.price.LYD)}</p>`) : emptyState('check', t('You’ve seen all the available caps.', 'استعرضت جميع القبعات المتاحة.'), browse)}
       <div class="swipeActions">${v ? form('taste', '', { sku: v.id, act: 'pass' }, icon('close', t('Skip', 'تخطّي')), 'pass') : ''}${undo}${v ? form('taste', '', { sku: v.id, act: 'save' }, icon('heart', t('Like', 'عجبني')), 'save') : ''}</div>
       ${a('studio', t('021 Studio', 'استوديو 021') + icon('next'), 'under')}</div>
       ${picks.length ? '<h2>' + t('For you', 'اختيارات ليك') + '</h2>' + grid(picks) : ''}
@@ -333,7 +333,7 @@ ${page === 'search' || !results.length ? '<div class="row alternatives">' + find
           ? grid(p.likes.map((k) => d.variants[k]))
           : emptyState(
               'heart',
-              t('Save a cap to find it here.', 'اضغط على القلب باش تلقى الكاب هنا.'),
+              t('Save a cap to find it here.', 'اضغط على رمز القلب لحفظ القبعة هنا.'),
               browse,
             )) +
           (p.likes.length >= 2 && d.cfg.showVoting !== 'off'
@@ -365,7 +365,7 @@ ${page === 'search' || !results.length ? '<div class="row alternatives">' + find
       const next = thresholds[level + 1]
       const perks = (i: number) =>
         [
-          +d.cfg.points > 0 ? t('Points on delivered caps', 'نقاط على الكابات اللي تستلمها') : '',
+          +d.cfg.points > 0 ? t('Points on delivered caps', 'اكسب نقاطاً على كل قبعة تستلمها') : '',
           i >= Number(d.cfg.freeShipTier ?? 4)
             ? t('Free shipping on qualifying orders', 'توصيل مجاني للطلبات المؤهلة')
             : '',
@@ -458,7 +458,7 @@ ${page === 'search' || !results.length ? '<div class="row alternatives">' + find
             '<p>' +
               t(
                 'This replaces any previous recovery code. Save it offline.',
-                'الرمز الجديد يلغي رمز الاسترجاع القديم. احتفظ بيه في مكان آمن.',
+                'سيُلغى رمز الاسترداد السابق. احفظ الرمز الجديد في مكان آمن.',
               ) +
               '</p>',
             {},
@@ -514,7 +514,7 @@ ${page === 'search' || !results.length ? '<div class="row alternatives">' + find
               )
             })
             .join('')
-        : emptyState('cap', t('Your collection is empty.', 'مجموعتك ما زالت فاضية.'), browse)) +
+        : emptyState('cap', t('Your collection is empty.', 'لا توجد قطع في مجموعتك بعد.'), browse)) +
       (gaps.length
         ? '<p>' + t('Missing colors', 'الألوان الناقصة') + ' · ' + gaps.map(color).join(' / ') + '</p>'
         : '') +
@@ -582,11 +582,11 @@ ${page === 'search' || !results.length ? '<div class="row alternatives">' + find
                 ? img('/private/' + r.data.proof, t('Supplier proof', 'عيّنة المورّد'), 'focus') +
                   form(
                     'approve',
-                    tick('confirmed', t('Approve this proof', 'نعتمد العيّنة هذي'), false, true),
+                    tick('confirmed', t('Approve this proof', 'أعتمد هذه العينة'), false, true),
                     { key: r.id, version: r.data.version },
                     t('Approve proof', 'موافقة'),
                   )
-                : t('Proof expired. Contact service.', 'انتهت العيّنة، تواصل معانا.')
+                : t('Proof expired. Contact service.', 'انتهت صلاحية العينة. تواصل معنا.')
               : ''),
         ),
       )
@@ -624,7 +624,7 @@ ${page === 'search' || !results.length ? '<div class="row alternatives">' + find
           ) +
           (p.recent.length
             ? '<h2>' +
-              t('Recently viewed', 'شفتها مؤخراً') +
+              t('Recently viewed', 'شاهدتها مؤخراً') +
               '</h2>' +
               grid(p.recent.map((k) => d.variants[k]))
             : '')
@@ -637,7 +637,7 @@ ${page === 'search' || !results.length ? '<div class="row alternatives">' + find
           (p.address ? '<p>' + e(p.address) + '</p>' : '') ||
           emptyState(
             'location',
-            t('No saved addresses yet.', 'ما عندكش عناوين محفوظة.'),
+            t('No saved addresses yet.', 'لا توجد عناوين محفوظة.'),
             a('account?view=settings', t('Manage details', 'إدارة بياناتي'), 'under'),
           ),
       ],
@@ -665,7 +665,7 @@ ${page === 'search' || !results.length ? '<div class="row alternatives">' + find
           : '') + requests ||
           emptyState(
             'contact',
-            t('No open requests.', 'ما عندكش طلبات خدمة.'),
+            t('No open requests.', 'لا توجد طلبات خدمة.'),
             a('support', t('Get help', 'اطلب مساعدة'), 'under'),
           ),
       ],
@@ -677,7 +677,7 @@ ${page === 'search' || !results.length ? '<div class="row alternatives">' + find
             'heart',
             t(
               'Save the caps you like to shape your selection.',
-              'احفظ الكابات اللي تعجبك باش نختارولك منها.',
+              'احفظ قبعاتك المفضلة لنقترح عليك خيارات تناسبك.',
             ),
             a('discover', t('Discover', 'اكتشف'), 'btn'),
           ),
@@ -761,7 +761,7 @@ ${page === 'search' || !results.length ? '<div class="row alternatives">' + find
         ? r.owner !== u
           ? form('refer', '', { code }, t('Accept referral', 'قبول الدعوة'))
           : t('Copy this private URL.', 'انسخ الرابط الخاص.')
-        : `${kind === 'year' && items.length ? '<h3>' + t('First cap', 'أول كاب') + ' · ' + name(items[0]) + '</h3><p>' + t('Caps this year', 'كابات السنة') + ' · ' + items.length + '</p>' : ''}<p>${items.length} · ${items.map((x) => [name(x), color(x.crown), e(x.team)].join(' ')).join(' / ')}</p><div class="grid">${items.map((v) => '<div>' + c.card(v) + (['vote', 'battle'].includes(kind) ? '<strong>' + all(d.rows).filter((x) => x.data.poll === r.id && x.data.sku === v.id).length + '</strong> ' + (!voted && r.owner !== u ? form('vote', '', { code: r.link, sku: v.id, kind }, t('Vote', 'صوّت'), 'chip') : '') : '') + '</div>').join('')}</div>`) +
+        : `${kind === 'year' && items.length ? '<h3>' + t('First cap', 'أول كاب') + ' · ' + name(items[0]) + '</h3><p>' + t('Caps this year', 'قبعات العام') + ' · ' + items.length + '</p>' : ''}<p>${items.length} · ${items.map((x) => [name(x), color(x.crown), e(x.team)].join(' ')).join(' / ')}</p><div class="grid">${items.map((v) => '<div>' + c.card(v) + (['vote', 'battle'].includes(kind) ? '<strong>' + all(d.rows).filter((x) => x.data.poll === r.id && x.data.sku === v.id).length + '</strong> ' + (!voted && r.owner !== u ? form('vote', '', { code: r.link, sku: v.id, kind }, t('Vote', 'صوّت'), 'chip') : '') : '') + '</div>').join('')}</div>`) +
         (kind === 'vote' ? '<div data-tools data-poll></div>' : ''),
     )
   }
@@ -780,7 +780,7 @@ ${page === 'search' || !results.length ? '<div class="row alternatives">' + find
         '<p>' +
         e(v.care[c.L]) +
         '</p>' +
-        t('A QR alone cannot establish authenticity.', 'الرمز بروحه ما يثبتش الأصالة.') +
+        t('A QR code alone cannot prove authenticity.', 'لا يكفي الرمز وحده لإثبات الأصالة.') +
         grid([v]) +
         a('club', '021 Club', 'chip') +
         (r.owner === u
@@ -898,7 +898,7 @@ ${page === 'search' || !results.length ? '<div class="row alternatives">' + find
             'gift-bag',
             select(
               'model',
-              t('1 · Choose a cap', '1 · اختار الكاب'),
+              t('1 · Choose a cap', '1 · اختر القبعة'),
               Object.fromEntries(group.map((v) => [v.model, v.name[c.L] + ' · ' + color(v.crown)])),
               item.model,
               '',
@@ -923,7 +923,7 @@ ${page === 'search' || !results.length ? '<div class="row alternatives">' + find
                 Object.fromEntries(gifts.map((v) => [v.id, v.name[c.L] + ' · ' + labelFor(c, v.size)])),
                 item.id,
               ) +
-              `<p data-gift-delivery>${t('After full payment, send a private link valid for 14 days. The recipient confirms size, address and delivery before dispatch.', 'بعد الدفع بالكامل، ابعث رابط خاص صالح لأسبوعين. المستلم يأكد المقاس والعنوان والتوصيل قبل الشحن.')}</p><p data-standard-delivery hidden>${t('Confirm the size now and enter the delivery address at checkout.', 'أكد المقاس توا وحدد عنوان التوصيل وقت الطلب.')}</p>` +
+              `<p data-gift-delivery>${t('After full payment, send a private link valid for 14 days. The recipient confirms size, address and delivery before dispatch.', 'بعد الدفع الكامل، أرسل رابطاً خاصاً صالحاً لأسبوعين. يؤكد المستلم المقاس والعنوان وطريقة التوصيل قبل الشحن.')}</p><p data-standard-delivery hidden>${t('Confirm the size now and enter the delivery address at checkout.', 'أكّد المقاس الآن وحدد عنوان التوصيل عند الطلب.')}</p>` +
               (p.bag.length
                 ? tick('save', t('Save other bag items for later', 'احفظ القطع الثانية لبعدين'), true)
                 : '') +
@@ -986,18 +986,18 @@ ${page === 'search' || !results.length ? '<div class="row alternatives">' + find
     const v = code ? d.variants[code] : models.find((x) => !x.equipment)
     const options = v && silhouettes(c, 'cap', v)
     if (!v || !options)
-      return show(t('Virtual Mirror', 'المرآة الافتراضية'), a('shop', t('Choose a cap', 'اختار كاب')))
+      return show(t('Virtual Mirror', 'المرآة الافتراضية'), a('shop', t('Choose a cap', 'اختر قبعة')))
     return show(
       t('Virtual Mirror', 'المرآة الافتراضية'),
-      `<div data-mirror class="duo"><div><video hidden playsinline muted></video><canvas width="640" height="480" hidden></canvas>${img(v.media[0], v.name[c.L], 'portrait example')}</div><div class="stack"><p>${t('A visual preview, not a size measurement. The camera stays on your device until you share.', 'المعاينة للشكل فقط. صورك تبقى على جهازك لين تختار تشاركها.')}</p>${options}<button class="btn" data-start>${icon('camera')}${t('Start camera', 'شغّل الكاميرا')}</button>${fold(t('Adjust fit', 'ضبط المحاذاة'), field('width', t('Width', 'العرض'), '112', 'range', 'min="80" max="145"') + field('height', t('Hair and glasses clearance', 'مسافة للشعر والنظارات'), '0', 'range', 'min="-15" max="30"'))}<p role="status" id="cameraState"></p><div hidden id="capture"><button data-stop>${t('Stop', 'وقّف')}</button><button data-snap disabled>${icon('camera')}${t('Capture', 'صوّر')}</button><button data-share disabled>${icon('share')}${t('Share latest', 'شارك الأخيرة')}</button></div><button data-clear hidden>${icon('remove')}${t('Delete captures', 'امسح الصور')}</button><div class="comparison" id="shots"></div>${a('compare', t('Compare stills', 'قارن الصور'), 'chip')}</div></div>`,
+      `<div data-mirror class="duo"><div><video hidden playsinline muted></video><canvas width="640" height="480" hidden></canvas>${img(v.media[0], v.name[c.L], 'portrait example')}</div><div class="stack"><p>${t('A visual preview, not a size measurement. The camera stays on your device until you share.', 'المعاينة تقريبية. تبقى صورك على جهازك ما لم تختر مشاركتها.')}</p>${options}<button class="btn" data-start>${icon('camera')}${t('Start camera', 'شغّل الكاميرا')}</button>${fold(t('Adjust fit', 'ضبط المحاذاة'), field('width', t('Width', 'العرض'), '112', 'range', 'min="80" max="145"') + field('height', t('Hair and glasses clearance', 'مسافة للشعر والنظارات'), '0', 'range', 'min="-15" max="30"'))}<p role="status" id="cameraState"></p><div hidden id="capture"><button data-stop>${t('Stop', 'وقّف')}</button><button data-snap disabled>${icon('camera')}${t('Capture', 'صوّر')}</button><button data-share disabled>${icon('share')}${t('Share latest', 'شارك الأخيرة')}</button></div><button data-clear hidden>${icon('remove')}${t('Delete captures', 'حذف الصور')}</button><div class="comparison" id="shots"></div>${a('compare', t('Compare stills', 'قارن الصور'), 'chip')}</div></div>`,
     )
   }
   if (['match', 'visual', 'wardrobe', 'stylist', 'advisor', 'finder'].includes(page)) {
     const title: Dict<string> = {
-      match: t('Style Match', 'نسّق مع لبستك'),
+      match: t('Style Match', 'نسّق إطلالتك'),
       visual: t('Visual search', 'بحث بالصورة'),
       wardrobe: t('Wardrobe', 'خزانتي'),
-      stylist: t('Find your cap', 'اختار كابك'),
+      stylist: t('Find your cap', 'اختر قبعتك'),
       advisor: t('Gift advisor', 'مستشار الهدايا'),
       finder: t('Special requests', 'طلب خاص'),
     }
@@ -1006,7 +1006,7 @@ ${page === 'search' || !results.length ? '<div class="row alternatives">' + find
         ? search(d, p, { ...q, crown: q.color }).filter(stock)
         : rank(d, p, q, page === 'stylist')
     const image = ['match', 'visual', 'wardrobe'].includes(page)
-      ? `<div data-tools class="stack"><p>${page === 'visual' ? t('Upload a cap photo. Frame the cap to find similar shapes and colors.', 'ارفع صورة كاب وحدده باش ندوّروا على أشكال وألوان قريبة.') : page === 'match' ? t('Choose an outfit or sneakers. Sample a color to coordinate your cap.', 'اختار صورة لبستك أو حذائك وحدّد لون باش ننسقوا معاه الكاب.') : t('Choose a photo and select the color to save.', 'اختار صورة وحدد اللون اللي تبي تحفظه.')} <small>${t('Processed on this device.', 'التحليل على جهازك.')}</small></p>${field('local', page === 'match' ? t('Outfit photo', 'صورة اللبسة') : page === 'visual' ? t('Cap photo', 'صورة الكاب') : t('Add a photo', 'أضف صورة'), '', 'file', 'accept="image/png,image/jpeg,image/webp"')}<canvas width="500" height="300" hidden></canvas><output id="palette"></output><div id="likely" aria-live="polite" data-catalog="${e(JSON.stringify(models.filter(stock).map((v) => ({ src: v.media[0], views: v.media.slice(0, 2), name: v.name[c.L], href: c.url('product/' + v.id) }))))}"></div></div>`
+      ? `<div data-tools class="stack"><p>${page === 'visual' ? t('Upload a cap photo. Frame the cap to find similar shapes and colors.', 'ارفع صورة وحدّد القبعة للبحث عن تصاميم وألوان مشابهة.') : page === 'match' ? t('Choose an outfit or sneakers. Sample a color to coordinate your cap.', 'اختر صورة لملابسك أو حذائك وحدّد لوناً لنقترح قبعة تناسبه.') : t('Choose a photo and select the color to save.', 'اختر صورة وحدد اللون الذي تريد حفظه.')} <small>${t('Processed on this device.', 'التحليل على جهازك.')}</small></p>${field('local', page === 'match' ? t('Outfit photo', 'صورة اللبسة') : page === 'visual' ? t('Cap photo', 'صورة الكاب') : t('Add a photo', 'أضف صورة'), '', 'file', 'accept="image/png,image/jpeg,image/webp"')}<canvas width="500" height="300" hidden></canvas><output id="palette"></output><div id="likely" aria-live="polite" data-catalog="${e(JSON.stringify(models.filter(stock).map((v) => ({ src: v.media[0], views: v.media.slice(0, 2), name: v.name[c.L], href: c.url('product/' + v.id) }))))}"></div></div>`
       : ''
     const fields =
       colors +
@@ -1030,7 +1030,7 @@ ${page === 'search' || !results.length ? '<div class="row alternatives">' + find
       (page === 'finder' ? field('q', t('Model or search', 'الموديل أو الوصف'), q.q, 'search', '') : '')
     const explain = (v: Variant) => {
       const reason = [
-        v.crown === q.color ? t('Matches your main color', 'نفس اللون اللي اخترته') : '',
+        v.crown === q.color ? t('Matches your main color', 'يطابق اللون المختار') : '',
         v.thread === q.color || v.brim === q.color
           ? t('An accent picks up your color', 'تفصيلة بنفس اللون')
           : '',
@@ -1038,12 +1038,12 @@ ${page === 'search' || !results.length ? '<div class="row alternatives">' + find
           ? t('One color from crown to brim', 'لون واحد للتاج والحافة')
           : '',
         q.look === 'pattern' && v.thread === v.crown
-          ? t('Tonal stitching balances a print', 'خيط بنفس اللون يوازن النقشة')
+          ? t('Tonal stitching balances a print', 'خيط بلون مماثل يوازن النقشة')
           : '',
         q.look === 'contrast' && v.thread !== v.crown
           ? t('Contrast stitching echoes the outfit', 'التطريز يكرر تباين الألوان')
           : '',
-        affinity(d, p, v) > 0.3 ? t('Similar to your saved caps', 'يشبه الكابات اللي حفظتها') : '',
+        affinity(d, p, v) > 0.3 ? t('Similar to your saved caps', 'تشبه قبعاتك المحفوظة') : '',
         p.cm ? t('Within your saved fit range', 'ضمن مقاسك المحفوظ') : '',
         q.occasion === 'travel' && v.closure === 'Adjustable'
           ? t('Adjustable for travel', 'سهل التعديل للسفر')
@@ -1055,7 +1055,7 @@ ${page === 'search' || !results.length ? '<div class="row alternatives">' + find
           ? t('High court profile', 'ستايل ملعب بتاج مرتفع')
           : '',
         p.personal && p.likes.some((k) => d.variants[k].style === v.style)
-          ? t('A shape you saved', 'نفس شكل اختياراتك')
+          ? t('A shape you saved', 'تصميم يشبه اختياراتك')
           : '',
       ].filter(Boolean)
       return reason.join(' · ') || t('Available within the selected filters', 'متوفر حسب اختياراتك')
@@ -1069,14 +1069,14 @@ ${page === 'search' || !results.length ? '<div class="row alternatives">' + find
                 ? '<h3>' +
                     (match
                       ? t('Possible matches by color', 'نتائج محتملة حسب اللون')
-                      : t('Similar', 'كابات مشابهة')) +
+                      : t('Similar', 'قبعات مشابهة')) +
                     '</h3>' +
                     grid(list)
                 : ''
             })
             .join('')
         : !pool.length
-          ? emptyState('search', t('No matching caps.', 'ما فيش كابات مطابقة.'), browse)
+          ? emptyState('search', t('No matching caps.', 'لا توجد قبعات مطابقة.'), browse)
           : '<div class="grid suggestions">' +
             pool
               .map(
@@ -1084,7 +1084,7 @@ ${page === 'search' || !results.length ? '<div class="row alternatives">' + find
                   '<div>' +
                   c.card(v) +
                   fold(
-                    t('Why this cap?', 'ليش الكاب هذا؟'),
+                    t('Why this cap?', 'لماذا اخترنا هذه القبعة؟'),
                     [e(v.fit), labelFor(c, v.material), explain(v)].join(' · '),
                   ) +
                   '</div>',
@@ -1118,7 +1118,7 @@ ${page === 'search' || !results.length ? '<div class="row alternatives">' + find
       )
       return show(
         title[page],
-        `<div class="duo start matching"><div><p>${t('Looking for a cap outside the catalog? Share a reference for a sourcing quote.', 'تدوّر على كاب مش موجود؟ ابعث رابط أو صورة باش نراجعوا توفره وسعره.')}</p>${request}</div><div>${fold(t('Check the catalog first', 'دوّر في المتجر'), `<form class="stack">${controls}<button class="btn">${t('Search', 'بحث')}</button></form>`, true)}${q.q ? results : ''}</div></div>`,
+        `<div class="duo start matching"><div><p>${t('Looking for a cap outside the catalog? Share a reference for a sourcing quote.', 'لم تجد القبعة التي تبحث عنها؟ أرسل رابطاً أو صورة لنتحقق من السعر والتوفر.')}</p>${request}</div><div>${fold(t('Check the catalog first', 'دوّر في المتجر'), `<form class="stack">${controls}<button class="btn">${t('Search', 'بحث')}</button></form>`, true)}${q.q ? results : ''}</div></div>`,
       )
     }
     if (page === 'wardrobe') {
@@ -1144,13 +1144,13 @@ ${page === 'search' || !results.length ? '<div class="row alternatives">' + find
       )
       return show(
         title[page],
-        `<div class="duo start"><div>${gallery ? '<div class="closet">' + gallery + '</div>' : emptyState('match', t('Save your clothing and sneaker colors here.', 'احفظ هنا ألوان لبستك وحذائك.'))}</div><div>${fold(t('Add an item', 'أضف قطعة'), fold(t('Sample a photo', 'اختار لون من صورة'), image + '<div hidden>' + colors + '</div>') + save, !gallery)}</div></div>${picks.length ? '<h2>' + t('For your wardrobe', 'يناسب خزانتك') + '</h2>' + grid(picks) : ''}`,
+        `<div class="duo start"><div>${gallery ? '<div class="closet">' + gallery + '</div>' : emptyState('match', t('Save your clothing and sneaker colors here.', 'احفظ ألوان ملابسك وأحذيتك هنا.'))}</div><div>${fold(t('Add an item', 'أضف قطعة'), fold(t('Sample a photo', 'اختر لوناً من صورة'), image + '<div hidden>' + colors + '</div>') + save, !gallery)}</div></div>${picks.length ? '<h2>' + t('For your wardrobe', 'يناسب خزانتك') + '</h2>' + grid(picks) : ''}`,
       )
     }
     const styleShot = models.find((v) => v.media.length > 2)?.media[2] || models[0]?.media[0]
     return show(
       title[page],
-      `<div class="duo start matching"><div>${image}<form class="stack">${controls}<button class="btn">${page === 'visual' ? t('Find similar caps', 'دوّر على كابات مشابهة') : t('Find matches', 'دور على المناسب')}</button></form></div><div>${q.age === 'child' ? t('No approved child chart. Ask Finder for help.', 'ما فيش جدول أطفال معتمد. اطلب مساعدة.') : ''}${page === 'stylist' ? '<p>' + t('Selection total', 'مجموع الاختيارات') + ' · ' + money(pool.reduce((s, v) => s + v.price.LYD, 0)) + '</p>' : ''}${image && !Object.keys(q).length ? (page === 'visual' ? grid(models.filter(stock).slice(0, 2)) : styleShot ? img(styleShot, t('Style preview', 'معاينة التنسيق'), 'portrait') : '') : results}${page === 'advisor' ? a('gift', t('Send a gift', 'ابعث هدية'), 'chip') : find}</div></div>`,
+      `<div class="duo start matching"><div>${image}<form class="stack">${controls}<button class="btn">${page === 'visual' ? t('Find similar caps', 'ابحث عن قبعات مشابهة') : t('Find matches', 'دور على المناسب')}</button></form></div><div>${q.age === 'child' ? t('No approved child chart. Ask Finder for help.', 'لا يتوفر جدول مقاسات معتمد للأطفال. تواصل معنا للمساعدة.') : ''}${page === 'stylist' ? '<p>' + t('Selection total', 'مجموع الاختيارات') + ' · ' + money(pool.reduce((s, v) => s + v.price.LYD, 0)) + '</p>' : ''}${image && !Object.keys(q).length ? (page === 'visual' ? grid(models.filter(stock).slice(0, 2)) : styleShot ? img(styleShot, t('Style preview', 'معاينة التنسيق'), 'portrait') : '') : results}${page === 'advisor' ? a('gift', t('Send a gift', 'ابعث هدية'), 'chip') : find}</div></div>`,
     )
   }
   if (page === 'custom' || page === 'team-orders') {
@@ -1160,7 +1160,7 @@ ${page === 'search' || !results.length ? '<div class="row alternatives">' + find
         ? '<p>' +
           t(
             'Request a team quotation by size and quantity. Artwork and unit prices are confirmed in the quote.',
-            'اطلب عرض سعر للفريق بالمقاسات والكميات. نعتمد الشعار وسعر القطعة في العرض.',
+            'حدّد المقاسات والكميات لطلب عرض سعر لفريقك. يتضمن العرض الشعار وسعر القطعة.',
           ) +
           '</p>' +
           field('roster', t('Sizes and counts · 56=2,58=3', 'المقاسات والعدد · ⁦56=2,58=3⁩'))
@@ -1179,7 +1179,7 @@ ${page === 'search' || !results.length ? '<div class="row alternatives">' + find
           ) +
           field('number', t('Number', 'الرقم'), '', 'text', 'maxlength="2"') +
           select('placement', t('Placement', 'المكان'), {
-            front: t('Front', 'قدّام'),
+            front: t('Front', 'الأمام'),
             back: t('Back', 'ورا'),
             side: t('Side', 'جنب'),
           }),
@@ -1225,9 +1225,9 @@ ${page === 'search' || !results.length ? '<div class="row alternatives">' + find
         '% ' +
         form(
           'accept',
-          tick('confirmed', t('Approve this revision', 'موافق على النسخة هذي'), false, true),
+          tick('confirmed', t('Approve this revision', 'أوافق على هذه النسخة'), false, true),
           { key: r.id, version: r.data.version },
-          t('Approve and continue', 'وافق وكمّل'),
+          t('Approve and continue', 'موافقة ومتابعة'),
         ),
     )
   }

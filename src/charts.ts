@@ -71,7 +71,7 @@ export function chartPanel(c: Ctx) {
         '<label>' +
         t(
           'One size,minimum,maximum per line. Omitted sizes lose guidance.',
-          'كل سطر مقاس,أدنى,أعلى. المقاس الناقص يوقف التوصية.',
+          'أدخل المقاس والحدين الأدنى والأعلى في كل سطر. يلزم إدخال جميع المقاسات لتفعيل التوصيات.',
         ) +
         '<textarea dir="ltr" required name="data" rows="5"></textarea></label>' +
         tick(

@@ -110,7 +110,7 @@ test('A published product can be inspected without any active delivery lanes. No
     assert.doesNotMatch(html, /\/do\/add|undefined/)
     assert.ok(
       html.includes(
-        lang === 'ar' ? 'التوصيل مش متاح للمنتج هذا.' : 'Delivery is unavailable for this item.',
+        lang === 'ar' ? 'التوصيل غير متاح لهذا المنتج.' : 'Delivery is unavailable for this item.',
       ),
     )
   }

@@ -22,35 +22,35 @@ export function stories(c: Ctx, upload: string) {
       'Delivery',
       'التوصيل',
       'Select a city on the product page. Compare a single delivery with ready items first. Imports may incur extra charges.',
-      'اختار مدينتك وقارن بين شحنة وحدة وشحن الجاهز أولاً. ممكن تدفع رسوم استيراد عند الوصول.',
+      'اختر مدينتك لمعرفة مدة التوصيل وتكلفته. قد تُفرض رسوم استيراد على الشحنات الدولية.',
     ],
     policies: [
       'Privacy & terms',
       'الخصوصية والشروط',
       'Use sample details only in preview. Camera images and color analysis stay on your device. Private uploads expire after 30 days. Manage consent in your account.',
-      'استخدم بيانات تجريبية فقط في المعاينة. صور الكاميرا وتحليل الألوان على جهازك. الصور المرفوعة تنحذف بعد 30 يوم. تقدر تغيّر موافقتك من حسابك.',
+      'استخدم بيانات تجريبية في المعاينة. تبقى صور الكاميرا ونتائج تحليل الألوان على جهازك. تُحذف الصور المرفوعة بعد 30 يوماً. يمكنك تعديل موافقتك من حسابك.',
     ],
     story: [
       'A place for caps',
-      'مكان للكابات',
+      'عن 021',
       'Start with the crown. Check the curve in profile, then pick the color you keep coming back to. 021 brings those details into one bilingual gallery.',
-      'ابدأ بارتفاع الكاب، شوف انحناءة الحافة من الجنب واختار اللون اللي ترجع له ديما. في 021 جمعنا التفاصيل هذي في مكان واحد بلغتين.',
+      'في 021، يمكنك مقارنة شكل القبعة وارتفاعها وانحناء حافتها، ثم اختيار اللون والمقاس المناسبين لك.',
     ],
     care: [
       'Keep the shape',
       'حافظ على الشكل',
       'Brush wool dry. Patch-test cotton under the brim. Avoid heat and never crush a damp crown.',
-      'نظّف الصوف بفرشة ناعمة وجافة. جرّب على القطن تحت الحافة. ابعده عن السخونة وما تضغطش عليه وهو مبلول.',
+      'نظّف الصوف بفرشاة ناعمة وجافة. عند تنظيف القطن، اختبر المنظف أسفل الحافة أولاً. تجنّب الحرارة والضغط على القبعة وهي مبللة.',
     ],
     edit: [
       'The 021 Edit',
       'اختيارات 021',
       gallery
-        ? 'Two AMIRI truckers. A white MA monogram on navy, or a silver Pegasus on black.'
-        : 'From court to coast. A cream crown catches the light. A forest brim keeps it out of your eyes.',
+        ? 'Explore two AMIRI trucker caps with a white MA monogram on navy or a silver Pegasus on black.'
+        : 'A cream crown pairs with a forest green brim that shades your eyes.',
       gallery
-        ? 'موديلين تراكر من أميري. شعار MA أبيض على الكحلي، أو بيغاسوس فضي على الأسود.'
-        : 'من الملعب للبحر. لون كريمي يعكس الضوء وحافة خضراء تظلّل عيونك.',
+        ? 'قبعتان شبكيتان من أميري. شعار MA أبيض على الكحلي أو حصان فضي مجنّح على الأسود.'
+        : 'تاج كريمي يعكس الضوء وحافة خضراء تحجب الشمس.',
     ],
   }
   if (copy[page]) {
@@ -72,24 +72,24 @@ export function stories(c: Ctx, upload: string) {
         intro +
           '<p>' +
           t(
-            'Ready items use local delivery times. Pre-orders add ' +
+            'Delivery times vary by city. For pre-orders, add ' +
               d.cfg.days +
-              ' supplier days from ' +
+              ' days for sourcing after ' +
               (d.cfg.start === 'supplier' ? 'supplier confirmation' : 'verified payment') +
-              '. Choose one delivery, or ship ready items first with a separate fee for each parcel.',
-            'الجاهز يوصل حسب مدتك المحلية. الحجز يزيد ' +
+              '. Choose a single delivery or have available items sent first. Delivery fees apply to each parcel.',
+            'تظهر مدة التوصيل للمنتجات الجاهزة حسب مدينتك. للحجوزات، تُضاف ' +
               d.cfg.days +
-              ' يوم توريد من ' +
+              ' يوماً للتوريد من تاريخ ' +
               (d.cfg.start === 'supplier' ? 'تأكيد المورّد' : 'تأكيد الدفع') +
-              '. تقدر تجمع الطلب، أو تشحن الجاهز أولاً وتحسب تكلفة كل شحنة بروحها.',
+              '. يمكنك جمع المنتجات في شحنة واحدة أو شحن الجاهز أولاً مع احتساب رسوم كل شحنة على حدة.',
           ) +
           '</p><p>' +
           t(
             'Cash on delivery depends on your city and carrier. A cash deposit needs a verified collection point or approved courier.',
-            'الكاش عند الاستلام حسب المدينة والمندوب. العربون النقدي يحتاج نقطة تحصيل أو مندوب معتمد وتأكيد الاستلام.',
+            'يعتمد الدفع عند الاستلام على المدينة والمندوب. يتطلب العربون النقدي نقطة تحصيل أو مندوباً معتمداً وتأكيد استلام المبلغ.',
           ) +
           '</p>' +
-          `<div class="deliveryList">${routes.length ? routes.map((r) => `<div class="between">${icon('location')}<span>${e(c.ar ? r.ar : r.city)}<small>${t('Ready', 'جاهز')} · ${days(c, r.days)}<br>${t('Pre-order', 'بالحجز')} · ${days(c, r.days + Number(d.cfg.days))}${paymentOptions(d, r, 'ready').includes('cod') ? '<br>' + t('Cash on delivery', 'كاش عند الاستلام') : ''}</small></span>${c.money(r.rate, r.currency)}</div>`).join('') : emptyState('delivery', t('Delivery is unavailable.', 'التوصيل غير متاح حالياً.'))}</div>` +
+          `<div class="deliveryList">${routes.length ? routes.map((r) => `<div class="between">${icon('location')}<span>${e(c.ar ? r.ar : r.city)}<small>${t('Ready', 'جاهز')} · ${days(c, r.days)}<br>${t('Pre-order', 'بالحجز')} · ${days(c, r.days + Number(d.cfg.days))}${paymentOptions(d, r, 'ready').includes('cod') ? '<br>' + t('Cash on delivery', 'الدفع عند الاستلام') : ''}</small></span>${c.money(r.rate, r.currency)}</div>`).join('') : emptyState('delivery', t('Delivery is unavailable.', 'التوصيل غير متاح حالياً.'))}</div>` +
           help,
       )
     }
@@ -126,7 +126,7 @@ export function stories(c: Ctx, upload: string) {
           ? ''
           : t(
               'Prototypes · Restore is closed pending training.',
-              'نماذج تجريبية · الصيانة مسكّرة لين يكمل التدريب.',
+              'نماذج تجريبية. تتاح خدمة الصيانة بعد اكتمال التدريب.',
             )) +
         (d.cfg.trained === 'sandbox'
           ? form(
@@ -156,12 +156,12 @@ export function stories(c: Ctx, upload: string) {
       ? t('Returns & exchanges', 'الإرجاع والاستبدال')
       : contact
         ? t('Contact 021', 'تواصل مع 021')
-        : t('How can we help?', 'كيف نقدروا نساعدوك؟')
+        : t('How can we help?', 'كيف يمكننا مساعدتك؟')
     const methods = e(content(d, 'contact', lang, '', c.preview))
     const terms = !Number(d.cfg.returns)
       ? t(
           'Contact us to check your order’s return eligibility.',
-          'تواصل معانا لمراجعة إمكانية إرجاع طلبك.',
+          'تواصل معنا للتحقق من إمكانية إرجاع طلبك.',
         )
       : (d.cfg.authority !== 'center'
           ? t(
@@ -182,7 +182,7 @@ export function stories(c: Ctx, upload: string) {
         : /return|exchange|رج|بدل/i.test(faq)
           ? terms
           : faq
-            ? t('Send us the details below.', 'ابعثلنا التفاصيل.')
+            ? t('Send us the details below.', 'أرسل تفاصيل طلبك.')
             : ''
     const ask = `<form class="stack">${field('ask', t('Ask about delivery, returns or an order', 'اسأل عن التوصيل أو الإرجاع أو طلبك'), faq)}${orders.length ? list : ''}<button class="btn">${icon('search')}${t('Search help', 'بحث في المساعدة')}</button></form>${answer ? '<p>' + answer + '</p>' : ''}`
     const request = select(
@@ -206,7 +206,28 @@ export function stories(c: Ctx, upload: string) {
       delay: t('Delay', 'تأخير'),
       other: t('Other', 'أخرى'),
     })
-    const detail = `<label>${t('Message', 'الرسالة')}<textarea name="text" required rows="4">${e(faq)}</textarea></label>`
+    const item =
+      page === 'support' && q.interest && Object.hasOwn(d.variants, q.interest) && d.variants[q.interest]
+    const inquiry =
+      item &&
+      models.some((v) => v.model === item.model) &&
+      (item.publication === 'display' || item.publication === 'published')
+        ? t(
+            'Please confirm availability and delivery for ',
+            'أرغب في معرفة توفر المنتج وموعد توصيله. ',
+          ) +
+          item.name[c.L] +
+          ' · ' +
+          item.size +
+          ' (' +
+          item.id +
+          ')' +
+          t(
+            '. This inquiry does not reserve stock or place an order.',
+            '. هذا استفسار فقط ولا يؤكد طلباً أو حجزاً.',
+          )
+        : faq
+    const detail = `<label>${t('Message', 'الرسالة')}<textarea name="text" required rows="4">${e(inquiry)}</textarea></label>`
     const send = form(
       'case',
       request +
@@ -228,14 +249,14 @@ export function stories(c: Ctx, upload: string) {
       (contact ? '' : nav('contact', 'contact', t('Contact us', 'تواصل معنا')))
     return show(
       title,
-      `<div class="duo start helpArea"><div>${methods ? '<p class="intro">' + methods + '</p>' : ''}${returns ? `<ol class="timeline"><li>${terms}</li><li>${t('Choose your order and reason.', 'اختار الطلب والسبب.')}</li><li>${t('Wait for confirmation before sending it back.', 'استنى التأكيد قبل إرجاع المنتج.')}</li></ol>` : contact ? icon('contact') : ask}${links}</div><div>${contact || returns ? send : fold(t('Send a request', 'أرسل طلب'), send, !!faq)}${contact || returns ? fold(t('Search help', 'بحث في المساعدة'), ask, !!faq) : ''}</div></div>`,
+      `<div class="duo start helpArea"><div>${methods ? '<p class="intro">' + methods + '</p>' : ''}${returns ? `<ol class="timeline"><li>${terms}</li><li>${t('Choose your order and reason.', 'اختر الطلب والسبب.')}</li><li>${t('Wait for confirmation before sending it back.', 'انتظر التأكيد قبل إرجاع المنتج.')}</li></ol>` : contact ? icon('contact') : ask}${links}</div><div>${contact || returns ? send : fold(t('Send a request', 'أرسل طلباً'), send, !!inquiry)}${contact || returns ? fold(t('Search help', 'بحث في المساعدة'), ask, !!faq) : ''}</div></div>`,
     )
   }
   if (page === 'community' || page === 'spotted') {
     const rows = all(d.rows).filter((r) => r.kind === 'submission' && r.until > Date.now())
     return show(
       t('021 on the streets', '021 في الشارع'),
-      `${rows.some((r) => visiblePhoto(d, r)) ? '' : emptyState('camera', t('No community photos yet.', 'ما فيش صور منشورة حالياً.'), a('edit', t('The 021 Edit', 'اختيارات 021'), 'under'))}<div class="grid">${rows
+      `${rows.some((r) => visiblePhoto(d, r)) ? '' : emptyState('camera', t('No community photos yet.', 'لا توجد صور منشورة حالياً.'), a('edit', t('The 021 Edit', 'اختيارات 021'), 'under'))}<div class="grid">${rows
         .filter((r) => visiblePhoto(d, r))
         .map((r) =>
           a(
@@ -345,7 +366,7 @@ export function stories(c: Ctx, upload: string) {
       copyLine?.[c.L] ||
       (
         {
-          drops: t('Upcoming drops', 'الإصدارات الجاية'),
+          drops: t('Upcoming drops', 'الإصدارات المقبلة'),
           hunt: 'The 021 Hunt',
           teaser: t('Something is coming', 'في حاجة جاية'),
           city: '021 City Series',
@@ -381,7 +402,7 @@ export function stories(c: Ctx, upload: string) {
               .join('')
           : emptyState(
               'bell',
-              t('No upcoming releases announced.', 'ما فيش إصدار جديد مُعلن حالياً.'),
+              t('No upcoming releases announced.', 'لا توجد إصدارات جديدة معلنة حالياً.'),
               a('new', t('New arrivals', 'وصل حديثاً'), 'btn'),
             )) +
           fold(
@@ -395,7 +416,7 @@ export function stories(c: Ctx, upload: string) {
               form(
                 'waitlist',
                 field('email', t('Email', 'البريد الإلكتروني'), '', 'email') +
-                  tick('consent', t('Join the waiting list', 'نبي نسجّل في قائمة الانتظار'), false, true),
+                  tick('consent', t('Join the waiting list', 'التسجيل في قائمة الانتظار'), false, true),
                 {},
                 t('Join waiting list', 'سجّل اهتمامك'),
               ),
