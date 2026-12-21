@@ -76,8 +76,10 @@ export const styles: Dict<string> = {
   Bucket: 'قبعة صيد',
   Beanie: 'قبعة صوف',
 }
-export const img = (src: string, alt: string, cls = '', priority = false) =>
-  `<img src="${e(src)}" ${src.startsWith('/p/caps/') && cls !== 'primary' && cls !== 'portrait' ? 'srcset="' + e(src.replace('/caps/', '/small/')) + ' 1x"' : ''} alt="${e(alt)}" class="${cls}" ${cls === 'alt' ? 'fetchpriority="low"' : ''} ${priority ? 'fetchpriority="high"' : 'loading="lazy"'} width="418" height="418">`
+export const img = (src: string | undefined, alt: string, cls = '', priority = false) => {
+  if (!src) return icon('cap', alt)
+  return `<img src="${e(src)}" ${src.startsWith('/p/caps/') && cls !== 'primary' && cls !== 'portrait' ? 'srcset="' + e(src.replace('/caps/', '/small/')) + ' 1x"' : ''} alt="${e(alt)}" class="${cls}" ${cls === 'alt' ? 'fetchpriority="low"' : ''} ${priority ? 'fetchpriority="high"' : 'loading="lazy"'} width="418" height="418">`
+}
 export function context(
   d: Data,
   u: string,
