@@ -668,7 +668,7 @@ export function operate(c: Ctx, b: Dict<string>) {
   }
   audit(d, staff, op, key, reason, before, after || target())
 }
-export function office(c: Ctx) {
+export function officeView(c: Ctx, journal = false) {
   const { d, q, staff, role, form, t, a } = c,
     can = (op: string) => allow(role, op)
   check(role && staff)
@@ -715,9 +715,19 @@ export function office(c: Ctx) {
   }
   if (can('stock')) tabs.tags = t('Tags & samples', 'الشرائح والعيّنات')
   if (can('partner')) tabs.partner = t('My links', 'روابطي')
+  if (journal && can('cost')) tabs.journal = t('Journal entries', 'القيود المحاسبية')
   const tab = q.tab || 'dashboard'
   check(Object.hasOwn(tabs, tab))
   const code = (v: unknown) => '<pre dir="auto">' + e(JSON.stringify(v, null, 2)) + '</pre>'
+  if (tab === 'journal') {
+    for (const p of all(d.posts).sort((a, b) => b.at - a.at)) {
+      collect(
+        p.id,
+        e([p.doc, p.ref, c.money(p.amount, p.currency), p.debit + ' → ' + p.credit, p.id].join(' · ')),
+        code({ ...p, date: new Date(p.at).toISOString(), formatted: c.money(p.amount, p.currency) }),
+      )
+    }
+  }
   const metrics = insight(d)
   if (tab === 'dashboard')
     actions.push(
@@ -1926,6 +1936,14 @@ export function office(c: Ctx) {
       )
   items = items.filter((r) => r.title.toLowerCase().includes((q.filter || '').toLowerCase()))
   const at = Math.max(0, +q.at || 0)
+  return { title, tab, tabs, at, actions, total: items.length, items: items.slice(at, at + 12) }
+}
+
+export function office(c: Ctx) {
+  const { d, q, staff, role, form, t, a } = c
+  const can = (op: string) => allow(role, op)
+  const opt = (name: string, label: string, val = '') => field(name, label, val, 'text', '')
+  const { title, tab, tabs, at, actions, total, items } = officeView(c)
   const params = (at: number) =>
     'cv?' + new URLSearchParams({ tab, filter: q.filter || '', at: String(at) })
   return shell(
@@ -1937,10 +1955,9 @@ export function office(c: Ctx) {
       .join('')}</div>
 <form class="row"><input type="hidden" name="tab" value="${e(tab)}">${opt('filter', t('Search or scan', 'بحث أو مسح'), q.filter)}<button>${t('Filter', 'تصفية')}</button><button type="button" id="save">${t('Save view', 'حفظ العرض')}</button><a id="view"></a></form>
 ${actions.join('')}<div id="results">${items
-      .slice(at, at + 12)
       .map((r) => fold(r.title, r.body))
       .join(
         '',
-      )}</div><div class="row">${at ? a(params(at - 12), t('Previous', 'السابق')) : ''} ${at + 12 < items.length ? a(params(at + 12), t('Next', 'التالي')) : ''}${can('export') ? '<button id="export">' + t('Export visible summaries', 'تصدير الملخصات') + '</button>' : ''}</div></div>`,
+      )}</div><div class="row">${at ? a(params(at - 12), t('Previous', 'السابق')) : ''} ${at + 12 < total ? a(params(at + 12), t('Next', 'التالي')) : ''}${can('export') ? '<button id="export">' + t('Export visible summaries', 'تصدير الملخصات') + '</button>' : ''}</div></div>`,
   )
 }

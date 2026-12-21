@@ -15,9 +15,9 @@ type ResponseData = {
   asset?: string
 }
 export function centerAdapter(origin: string, secret: string, expected: string) {
-  async function call(request: Record<string, unknown>) {
+  async function call(request: Record<string, unknown>, nonce: string = randomUUID()) {
     const body = JSON.stringify({ ...request, tenant: '021' })
-    const prefix = Date.now() + '.' + randomUUID()
+    const prefix = Date.now() + '.' + nonce
     const proof = createHmac('sha256', secret)
       .update('cv021/v1.' + prefix + '.' + body)
       .digest('hex')
@@ -65,8 +65,22 @@ export function centerAdapter(origin: string, secret: string, expected: string) 
       check(typeof retry === 'number' && Number.isInteger(retry) && retry >= 0 && retry <= 60)
       return retry
     },
-    async authorized(grant: string, staff: string, sid: string, role: string) {
-      return (await call({ action: 'grant', grant, staff, sid, role })).ok === true
+    async authorized(grant: string, staff: string, sid: string, role: string, nonce?: string) {
+      return (await call({ action: 'grant', grant, staff, sid, role }, nonce)).ok === true
+    },
+    async inspect<T>(fn: (d: Data) => T) {
+      const { cells, version } = await read('read')
+      return { value: evolve(cells, fn, false).result, version }
+    },
+    // Owner forms are optimistic edits. Never reapply an old form to a newer snapshot.
+    async revise<T>(expectedVersion: string, fn: (d: Data) => T) {
+      const { cells, version } = await read('read')
+      if (version !== expectedVersion) return { conflict: true } as const
+      const { updates, deletes, result } = evolve(cells, fn, false)
+      const saved = await call({ action: 'apply', version, updates, deletes })
+      if (saved.conflict) return { conflict: true } as const
+      check(saved.ok)
+      return { ok: true, result } as const
     },
     async catalog(subject: string) {
       return catalogFromCells(
