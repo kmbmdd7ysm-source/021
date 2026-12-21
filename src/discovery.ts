@@ -61,13 +61,13 @@ export function parseQuery(q: string) {
       ? 'navy'
       : has(/اخضر|زيتي|forest|green/)
         ? 'forest'
-        : has(/ازرق|blue/)
+        : has(/ازرق|\bblue\b(?!\s+jays\b)/)
           ? 'blue'
           : has(/بني|brown|chocolate/)
             ? 'chocolate'
             : has(/عنابي|نبيتي|burgundy|خمري/)
               ? 'burgundy'
-              : has(/حجري|بيج|stone/)
+              : has(/حجري|بيج|\bstone\b/)
                 ? 'stone'
                 : has(/ابيض|white|ivory|cream|كريمي/) && !has(/شعار|logo|star/)
                   ? 'cream'
@@ -104,6 +104,7 @@ export function parseQuery(q: string) {
       بولز: 'Bulls',
       سيلتكس: 'Celtics',
       هيت: 'Heat',
+      جاينتس: 'Giants',
       نتس: 'Nets',
     }).find(([key]) => x.includes(key))?.[1]
   const size = x.match(/(?:size|مقاسي|مقاس|قياس|سايز)\s*(\d+\s+\d\/\d|\d+|os)/)?.[1]?.toUpperCase()
@@ -130,8 +131,19 @@ export function parseQuery(q: string) {
   }
 }
 export function search(d: Data, p: Profile, q: Dict<string>) {
-  const raw = q.q || '',
-    x = parseQuery(raw),
+  const gallery = d.cfg.authority === 'demo'
+  let raw = q.q || ''
+  let candidates = all(d.variants)
+  // A complete display name identifies the models before interpreting words as facets.
+  if (gallery && raw.trim()) {
+    const term = normalize(raw.trim())
+    const named = candidates.filter((v) => v.name.some((name) => normalize(name) === term))
+    if (named.length) {
+      candidates = named
+      raw = ''
+    }
+  }
+  const x = parseQuery(raw),
     terms = normalize(raw).split(/\s+/)
   const query = normalize(raw)
     .replace(/[^\p{L}\p{N}/.-]+/gu, ' ')
@@ -155,7 +167,6 @@ export function search(d: Data, p: Profile, q: Dict<string>) {
   x.team ??= facets('team')
   x.brand ??= facets('brand')
   x.model ??= facets('model')
-  const gallery = d.cfg.authority === 'demo'
   const palette: Dict<string[]> = {
     'washed black': ['black'],
     forest: ['green', 'olive'],
@@ -163,7 +174,7 @@ export function search(d: Data, p: Profile, q: Dict<string>) {
     cream: ['white'],
     stone: ['tan'],
   }
-  if (gallery && !x.color) {
+  if (gallery && (!x.color || terms.includes('زيتي'))) {
     const colors = {
       red: 'احمر',
       pink: 'وردي',
@@ -183,7 +194,7 @@ export function search(d: Data, p: Profile, q: Dict<string>) {
   )
   const collection = facets('collection')
   const constraints = !!byCode || !!collection || Object.values(x).some(Boolean)
-  const filtered = all(d.variants).filter((v) => {
+  const filtered = candidates.filter((v) => {
     const tokens = normalize(
       [v.name.join(' '), v.style, v.team, v.material, v.collection, v.id, v.brand, v.crown].join(' '),
     ).split(' ')
