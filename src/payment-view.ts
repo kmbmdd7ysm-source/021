@@ -293,6 +293,7 @@ export function historyPanel(c: Ctx, o: Order) {
               : t('Unsuccessful attempt', 'محاولة غير مكتملة')) +
             ' · ' +
             methodName(c, r.data.method, now) +
+            (r.data.customerReason ? ' · ' + e(r.data.customerReason) : '') +
             '</p>',
         )
         .join('')
@@ -323,10 +324,13 @@ export function historyPanel(c: Ctx, o: Order) {
           'proof',
           field(
             'photo',
-            t('Private transfer receipt', 'إيصال الحوالة الخاص'),
+            t(
+              'Private transfer receipt · image or single-page PDF',
+              'إيصال الحوالة الخاص · صورة أو PDF من صفحة واحدة',
+            ),
             '',
             'file',
-            'required accept="image/jpeg,image/png"',
+            'required accept="image/jpeg,image/png,image/webp,application/pdf"',
           ),
           details,
           t('Submit for review', 'أرسل للمراجعة'),

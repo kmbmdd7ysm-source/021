@@ -101,6 +101,7 @@ export function exportProducts(d: Data) {
     sku: v.sku,
     model: v.model,
     barcode: v.barcode,
+    ...(v.galleryFolder ? { barcodeType: 'internal-code128' } : {}),
     kind: v.equipment?.type || 'cap',
     size: v.size,
     style: v.equipment ? 'Fitted' : v.style,

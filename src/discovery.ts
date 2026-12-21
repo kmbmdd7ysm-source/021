@@ -318,7 +318,7 @@ export function rank(d: Data, p: Profile, q: Dict<string>, totalBudget = false) 
         (q.occasion === 'daily' && v.material === 'Cotton'),
     ) *
       3 +
-    (personal.get(v.id) ?? 0) * 3 +
+    personal.get(v.id)! * 3 +
     Number(
       (q.look === 'tonal' && v.crown === v.brim) ||
         (q.look === 'contrast' && v.thread !== v.crown) ||

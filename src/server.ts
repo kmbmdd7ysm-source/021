@@ -1,3 +1,4 @@
+import { receiptPage } from './receipt.ts'
 import { intent, startDinar, verifyDinar } from './dinar.ts'
 import { dinarMerchant } from './merchant.ts'
 import { switchMethod, part, collectable, outstanding, payable } from './payments.ts'
@@ -435,10 +436,9 @@ app.use(async (req, res, next) => {
       if (owner) customers.set(req, { owner, token })
     }
   }
-  if (database && 'authorized' in database && req.get('cookie')?.includes('cv021staff=')) {
-    const cookies = Object.fromEntries(
-      (req.get('cookie') || '').split(';').map((x) => x.trim().split('=')),
-    )
+  const staffCookie = req.get('cookie')
+  if (database && 'authorized' in database && staffCookie?.includes('cv021staff=')) {
+    const cookies = Object.fromEntries(staffCookie.split(';').map((x) => x.trim().split('=')))
     const [raw, sig] = (cookies.cv021grant || '').split('.')
     if (raw && sig === sign(raw, key)) {
       const { grant, sub, sid, role, until, user } = JSON.parse(Buffer.from(raw, 'base64url').toString())
@@ -688,8 +688,9 @@ app.get('/api/v1/catalog', async (req, res) => {
   check(!req.get('x-cv-brand-id') || req.get('x-cv-brand-id') === '021')
   const visit = visits.get(req)
   if (visit) return res.json({ demo: true, commerce: false, ...(await visit.tx((d) => catalog(d, u))) })
+  if (live && connected) check(await connected.health())
   const data = gateway ? await gateway.catalog(u) : await tx((d) => catalog(d, u))
-  res.json(catalogOnly ? { ...data, demo: false, commerce: false } : data)
+  res.json(catalogOnly || live ? { ...data, demo: false, commerce: live } : data)
 })
 app.get('/api/v1/orders/:id', async (req, res) => {
   const s = session(req, res)
@@ -863,7 +864,7 @@ export async function safeImage(data: string) {
     failOn: 'warning',
   })
   const info = await file.metadata()
-  check(info.format && ['jpeg', 'png', 'webp'].includes(info.format) && !info.pages)
+  check(info.format && data.startsWith('data:image/' + info.format + ';base64,') && !info.pages)
   return (
     await file.rotate().resize(1400, 1400, { fit: 'inside', withoutEnlargement: true }).webp().toBuffer()
   ).toString('base64')
@@ -912,7 +913,7 @@ app.post('/:lang/do/:action', rateLimit({ limit: 70, windowMs: 60000 }), async (
   if ((catalogOnly || live) && accountActions.has(act) && !(act === 'login' && b.access && live)) {
     const token = customers.get(req)?.token || ''
     const result = await accountAction(tx, u, token, act, b, lang)
-    if (result.token !== token || !result.token) {
+    if (result.token !== token || act === 'logout') {
       if (result.token) res.cookie(cookie, 'member-' + result.token, { ...s.options, maxAge: 30 * day })
       else res.clearCookie(cookie)
       res.clearCookie('cv021staff')
@@ -1037,7 +1038,9 @@ app.post('/:lang/do/:action', rateLimit({ limit: 70, windowMs: 60000 }), async (
           roleSet.has(ticket.role) &&
           /^[\w-]+$/.test(ticket.sub),
       )
-      const value = (req.get('cookie') || '')
+      const ticketCookie = req.get('cookie')
+      check(ticketCookie)
+      const value = ticketCookie
         .split(';')
         .map((x) => x.trim())
         .find((x) => x.startsWith('cv021challenge='))
@@ -1084,7 +1087,22 @@ app.post('/:lang/do/:action', rateLimit({ limit: 70, windowMs: 60000 }), async (
     res.clearCookie('cv021grant')
     return res.redirect(303, '/' + lang + '/')
   }
-  const body = file ? await safeImage(file) : ''
+  let body = ''
+  if (file) {
+    check(typeof file === 'string' && file.length < 4000000)
+    if (act === 'proof') {
+      await tx((d) => {
+        const o = own(d.orders[b.order], u)
+        const p = o.installments && part(o, b.installment)
+        check(p ? p.method === 'bank' && payable(o, p) && p.status !== 'review' : o.method === 'bank')
+      })
+    }
+    body =
+      act === 'proof' && file.startsWith('data:application/pdf;')
+        ? await receiptPage(file)
+        : await safeImage(file)
+  }
+  if (live && act === 'hold' && connected) check(await connected.health())
   const dest = await (visit?.tx ?? tx)((d) => {
     expire(d)
     if (hosted) {

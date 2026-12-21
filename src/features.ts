@@ -337,7 +337,7 @@ ${page === 'search' || !results.length ? '<div class="row alternatives">' + find
               browse,
             )) +
           (p.likes.length >= 2 && d.cfg.showVoting !== 'off'
-            ? `<details><summary>${icon('share')}${t('Ask your friends', 'اسأل أصحابك')}</summary>${p.likes.length >= 2 ? form('share', '', { kind: 'vote' }, t('Create a 7-day poll', 'تصويت لمدة أسبوع')) : t('Save at least two.', 'احفظ اثنين على الأقل.')}${shared}
+            ? `<details><summary>${icon('share')}${t('Ask your friends', 'اسأل أصحابك')}</summary>${form('share', '', { kind: 'vote' }, t('Create a 7-day poll', 'تصويت لمدة أسبوع'))}${shared}
 </details>`
             : '') +
           (p.likes.length
@@ -725,11 +725,11 @@ ${page === 'search' || !results.length ? '<div class="row alternatives">' + find
     return show(
       t('My 021', 'حسابي في 021'),
       `<div class="accountLayout"><div>${auth}
-    ${title('Shopping', 'التسوّق')}${nextOrder}${link('orders', 'tracking', p.member ? 'My orders' : 'Track an order', p.member ? 'طلباتي' : 'تتبّع طلبك')}${payments}${link('favorites', 'heart', 'Favorites', 'المفضلة')}${link('returns', 'returns', 'Returns & exchanges', 'الإرجاع والاستبدال')}${link('account?view=addresses', 'location', 'Saved addresses', 'عناويني')}
+    ${title('Shopping', 'التسوّق')}${nextOrder}${link('orders', 'tracking', 'My orders', 'طلباتي')}${payments}${link('favorites', 'heart', 'Favorites', 'المفضلة')}${link('returns', 'returns', 'Returns & exchanges', 'الإرجاع والاستبدال')}${link('account?view=addresses', 'location', 'Saved addresses', 'عناويني')}
     ${title('Personal', 'اختياراتي')}${link('fit', 'fit', 'My size', 'مقاسي')}${owned.length ? link('account?view=collection', 'cap', 'My collection', 'مجموعتي') : ''}${link('wardrobe', 'match', 'Wardrobe', 'خزانتي')}${link('account?view=personal', 'palette', 'My style & recent views', 'ذوقي وآخر مشاهداتي')}</div>
-    <div>${title('Membership', 'العضوية')}${link('club', 'club', '021 Club', 'نادي 021')}${p.member ? link('club', 'rewards', 'Rewards & invitations', 'المكافآت والدعوات') : ''}${link('drops', 'bell', 'Upcoming drops', 'الإصدارات القادمة')}
+    <div>${title('Membership', 'العضوية')}${link('club', 'club', '021 Club', 'نادي 021')}${link('club', 'rewards', 'Rewards & invitations', 'المكافآت والدعوات')}${link('drops', 'bell', 'Upcoming drops', 'الإصدارات القادمة')}
     ${title('Settings', 'الإعدادات')}${link('account?view=settings', 'settings', 'Details & notifications', 'بياناتي والإشعارات')}${link('account?view=security', 'security', 'Privacy & security', 'الخصوصية والأمان')}<a href="/${c.ar ? 'en' : 'ar'}/account" class="accountLink">${icon('language')}${t('العربية', 'English')}${icon('forward')}</a>
-    ${link('account?view=requests', 'contact', 'Service requests', 'طلبات الخدمة')}${link('support', 'help', 'Help', 'المساعدة')}${p.member ? form('logout', '', {}, icon('returns') + t('Sign out', 'تسجيل الخروج'), 'under') : ''}</div></div>`,
+    ${link('account?view=requests', 'contact', 'Service requests', 'طلبات الخدمة')}${link('support', 'help', 'Help', 'المساعدة')}${form('logout', '', {}, icon('returns') + t('Sign out', 'تسجيل الخروج'), 'under')}</div></div>`,
     )
   }
   if (page === 'shared' || page === 'battle') {

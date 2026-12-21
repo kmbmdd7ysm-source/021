@@ -200,7 +200,7 @@ export function commerce(c: Ctx) {
   )
   const bag = p.bag
   if (page === 'shared' && q.items) {
-    const skus = [...new Set((q.items || '').split(','))].slice(0, 12)
+    const skus = [...new Set(q.items.split(','))].slice(0, 12)
     const chosen = variants.filter((v) => skus.includes(v.id))
     return display(
       t('Shared picks', 'اختيارات مشتركة'),
@@ -577,7 +577,7 @@ export function commerce(c: Ctx) {
     }
     const atCheckout = page === 'checkout'
     const preview = d.cfg.authority === 'demo'
-    const step = (i: number, key: string, label: string, body: string, open = false) =>
+    const step = (i: number, key: string, label: string, body: string, open: boolean) =>
       `<details class="step" ${open ? 'open' : ''}><summary><span class="stepNo">${i}</span>${icon(key)}${label}</summary><div class="stack">${body}</div></details>`
     const delivery = (n: number) =>
       step(
@@ -909,7 +909,7 @@ export function commerce(c: Ctx) {
 ${o.lines.map((l, i) => '<p>' + name(d.variants[l.sku]) + ' · ' + color(d.variants[l.sku].crown) + ' · ' + labelFor(c, d.variants[l.sku].size) + ' × ' + l.qty + ' · ' + (l.parcel + 1) + '</p>' + (o.status === 'confirmed' && l.phase === 'allocated' && o.lines.length > 1 ? form('cancel', '', { ...details, index: String(i) }, t('Cancel line', 'ألغِ القطعة'), 'chip') : '')).join('')}
 ${totals({ ...o, due: Math.max(0, o.paid - o.refunded) }, true)}
 ${historyPanel(c, o)}${bank && pay && o.transfer ? '<section class="transfer"><h2>' + t('Bank transfer', 'تحويل مصرفي') + '</h2><p>' + e(o.transfer.bank) + ' · ' + e(o.transfer.holder) + '</p><bdi>' + e(o.transfer.account) + '</bdi><p>' + money(o.status === 'holding' ? o.due : o.total - o.paid, o.currency) + '</p></section>' : ''}
-${pay ? (hostedPayment(o) ? form('hosted', '', details, d.cfg.authority === 'center' ? t('Pay by card', 'الدفع بالبطاقة') : t('Open Stripe test checkout', 'الدفع التجريبي عبر Stripe')) : bank ? (o.receipt ? t('Under review', 'قيد المراجعة') : form('proof', field('photo', t('Private receipt · JPEG or PNG', 'إيصال خاص'), '', 'file', 'required accept="image/jpeg,image/png"'), details, t('Submit for review', 'أرسل للمراجعة'))) : `<p>${e(o.method)} · ${t('Sandbox', 'تجريبي')} · ${money(o.status === 'holding' ? o.due : o.total - o.paid, o.currency)}</p>${form('sandbox', '', details, t('Approve test payment', 'وافق على الدفع التجريبي'))} ${o.status === 'holding' ? form('sandbox', '', { ...details, fail: '1' }, t('Test decline', 'جرّب الرفض'), 'chip') : ''}`) : ''}
+${pay ? (hostedPayment(o) ? form('hosted', '', details, d.cfg.authority === 'center' ? t('Pay by card', 'الدفع بالبطاقة') : t('Open Stripe test checkout', 'الدفع التجريبي عبر Stripe')) : bank ? (o.receipt ? t('Under review', 'قيد المراجعة') : form('proof', field('photo', t('Private receipt · image or single-page PDF', 'إيصال خاص · صورة أو PDF من صفحة واحدة'), '', 'file', 'required accept="image/jpeg,image/png,image/webp,application/pdf"'), details, t('Submit for review', 'أرسل للمراجعة'))) : `<p>${e(o.method)} · ${t('Sandbox', 'تجريبي')} · ${money(o.status === 'holding' ? o.due : o.total - o.paid, o.currency)}</p>${form('sandbox', '', details, t('Approve test payment', 'وافق على الدفع التجريبي'))} ${o.status === 'holding' ? form('sandbox', '', { ...details, fail: '1' }, t('Test decline', 'جرّب الرفض'), 'chip') : ''}`) : ''}
 ${o.status === 'holding' ? '<p data-time="' + o.expires + '"></p>' : ''}
 ${['holding', 'confirmed'].includes(o.status) && o.parcels.every((x) => x.stage === 'received') ? form('cancel', '', details, t('Cancel order', 'إلغاء الطلب'), 'chip') : ''}
 <details><summary>${t('Private tracking code', 'رمز التتبّع الخاص')}</summary><code>${o.track}</code></details>
