@@ -1,7 +1,8 @@
 import { check, hash, all, type Data, type Order, type Row } from './model.ts'
 import { callback, signed, job } from './commerce.ts'
+import { liveMerchant } from './merchant.ts'
 import { z } from 'zod'
-type Config = { key: string; webhook: string; origin: string }
+type Config = { live?: boolean; key: string; webhook: string; origin: string }
 export function testAccount(): Config | undefined {
   const {
     CV021_STRIPE_TEST_KEY: key,
@@ -20,11 +21,12 @@ export function testAccount(): Config | undefined {
   )
   return { key, webhook, origin }
 }
+export const stripeAccount = () => liveMerchant() || testAccount()
 export const hostedPayment = (o: Order) =>
-  !!testAccount() && o.currency === 'USD' && ['card', 'apple', 'google'].includes(o.method)
+  !!stripeAccount() && o.currency === 'USD' && ['card', 'apple', 'google'].includes(o.method)
 const session = z.object({
-  id: z.string().startsWith('cs_test_'),
-  livemode: z.literal(false),
+  id: z.string(),
+  livemode: z.boolean(),
   payment_status: z.string(),
   status: z.string(),
   mode: z.literal('payment'),
@@ -36,13 +38,15 @@ const session = z.object({
   url: z.string().nullable(),
 })
 const event = z.object({
-  livemode: z.literal(false),
+  livemode: z.boolean(),
   id: z.string().startsWith('evt_'),
   type: z.string(),
   data: z.object({ object: z.object({ id: z.string() }) }),
 })
 export function stripe(config: Config, send = fetch) {
-  check(config.key.startsWith('sk_test_') && config.webhook.startsWith('whsec_'))
+  const live = config.live === true
+  const prefix = live ? 'cs_live_' : 'cs_test_'
+  check(config.key.startsWith(live ? 'sk_live_' : 'sk_test_') && config.webhook.startsWith('whsec_'))
   const api = async (path: string, params?: Record<string, string>, key = '') => {
     const r = await send('https://api.stripe.com/v1/' + path, {
       method: params ? 'POST' : 'GET',
@@ -91,8 +95,11 @@ export function stripe(config: Config, send = fetch) {
         ),
       )
       check(
-        value.amount_total === amount &&
+        value.livemode === live &&
+          value.id.startsWith(prefix) &&
+          value.amount_total === amount &&
           value.client_reference_id === o.id &&
+          (!live || (value.metadata.order === o.id && value.metadata.attempt === attempt)) &&
           value.url &&
           new URL(value.url).origin === 'https://checkout.stripe.com',
       )
@@ -116,6 +123,7 @@ export function stripe(config: Config, send = fetch) {
           }),
       )
       const ev = event.parse(JSON.parse(raw))
+      check(ev.livemode === live)
       if (
         ![
           'checkout.session.completed',
@@ -125,9 +133,9 @@ export function stripe(config: Config, send = fetch) {
       )
         return
       const key = ev.data.object.id
-      check(/^cs_test_[\w]+$/.test(key))
+      check(key.startsWith(prefix) && /^cs_(test|live)_\w+$/.test(key))
       const s = session.parse(await api('checkout/sessions/' + key))
-      check(s.id === key && s.metadata.order === s.client_reference_id)
+      check(s.livemode === live && s.id === key && s.metadata.order === s.client_reference_id)
       if (s.status !== 'complete' || s.payment_status !== 'paid') return
       const ref = s.payment_intent
       check(ref && /^pi_\w+$/.test(ref))
@@ -135,6 +143,8 @@ export function stripe(config: Config, send = fetch) {
         const o = d.orders[s.client_reference_id]
         check(o && ['card', 'apple', 'google'].includes(o.method) && o.currency === 'USD')
         check([0, o.due].some((n) => s.metadata.attempt === hash([o.id, n, s.amount_total].join(':'))))
+        if (live)
+          check(d.cfg.authority === 'center' && d.cfg.usdCheckout === 'stripe-v1' && o.method === 'card')
         callback(d, {
           order: o.id,
           event: ev.id,

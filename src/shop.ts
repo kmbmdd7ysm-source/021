@@ -41,7 +41,10 @@ function spin(c: Ctx, product?: Ctx['models'][number]) {
 }
 export function home(c: Ctx) {
   const { a, t, ar, d, models, grid, card } = c
-  const operational = d.cfg.authority === 'center'
+  const gallery =
+    galleryActive(d) &&
+    ['C1-58', 'C9-58', 'P75-OS', 'C5-OS'].every((key) => d.variants[key]?.media.length >= 2)
+  const operational = d.cfg.authority === 'center' && !gallery
   if (operational && !models.length)
     return shell(
       c,
@@ -67,7 +70,7 @@ export function home(c: Ctx) {
         : def.map((i) => models[i]).filter(Boolean)
   const artwork = (k: string, def: string) =>
     slot(k)?.image
-      ? (operational ? '/catalog/' : '/p/') + e(slot(k)!.image)
+      ? (d.cfg.authority === 'center' ? '/catalog/' : '/p/') + e(slot(k)!.image)
       : operational
         ? (models[1] || models[0]).media[0]
         : def
@@ -75,14 +78,17 @@ export function home(c: Ctx) {
   const heroItem = poster?.showcase ? d.variants[poster.showcase] : undefined
   const heroVideo = asset(heroItem, 'film')
   const line = ar ? d.cfg.hero_ar : d.cfg.hero
-  const gallery = d.cfg.authority === 'demo'
   const frames = gallery
     ? ['C1-58', 'C9-58'].flatMap((id) => {
         const v = d.variants[id]
-        return v.media.slice(0, 2).map((src) => ({ src, label: v.name[c.L] }))
+        return v.media
+          .slice(0, 2)
+          .map((src) => ({ src: publishedPhoto(src) || src, label: v.name[c.L] }))
       })
     : []
-  const arrivals = picks('arrivals', gallery ? [1, 2, 8, 0] : [1, 2, 3, 0]).filter((v) => stock(v) > 0)
+  const arrivals = picks('arrivals', gallery ? [1, 2, 8, 0] : [1, 2, 3, 0]).filter(
+    (v) => v.publication === 'display' || stock(v) > 0,
+  )
   const looks = slot('styles')?.sequence ? picks('styles', []) : models
   const edit = gallery
     ? [d.variants['P75-OS'], d.variants['C5-OS']]
@@ -138,6 +144,7 @@ ${
 import { hostedPayment } from './stripe.ts'
 import { documents } from './documents.ts'
 import { addressPanel, served } from './shipping.ts'
+import { galleryActive, publishedPhoto } from './gallery.ts'
 import { specs } from './catalog.ts'
 export function commerce(c: Ctx) {
   const {
@@ -170,7 +177,11 @@ export function commerce(c: Ctx) {
         ? served(x, key)
         : !['bag', 'checkout'].includes(page) || p.bag.every((i) => served(x, i.sku))),
   )
-  if (['bag', 'checkout'].includes(page) && !serviceable.length)
+  if (
+    ['bag', 'checkout'].includes(page) &&
+    !serviceable.length &&
+    !(page === 'bag' && !p.bag.length && d.cfg.gallery)
+  )
     return display(
       t('Delivery unavailable', 'التوصيل غير متاح'),
       a('support', t('Contact us', 'تواصل معنا')),
@@ -260,7 +271,7 @@ export function commerce(c: Ctx) {
         ),
       )
     const available = served(route, key),
-      currency = route?.currency || 'LYD'
+      currency = route?.currency || p.currency || 'LYD'
     const reservable =
       available &&
       v.mode === 'pre' &&
@@ -354,6 +365,7 @@ export function commerce(c: Ctx) {
       .map((k) => labelFor(c, k))
       .join(' · ')
     const shipping =
+      a('policies', icon('help') + t('Purchase terms', 'شروط الشراء'), 'linkRow') +
       a('shipping', icon('delivery') + t('Delivery details', 'تفاصيل التوصيل'), 'linkRow') +
       a('returns', icon('returns') + t('Returns & exchanges', 'الإرجاع والاستبدال'), 'linkRow')
     const guideBody =
@@ -708,6 +720,9 @@ export function commerce(c: Ctx) {
         true,
       ) + step(2, 'location', t('Delivery address', 'عنوان التوصيل'), saved.list + address, !preview)
     const confirm =
+      (d.cfg.authority === 'center'
+        ? a('policies', t('Sale, payment and cancellation terms', 'شروط البيع والدفع والإلغاء'), 'under')
+        : '') +
       '<small data-checkout-help role="alert"></small>' +
       (preview
         ? ''
@@ -894,7 +909,7 @@ export function commerce(c: Ctx) {
 ${o.lines.map((l, i) => '<p>' + name(d.variants[l.sku]) + ' · ' + color(d.variants[l.sku].crown) + ' · ' + labelFor(c, d.variants[l.sku].size) + ' × ' + l.qty + ' · ' + (l.parcel + 1) + '</p>' + (o.status === 'confirmed' && l.phase === 'allocated' && o.lines.length > 1 ? form('cancel', '', { ...details, index: String(i) }, t('Cancel line', 'ألغِ القطعة'), 'chip') : '')).join('')}
 ${totals({ ...o, due: Math.max(0, o.paid - o.refunded) }, true)}
 ${historyPanel(c, o)}${bank && pay && o.transfer ? '<section class="transfer"><h2>' + t('Bank transfer', 'تحويل مصرفي') + '</h2><p>' + e(o.transfer.bank) + ' · ' + e(o.transfer.holder) + '</p><bdi>' + e(o.transfer.account) + '</bdi><p>' + money(o.status === 'holding' ? o.due : o.total - o.paid, o.currency) + '</p></section>' : ''}
-${pay ? (hostedPayment(o) ? form('hosted', '', details, t('Open Stripe test checkout', 'الدفع التجريبي عبر Stripe')) : bank ? (o.receipt ? t('Under review', 'قيد المراجعة') : form('proof', field('photo', t('Private receipt · JPEG or PNG', 'إيصال خاص'), '', 'file', 'required accept="image/jpeg,image/png"'), details, t('Submit for review', 'أرسل للمراجعة'))) : `<p>${e(o.method)} · ${t('Sandbox', 'تجريبي')} · ${money(o.status === 'holding' ? o.due : o.total - o.paid, o.currency)}</p>${form('sandbox', '', details, t('Approve test payment', 'وافق على الدفع التجريبي'))} ${o.status === 'holding' ? form('sandbox', '', { ...details, fail: '1' }, t('Test decline', 'جرّب الرفض'), 'chip') : ''}`) : ''}
+${pay ? (hostedPayment(o) ? form('hosted', '', details, d.cfg.authority === 'center' ? t('Pay by card', 'الدفع بالبطاقة') : t('Open Stripe test checkout', 'الدفع التجريبي عبر Stripe')) : bank ? (o.receipt ? t('Under review', 'قيد المراجعة') : form('proof', field('photo', t('Private receipt · JPEG or PNG', 'إيصال خاص'), '', 'file', 'required accept="image/jpeg,image/png"'), details, t('Submit for review', 'أرسل للمراجعة'))) : `<p>${e(o.method)} · ${t('Sandbox', 'تجريبي')} · ${money(o.status === 'holding' ? o.due : o.total - o.paid, o.currency)}</p>${form('sandbox', '', details, t('Approve test payment', 'وافق على الدفع التجريبي'))} ${o.status === 'holding' ? form('sandbox', '', { ...details, fail: '1' }, t('Test decline', 'جرّب الرفض'), 'chip') : ''}`) : ''}
 ${o.status === 'holding' ? '<p data-time="' + o.expires + '"></p>' : ''}
 ${['holding', 'confirmed'].includes(o.status) && o.parcels.every((x) => x.stage === 'received') ? form('cancel', '', details, t('Cancel order', 'إلغاء الطلب'), 'chip') : ''}
 <details><summary>${t('Private tracking code', 'رمز التتبّع الخاص')}</summary><code>${o.track}</code></details>

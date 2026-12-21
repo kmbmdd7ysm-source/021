@@ -47,7 +47,11 @@ export function recover(d: Data, u: string, code: string) {
       x.data.digest === hash(code),
   )
   check(
-    r && r.owner !== u && code.length === 48 && get(d, r.owner).member,
+    r &&
+      r.owner !== u &&
+      code.length === 48 &&
+      get(d, r.owner).member &&
+      !all(d.rows).some((x) => x.kind === 'identity' && x.owner === r.owner && x.data.username),
     'Recovery code unavailable / رمز الاسترجاع غير صالح',
   )
   r.state = 'used'
@@ -66,17 +70,27 @@ export function merge(d: Data, u: string, key: string) {
     !p.member && record && record.owner !== u && key.length === 48,
     'Check your private key / راجع رمز الدخول',
   )
-  const buyer = get(d, record.owner)
-  check(!all(d.orders).some((o) => [record.owner, u].includes(o.owner) && o.status === 'holding'))
+  check(!all(d.orders).some((o) => o.owner === record.owner && o.status === 'holding'))
+  mergeCustomer(d, u, record.owner)
+  return record.owner
+}
+export function mergeCustomer(d: Data, u: string, owner: string) {
+  const p = get(d, u),
+    buyer = get(d, owner)
+  check(!p.member && buyer.member && u !== owner)
+  check(!all(d.orders).some((o) => o.owner === u && o.status === 'holding'))
   const quantities: Dict<number> = {}
   for (const { sku, qty } of buyer.bag.concat(p.bag)) quantities[sku] = (quantities[sku] || 0) + qty
   buyer.bag = Object.entries(quantities).map(([sku, qty]) => ({ sku, qty }))
   buyer.likes = [...new Set([...buyer.likes, ...p.likes])]
   p.bag = []
   p.likes = []
-  for (const o of all(d.orders)) if (o.owner === u) o.owner = record.owner
-  for (const r of all(d.rows)) if (r.owner === u) r.owner = record.owner
-  return record.owner
+  for (const o of all(d.orders)) if (o.owner === u) o.owner = owner
+  for (const r of all(d.rows)) if (r.owner === u) r.owner = owner
+  buyer.later = [...(buyer.later || []), ...(p.later || [])].slice(0, 12)
+  if (!buyer.preferredSize) buyer.preferredSize = p.preferredSize
+  if (!buyer.cm) buyer.cm = p.cm
+  delete d.profiles[u]
 }
 export function publicOrigin(d: Data, env = process.env) {
   const origin = env.CV021_STOREFRONT_ORIGIN || ''

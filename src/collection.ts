@@ -3,7 +3,7 @@ import type { Data, Variant } from './model.ts'
 // Stable photo folder, existing price/size template, crown/brim/mark, brand, team,
 // bilingual titles and descriptions, and the number of distinct gallery files.
 type Entry = [string, string, string, string, string, string, string, string, string, number]
-const entries: Entry[] = [
+export const entries: Entry[] = [
   [
     '01',
     'C1',

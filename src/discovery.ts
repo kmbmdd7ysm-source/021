@@ -1,3 +1,4 @@
+import { galleryActive } from './gallery.ts'
 import { pick, putBack } from './locations.ts'
 import { adjustment } from './charts.ts'
 import { allocate, restricted } from './releases.ts'
@@ -131,7 +132,7 @@ export function parseQuery(q: string) {
   }
 }
 export function search(d: Data, p: Profile, q: Dict<string>) {
-  const gallery = d.cfg.authority === 'demo'
+  const gallery = galleryActive(d)
   let raw = q.q || ''
   let candidates = all(d.variants)
   // A complete display name identifies the models before interpreting words as facets.

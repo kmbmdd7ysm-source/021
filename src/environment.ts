@@ -30,6 +30,8 @@ export function mode(env: NodeJS.ProcessEnv) {
   const stage = env.CV021_STAGE_URL
   const live = env.CV021_MODE === 'live'
   const showcase = env.CV021_MODE === 'browse'
+  const catalogOnly = env.CV021_MODE === 'catalog'
+  check(!catalogOnly || (production && center && !env.CV021_RELEASE))
   check(!showcase || (production && center && !env.CV021_RELEASE))
   check(!hosted || ['preview', 'production'].includes(env.VERCEL_ENV || ''))
   check(!live || production)
@@ -45,7 +47,7 @@ export function mode(env: NodeJS.ProcessEnv) {
         !env.CV021_STORE_KEY,
       'Test credentials rejected',
     )
-    check(!env.CV021_MODE || ['prelaunch', 'browse', 'live'].includes(env.CV021_MODE))
+    check(!env.CV021_MODE || ['prelaunch', 'browse', 'catalog', 'live'].includes(env.CV021_MODE))
     check(
       !live ||
         (center &&
@@ -79,6 +81,7 @@ export function mode(env: NodeJS.ProcessEnv) {
     edge,
     live,
     showcase,
+    catalogOnly,
     prelaunch: production && !live,
     remote: !!(production || center || stage || edge),
   }

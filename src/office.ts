@@ -4,6 +4,7 @@ import { asset, setStudio } from './studio.ts'
 import { noticePanel, setTemplate } from './notices.ts'
 import { overview, edits, duplicateProduct, publishProduct, importProducts } from './desk.ts'
 import { inspect, returnCost, blackCheck } from './returns.ts'
+import { canHost, dinarEnabled } from './merchant.ts'
 import { hostedPayment } from './stripe.ts'
 import {
   tags,
@@ -73,6 +74,7 @@ const groups: Dict<string[]> = {
     'studio',
     'packSpec',
     'publication',
+    'unitCost',
     'duplicate',
     'import',
     'bank',
@@ -225,6 +227,10 @@ export function operate(c: Ctx, b: Dict<string>) {
     }
     case 'studio':
       setStudio(v, b)
+      break
+    case 'unitCost':
+      check(v && v.galleryFolder && v.publication !== 'published' && !v.held && !v.allocated && n() > 0)
+      v.cost = n()
       break
     case 'publication':
       publishProduct(d, v, b)
@@ -548,15 +554,20 @@ export function operate(c: Ctx, b: Dict<string>) {
       else if (['cashCities', 'cashCarriers', 'cashInstructions'].includes(key))
         check(b.value.length <= 500 && !/[<>]/.test(b.value))
       else if (['firstMethods', 'balanceMethods'].includes(key))
-        check(/^(card|local|bank|cod)(,(card|local|bank|cod))*$/.test(b.value))
+        check(/^(card|local|jawwal|bank|cod)(,(card|local|jawwal|bank|cod))*$/.test(b.value))
       else if (key === 'methods') {
         check(
           b.value === '' ||
-            /^(card|bank|local|apple|google|cod)(,(card|bank|local|apple|google|cod))*$/.test(b.value),
+            /^(card|bank|local|jawwal|apple|google|cod)(,(card|bank|local|jawwal|apple|google|cod))*$/.test(
+              b.value,
+            ),
         )
         if (d.cfg.authority === 'center')
           check(
-            (!b.value || b.value.split(',').every((x) => ['bank', 'cod'].includes(x))) &&
+            (!b.value ||
+              b.value
+                .split(',')
+                .every((x) => ['bank', 'cod'].includes(x) || canHost(d, x) || dinarEnabled(d, x))) &&
               (!b.value.includes('bank') || d.cfg.bankAccount),
           )
       } else if (key === 'launch') check(Number.isFinite(+b.value))
@@ -1664,7 +1675,7 @@ export function office(c: Ctx) {
         (x) => ['show' + x, t('Visibility', 'ظهور') + ' · ' + x, ['on', 'off']] as const,
       ),
     ] as const) {
-      const val = d.cfg[k] ?? (k.endsWith('Methods') ? 'card,local,bank,cod' : values[0] || '')
+      const val = d.cfg[k] ?? (k.endsWith('Methods') ? 'card,local,jawwal,bank,cod' : values[0] || '')
       collect(
         k,
         label + ' · ' + val,
@@ -1755,6 +1766,10 @@ export function office(c: Ctx) {
           hash(k).slice(0, 10),
           code({
             member: p.member,
+            name: p.name,
+            phone: p.phone,
+            language: p.language,
+            currency: p.currency,
             cm: p.cm,
             feedback: p.feedback,
             consent: p.consent,

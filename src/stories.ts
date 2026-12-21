@@ -1,7 +1,9 @@
 import { options as paymentOptions } from './payments.ts'
+import { policyPage } from './policies.ts'
 import { venues, visiblePhoto } from './field.ts'
 import { equipmentShelf } from './catalog.ts'
 import { copy as content } from './content.ts'
+import { galleryActive } from './gallery.ts'
 import { launches } from './campaign-data.ts'
 import { all, check, own, type Dict } from './model.ts'
 import { days, icon, fold, emptyState, e, field, select, shell, tick, img, type Ctx } from './ui.ts'
@@ -10,7 +12,11 @@ export function stories(c: Ctx, upload: string) {
   const { t, d, u, path, q, a, form, lang, grid, models } = c
   const [page, code] = path.split('/')
   const show = (title: string, body: string) => shell(c, title, body)
-  const gallery = d.cfg.authority === 'demo'
+  const gallery = galleryActive(d)
+  if (d.cfg.authority === 'center') {
+    const policy = policyPage(c)
+    if (policy) return policy
+  }
   const copy: Dict<[string, string, string, string]> = {
     shipping: [
       'Delivery',
@@ -54,7 +60,7 @@ export function stories(c: Ctx, upload: string) {
     const link = (url: string, key: string, text: string) =>
       a(url, icon(key) + text + icon('forward'), 'linkRow')
     const photo =
-      d.cfg.authority === 'center'
+      d.cfg.authority === 'center' && !gallery
         ? models[0]?.media[0]
         : page === 'story'
           ? '/p/look0.webp'
@@ -184,6 +190,8 @@ export function stories(c: Ctx, upload: string) {
       t('How can we help?', 'نوع الطلب'),
       {
         question: t('Question', 'سؤال'),
+        payment: t('Payment issue', 'مشكلة في الدفع'),
+        order: t('Order issue', 'مشكلة في الطلب'),
         return: t('Return', 'إرجاع'),
         exchange: t('Exchange', 'استبدال'),
         address: t('Address change', 'تعديل عنوان'),

@@ -2,10 +2,15 @@ import { all, check, day, type Data, type Dict, type Variant } from './model.ts'
 import { balance, allow } from './operations.ts'
 import { e, field, select, type Ctx } from './ui.ts'
 import { mediaOrigin } from './studio.ts'
+import { licensedPhoto } from './gallery.ts'
 import { register } from './catalog.ts'
 
 export function publishProduct(d: Data, v: Variant, b: Dict<string>) {
-  check(v && ['published', 'draft', 'archived'].includes(b.state))
+  check(
+    v &&
+      (['published', 'draft', 'archived'].includes(b.state) ||
+        (v.publication === 'display' && b.state === 'display')),
+  )
   if (b.state === 'published') {
     check(
       v.media.length >= 2 &&
@@ -19,15 +24,16 @@ export function publishProduct(d: Data, v: Variant, b: Dict<string>) {
       check(
         v.media.every(
           (link) =>
-            link.startsWith('/catalog/') &&
-            all(d.rows).some(
-              (r) =>
-                r.kind === 'catalog image' &&
-                r.state === 'approved' &&
-                r.data.sku === v.id &&
-                r.data.rights &&
-                '/catalog/' + r.link === link,
-            ),
+            licensedPhoto(v, link) ||
+            (link.startsWith('/catalog/') &&
+              all(d.rows).some(
+                (r) =>
+                  r.kind === 'catalog image' &&
+                  r.state === 'approved' &&
+                  r.data.sku === v.id &&
+                  r.data.rights &&
+                  '/catalog/' + r.link === link,
+              )),
         ),
       )
   }
@@ -138,6 +144,20 @@ type Control = (op: string, key: string, fields: string, label: string) => strin
 export function edits(c: Ctx, v: Variant, action: Control) {
   const { t } = c
   return (
+    (v.galleryFolder && v.publication !== 'published'
+      ? action(
+          'unitCost',
+          v.id,
+          field(
+            'n',
+            t('Verified unit cost in LYD thousandths', 'تكلفة القطعة المؤكدة بألف الدينار'),
+            String(v.cost),
+            'number',
+            'min="1" required',
+          ),
+          t('Save cost', 'حفظ التكلفة'),
+        )
+      : '') +
     action(
       'publication',
       v.id,
@@ -145,6 +165,7 @@ export function edits(c: Ctx, v: Variant, action: Control) {
         'state',
         t('Visibility', 'الظهور'),
         {
+          ...(v.publication === 'display' ? { display: t('Display only', 'للعرض فقط') } : {}),
           draft: t('Draft', 'مسودة'),
           published: t('Published', 'منشور'),
           archived: t('Archived', 'مؤرشف'),

@@ -455,3 +455,234 @@ test('An addressless local socket fails closed before calling the connected gate
   assert.equal(gateway.mock.callCount(), 0)
   assert.equal(diagnostics.mock.calls[0].arguments[0].code, 'ERR_ERL_UNDEFINED_IP_ADDRESS')
 })
+
+test('Operational catalog persists accounts, locks commercial writes and never borrows demo inventory', async (t) => {
+  const { approvedCatalog } = await import('../../tools/operational-catalog.mjs')
+  const { edition, publishedPhoto } = await import('../../src/gallery.ts')
+  const { applyCollection } = await import('../../src/collection.ts')
+  const { d, as, calls, url } = await fixture(t, 'catalog')
+  const source = seed()
+  applyCollection(source)
+  d.variants = Object.fromEntries(approvedCatalog().map((v) => [v.id, v]))
+  d.cfg.gallery = edition
+  d.cfg.methods = ''
+  d.cfg.fx = '0'
+  d.routes = {}
+  const c = as(),
+    visitor = as()
+  const health = (await c.request('/api/v1/health')).json()
+  assert.ok(health.accounts && health.connected && !health.commerce)
+  const cat = (await c.request('/api/v1/catalog')).json()
+  assert.equal(cat.variants.length, 174)
+  assert.equal(new Set(cat.variants.flatMap((v) => v.media)).size, 343)
+  for (const v of cat.variants) {
+    const original = source.variants[v.id]
+    assert.deepEqual(v.price, original.price)
+    assert.deepEqual(v.media.map(publishedPhoto), original.media)
+    assert.equal(v.available, 0)
+    assert.equal(d.variants[v.id].incoming, 0)
+  }
+  for (const lang of ['ar', 'en']) {
+    const home = (await c.request('/' + lang + '/')).s
+    assert.match(home, /data-hero-link/)
+    assert.doesNotMatch(home, /data-browse-only/)
+    for (const path of [
+      'shop',
+      'product/C1-58',
+      'edit',
+      'collections',
+      'discover',
+      'mirror',
+      'account',
+      'policies',
+      'shipping',
+      'returns',
+      'support',
+      'bag',
+      'payment',
+      'privacy',
+      'reservation',
+      'sale',
+      'cookies',
+    ]) {
+      const html = (await c.request('/' + lang + '/' + path)).s
+      assert.ok(html.includes('<main'), path)
+      assert.doesNotMatch(html, /data-preview-only|NaN|undefined\.webp/)
+    }
+  }
+  const username = 'fixture-' + id().slice(0, 10).toLowerCase(),
+    password = token()
+  await c.open()
+  await c.post('like', { sku: ready })
+  await c.post('add', { sku: ready }, 400)
+  await c.post('hold', { confirmed: 'yes' }, 404)
+  await c.post('register-account', { username, password })
+  const first = c.cookies.cv021
+  assert.match(first, /^member-/)
+  assert.match((await c.request('/en/cv/start')).s, /Sign out of your customer account/)
+  assert.equal(Object.keys(d.orders).length, 0)
+  await c.open()
+  await c.post('settings', {
+    language: 'ar',
+    currency: 'USD',
+    name: 'Buyer',
+    phone: '0911234567',
+    address: 'Fixture address',
+  })
+  await c.post('save-address', { city: 'Tripoli', address: 'Fixture lane', phone: '0911234567' })
+  const backup = (await c.post('backup', {}, 200)).s.match(/<code>([\w-]{48})<\/code>/)[1]
+  await c.post('logout')
+  const stale = client(url, shop, { cv021: first })
+  assert.equal((await stale.request('/en/account/export.json')).json().profile, null)
+  await visitor.open()
+  await visitor.post('register-account', { username, password: token() }, 400)
+  await visitor.post('login', { username, password: token() }, 400)
+  assert.doesNotMatch((await visitor.request('/en/account/export.json')).s, /Fixture lane|Buyer/)
+  const other = as()
+  await other.open()
+  assert.equal((await other.post('login', { username, password })).url, '/ar/account')
+  await other.open()
+  const view = await other.request('/ar/account/export.json')
+  assert.deepEqual(view.json().profile.likes, [ready])
+  assert.equal(view.json().profile.name, 'Buyer')
+  assert.equal(view.json().addresses[0].address, 'Fixture lane')
+  assert.doesNotMatch(view.s, /passwordHash|salt|digest/)
+  await other.post('case', {
+    kind: 'support',
+    request: 'question',
+    text: 'What size should I choose?',
+    confirmed: 'yes',
+  })
+  const support = all(d.rows).find((x) => x.kind === 'support')
+  assert.ok(support)
+  const staff = as('service')
+  await staff.open('/en/cv?tab=queue')
+  await staff.post('cv', {
+    op: 'service',
+    key: support.id,
+    next: 'resolved',
+    response: 'See the size chart',
+    reason: 'Sizing question',
+  })
+  assert.match((await other.request('/en/account?view=requests')).s, /See the size chart/)
+  assert.doesNotMatch((await visitor.request('/en/account?view=requests')).s, /See the size chart/)
+  const newPassword = token()
+  await visitor.post('reset-password', { code: backup, password: newPassword })
+  await visitor.open()
+  await visitor.post('reset-password', { code: backup, password }, 400)
+  assert.equal((await other.request('/ar/account/export.json')).json().profile, null)
+  await visitor.post('login', { username, password: newPassword })
+  await visitor.open()
+  await visitor.post('change-password', { password: newPassword, newPassword: password })
+  await visitor.open()
+  await visitor.post('close-account', { password, confirmed: 'yes' })
+  await visitor.open()
+  await visitor.post('login', { username, password }, 400)
+  assert.ok(calls.includes('apply') && calls.includes('grant') && calls.includes('health'))
+  assert.equal(all(d.orders).length, 0)
+  assert.equal(all(d.posts).length, 0)
+})
+
+test('Signed store journey joins the guest cart, reconciles split cash and bank, and releases cancelled stock', async (t) => {
+  const { approvedCatalog } = await import('../../tools/operational-catalog.mjs')
+  const { edition } = await import('../../src/gallery.ts')
+  const { fingerprint, prices, drift } = await import('../../src/commerce.ts')
+  const { receive } = await import('../../src/operations.ts')
+  const { outstanding } = await import('../../src/payments.ts')
+  const { balance } = await import('../../src/operations.ts')
+  const { d, as } = await fixture(t, 'live')
+  d.cfg.gallery = edition
+  d.variants = Object.fromEntries(approvedCatalog().map((v) => [v.id, v]))
+  const c = as(),
+    manager = as('owner'),
+    finance = as('finance')
+  await manager.open('/en/cv?tab=stock')
+  const op = (op, key, fields = {}) =>
+    manager.post('cv', { op, key, reason: 'Isolated approval', ...fields })
+  for (const key of [ready, pre]) {
+    await op('unitCost', key, { n: '85000' })
+    await op('publication', key, { state: 'published' })
+  }
+  await op('stock', ready, { location: '021', n: '1' })
+  const v = d.variants[pre]
+  await op('product', pre, {
+    en: v.name[0],
+    ar: v.name[1],
+    collection: v.collection,
+    mode: 'pre',
+    n: '2',
+  })
+  const username = 'buyer-' + id().slice(0, 8).toLowerCase(),
+    password = token()
+  await c.open()
+  await c.post('register-account', { username, password })
+  await c.open()
+  await c.post('logout')
+  await c.open('/en/product/' + ready)
+  await c.post('add', { sku: ready })
+  await c.post('login', { username, password })
+  const buyer = all(d.rows).find((r) => r.kind === 'identity' && r.data.username === username).owner
+  await c.open('/en/bag')
+  assert.equal(d.profiles[buyer].bag[0].sku, ready)
+  const address = { city: 'Tripoli', phone: '0911234567', address: 'Fixture lane', confirmed: 'yes' }
+  const place = async (terms) => {
+    const data = { ...address, ...terms, key: id() }
+    data.quote = fingerprint(prices(d, data, d.profiles[buyer].bag, buyer))
+    const result = await c.post('hold', data)
+    assert.equal((await c.post('hold', data)).url, result.url)
+    return d.orders[result.url.split('/').pop()]
+  }
+  let order = await place({ method: 'cod', readyMethod: 'cod' })
+  assert.equal(d.variants[ready].available, 0)
+  await c.post('cancel', { order: order.id })
+  assert.equal(d.variants[ready].available, 1)
+  assert.equal(d.orders[order.id].status, 'cancelled')
+  await c.post('add', { sku: pre })
+  await c.open('/ar/checkout?method=bank&schedule=split&second=cod')
+  order = await place({ method: 'bank', second: 'cod', schedule: 'split' })
+  assert.equal(order.due, 107500)
+  assert.equal(d.variants[pre].incoming, 1)
+  const [deposit, remainder] = order.installments
+  const photo = 'data:image/webp;base64,' + readFileSync('public/p/caps/85-1.webp').toString('base64')
+  await c.post('proof', { order: order.id, installment: deposit.id, photo })
+  assert.equal(d.orders[order.id].paid, 0)
+  const receipt = all(d.rows).find((r) => r.kind === 'private' && r.data.order === order.id)
+  await as().request('/private/' + receipt.id, 400)
+  await finance.open('/en/cv?tab=orders')
+  const collect = (p) =>
+    finance.post('cv', {
+      op: 'collectPart',
+      reason: 'Verified settlement',
+      key: order.id,
+      n: String(p.amount),
+      installment: p.id,
+      reference: id(),
+      digest: d.orders[order.id].installments.find((i) => i.id === p.id).digest || '',
+    })
+  await collect(deposit)
+  assert.equal(d.orders[order.id].paid, 107500)
+  assert.equal(outstanding(d.orders[order.id]), 119500)
+  assert.equal(balance(d).accounts.Advances, -107500)
+  receive(d, pre, 1, 85000, 0, 0, 0, id(), '021')
+  for (const stage of ['supplier', 'warehouse', 'inbound', 'arrived', 'packing', 'courier', 'delivered'])
+    progress(d, d.orders[order.id], 0, stage)
+  await collect(remainder)
+  await finance.post('cv', {
+    op: 'statement',
+    key: order.id,
+    kind: 'cod',
+    amount: '119500',
+    currency: 'LYD',
+    fee: '500',
+    reference: id(),
+    reason: 'Courier collection',
+  })
+  assert.equal(outstanding(d.orders[order.id]), 0)
+  assert.equal(balance(d).accounts.Advances, 0)
+  assert.equal(balance(d).accounts['Carrier cash'], 0)
+  assert.deepEqual(drift(d), [])
+  assert.equal((await c.request('/api/v1/orders/' + order.id)).json().status, 'complete')
+  assert.ok((await c.request('/en/orders')).s.includes(order.id))
+  assert.equal((await c.request('/ar/account/export.json')).json().orders.length, 2)
+  await as().request('/api/v1/orders/' + order.id, 400)
+})

@@ -13,6 +13,7 @@ import {
   type Portion,
   type Route,
 } from './model.ts'
+import { dinarEnabled } from './merchant.ts'
 import { confirm, note, post, refund } from './commerce.ts'
 
 export const methods = ['card', 'local', 'bank', 'cod']
@@ -29,7 +30,7 @@ const listed = (s: string | undefined, key: string) =>
     .includes(key)
 export function options(d: Data, r: Route, kind: 'initial' | 'balance' | 'ready') {
   const a = d.cfg
-  return methods.filter((m) => {
+  return (a.authority === 'center' ? [...methods, 'jawwal'] : methods).filter((m) => {
     if (!listed(a.methods, m) || !listed(kind === 'balance' ? a.balanceMethods : a.firstMethods, m))
       return false
     if (r.currency !== 'LYD' || !r.active) return false
@@ -45,7 +46,8 @@ export function options(d: Data, r: Route, kind: 'initial' | 'balance' | 'ready'
         : r.cod && a.deliveryCash !== 'off'
     }
     // The signed Center adapter accepts only supported live methods. Demo credentials never unlock it.
-    if (a.authority === 'center') return m === 'bank' && !!(a.bankName && a.bankHolder && a.bankAccount)
+    if (a.authority === 'center')
+      return m === 'bank' ? !!(a.bankName && a.bankHolder && a.bankAccount) : dinarEnabled(d, m)
     return true
   })
 }

@@ -1,7 +1,12 @@
+import { intent, startDinar, verifyDinar } from './dinar.ts'
+import { dinarMerchant } from './merchant.ts'
 import { switchMethod, part, collectable, outstanding, payable } from './payments.ts'
+import { sendNotice } from './dispatch.ts'
+import { accountAction, accountActions, sessionOwner } from './customers.ts'
+import { publishedPhoto, edition } from './gallery.ts'
 import { browseRoute, browseVisit } from './browse.ts'
 import { mediaOrigin } from './studio.ts'
-import { hostedPayment, stripe, testAccount } from './stripe.ts'
+import { hostedPayment, stripe, stripeAccount, testAccount } from './stripe.ts'
 import { requestBucket } from './requests.ts'
 import { catalog } from './projection.ts'
 import { allow, audit } from './operations.ts'
@@ -19,7 +24,20 @@ import sharp from 'sharp'
 import { z } from 'zod'
 import { Secret, TOTP } from 'otpauth'
 import { store } from './store.ts'
-import { all, check, day, format, hash, id, own, Problem, row, type Data, type Row } from './model.ts'
+import {
+  all,
+  check,
+  day,
+  format,
+  hash,
+  id,
+  own,
+  Problem,
+  row,
+  profile,
+  type Data,
+  type Row,
+} from './model.ts'
 import { add, callback, cancel, expire, hold, proof, sign, signed } from './commerce.ts'
 import { home, commerce } from './shop.ts'
 import { context, emptyState, icon, e, shell, field } from './ui.ts'
@@ -31,10 +49,21 @@ import QRCode from 'qrcode'
 import { exportProducts } from './desk.ts'
 import { mode, launchPage } from './environment.ts'
 import { centerAdapter } from './center.ts'
-const { hosted, production, prelaunch, live, showcase, center, edge, remote: stage } = mode(process.env)
+const {
+  hosted,
+  production,
+  prelaunch,
+  live,
+  showcase,
+  catalogOnly,
+  center,
+  edge,
+  remote: stage,
+} = mode(process.env)
 const connected = center
   ? centerAdapter(center, process.env.CV021_SERVICE_SECRET!, live ? 'live' : 'prelaunch')
   : undefined
+const customers = new WeakMap<express.Request, { owner: string; token: string }>()
 const root = process.env.TEST_LAB === '1' ? 'runtime/test' : 'runtime/021'
 if (!stage) fs.mkdirSync(root, { recursive: true, mode: 0o700 })
 function secret(name: string, value: string) {
@@ -92,7 +121,14 @@ app.use(
         'media-src': ["'self'", 'blob:', ...[mediaOrigin()].filter(Boolean)],
         'connect-src': ["'self'", 'blob:', ...[mediaOrigin()].filter(Boolean)],
         'worker-src': ["'self'", 'blob:'],
-        'form-action': testAccount() ? ["'self'", 'https://checkout.stripe.com'] : ["'self'"],
+        'form-action': [
+          "'self'",
+          ...(stripeAccount() ? ['https://checkout.stripe.com'] : []),
+          ...['local', 'jawwal'].flatMap((k) => {
+            const m = dinarMerchant(k)
+            return m ? [m.checkout] : []
+          }),
+        ],
         'script-src': ["'self'", "'wasm-unsafe-eval'"],
       },
     },
@@ -128,15 +164,62 @@ else {
     if (
       url.startsWith('/p/') ||
       (prelaunch && url.startsWith('/pack/')) ||
-      /^\/api\/v1\/(events|stripe)/.test(url) ||
-      /\/do\/(sandbox|staff|payquote|gift-difference|hosted)/.test(url)
+      (/^\/api\/v1\/(events|stripe)/.test(url) &&
+        !(live && url === '/api/v1/stripe' && stripeAccount()?.live)) ||
+      (/\/do\/(sandbox|staff|payquote|gift-difference|hosted)/.test(url) &&
+        !(live && url.endsWith('/do/hosted') && stripeAccount()?.live))
     )
       return res.sendStatus(404)
+    if (url.startsWith('/api/v1/lyd/')) {
+      const method = url.match(/^\/api\/v1\/lyd\/(local|jawwal)$/)?.[1]
+      if (live && method && req.method === 'POST' && dinarMerchant(method)) return next()
+      return res.sendStatus(404)
+    }
+    if (live && url === '/api/v1/stripe' && req.method === 'POST' && stripeAccount()?.live) return next()
     if (
       req.method === 'POST' &&
       (req.get('origin') !== process.env.CV021_STOREFRONT_ORIGIN || !req.get('origin'))
     )
       return res.sendStatus(403)
+    if (catalogOnly) {
+      const read = ['GET', 'HEAD'].includes(req.method)
+      if (read && url === '/') return res.redirect(302, '/ar/')
+      if (read && (browseRoute(req.method, url) || /^\/(catalog|private|community)\/[\w-]+$/.test(url)))
+        return next()
+      const command = url.match(/^\/(ar|en)\/do\/([a-z-]+)$/)?.[2]
+      if (
+        req.method === 'POST' &&
+        command &&
+        (accountActions.has(command) ||
+          [
+            'like',
+            'compare',
+            'taste',
+            'prefer-size',
+            'fit',
+            'wardrobe',
+            'settings',
+            'reset',
+            'watch',
+            'remind',
+            'remove',
+            'backup',
+            'forget-address',
+            'save-address',
+            'case',
+            'waitlist',
+            'share',
+            'vote',
+            'refer',
+            'access',
+            'add',
+            'bag',
+            'later',
+            'restore-item',
+          ].includes(command))
+      )
+        return next()
+    }
     if (showcase && url === '/' && ['GET', 'HEAD'].includes(req.method)) return res.redirect(302, '/ar/')
     if (showcase && browseRoute(req.method, url)) {
       visits.set(req, browseVisit(req, res, key))
@@ -220,10 +303,25 @@ const event = z.strictObject({
   status: z.enum(['paid', 'pending', 'failed']),
 })
 app.post(
+  '/api/v1/lyd/:method',
+  express.text({ type: 'application/json', limit: '16kb' }),
+  async (req, res) => {
+    check(production && live)
+    const apply = await verifyDinar(
+      String(req.params.method),
+      req.body,
+      req.get('x-021-time') || '',
+      req.get('x-021-signature') || '',
+    )
+    await tx(apply)
+    res.sendStatus(204)
+  },
+)
+app.post(
   '/api/v1/stripe',
   express.text({ type: 'application/json', limit: '128kb' }),
   async (req, res) => {
-    const cfg = testAccount()
+    const cfg = stripeAccount()
     check(cfg)
     const apply = await stripe(cfg).verify(req.body, req.get('stripe-signature') || '')
     if (apply) await tx(apply)
@@ -304,6 +402,15 @@ function session(req: express.Request, res: express.Response) {
   const cookies = Object.fromEntries(
     (req.get('cookie') || '').split(';').map((x) => x.trim().split('=')),
   )
+  const customer = customers.get(req)
+  if (customer)
+    return {
+      u: customer.owner,
+      csrf: sign('customer-csrf:' + customer.token, key),
+      role: '',
+      staff: '',
+      options: { secure: true, httpOnly: true, sameSite: 'lax' as const, path: '/' },
+    }
   const [who, mac] = (cookies[cookie] || '').split('.')
   const u = who && mac === sign(who, key) ? who : id()
   const secure = hosted || req.secure || req.get('x-forwarded-proto') === 'https'
@@ -321,6 +428,13 @@ function session(req: express.Request, res: express.Response) {
 }
 app.use(async (req, res, next) => {
   if (visits.has(req)) return next()
+  if (catalogOnly || live) {
+    const token = req.get('cookie')?.match(/(?:^|;\s*)cv021=member-([\w-]{48})(?:;|$)/)?.[1]
+    if (token) {
+      const owner = await tx((d) => sessionOwner(d, token))
+      if (owner) customers.set(req, { owner, token })
+    }
+  }
   if (database && 'authorized' in database && req.get('cookie')?.includes('cv021staff=')) {
     const cookies = Object.fromEntries(
       (req.get('cookie') || '').split(';').map((x) => x.trim().split('=')),
@@ -430,7 +544,15 @@ app.get('/:lang/cv/start', (req, res) => {
   const { lang } = req.params,
     origin = process.env.CV021_ADMIN_ORIGIN
   check(origin && /^https:\/\/[a-zA-Z0-9.-]+$/.test(origin) && ['ar', 'en'].includes(lang))
-  const { options, u } = session(req, res)
+  const { options, u, csrf } = session(req, res)
+  if (customers.has(req)) {
+    const ar = lang === 'ar'
+    return res
+      .type('html')
+      .send(
+        `<!doctype html><html lang="${lang}" dir="${ar ? 'rtl' : 'ltr'}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Center Vision · 021</title><link rel="stylesheet" href="/style.css"><main><h1>Center Vision · 021</h1><form method="post" action="/${lang}/do/logout"><input type="hidden" name="csrf" value="${csrf}"><input type="hidden" name="office" value="yes"><button class="btn">${ar ? 'سجّل الخروج من حساب الزبون لدخول الإدارة' : 'Sign out of your customer account to continue to the office'}</button></form></main></html>`,
+      )
+  }
   const challenge = sign(u + ':' + id(), key)
   res.cookie('cv021challenge', challenge + '.' + sign(u + challenge, key), {
     ...options,
@@ -458,7 +580,9 @@ app.get('/barcode/:value', (req, res) => {
 })
 app.get('/catalog/:code', async (req, res) => {
   const { u, role } = session(req, res)
-  if (prelaunch) check(role)
+  if (prelaunch && !catalogOnly) check(role)
+  const staticPhoto = publishedPhoto('/catalog/' + req.params.code)
+  if (staticPhoto && (catalogOnly || live)) return res.redirect(302, staticPhoto)
   const pic = await authorizedImage((d) => {
     const r = all(d.rows).find(
       (x) => x.kind === 'catalog image' && x.state === 'approved' && x.link === req.params.code,
@@ -552,6 +676,7 @@ app.get('/api/v1/health', async (_req, res) => {
       ready,
       ...(production ? { mode: live ? 'live' : 'prelaunch', connected: ready } : {}),
       ...(showcase ? { storefront: 'browse', commerce: false } : {}),
+      ...(catalogOnly ? { storefront: 'catalog', commerce: false, accounts: true } : {}),
     })
   } catch {
     console.error('021 health check failed')
@@ -563,7 +688,8 @@ app.get('/api/v1/catalog', async (req, res) => {
   check(!req.get('x-cv-brand-id') || req.get('x-cv-brand-id') === '021')
   const visit = visits.get(req)
   if (visit) return res.json({ demo: true, commerce: false, ...(await visit.tx((d) => catalog(d, u))) })
-  res.json(gateway ? await gateway.catalog(u) : await tx((d) => catalog(d, u)))
+  const data = gateway ? await gateway.catalog(u) : await tx((d) => catalog(d, u))
+  res.json(catalogOnly ? { ...data, demo: false, commerce: false } : data)
 })
 app.get('/api/v1/orders/:id', async (req, res) => {
   const s = session(req, res)
@@ -644,6 +770,7 @@ app.get(/^\/(en|ar)(?:\/(.*))?$/, async (req, res) => {
       if (d.cfg.displayMode === 'maintenance') res.status(503).set('Retry-After', '900')
       return launchPage(lang === 'ar', d.cfg.displayMode === 'maintenance')
     }
+    if (catalogOnly) check(d.cfg.gallery === edition && d.cfg.authority === 'center')
     if (!browse) expire(d)
     if (hosted && !browse) {
       notify(d)
@@ -712,7 +839,14 @@ app.get(/^\/(en|ar)(?:\/(.*))?$/, async (req, res) => {
     ? await visit.tx(render)
     : browse && connected
       ? await connected.projection(u, render)
-      : await tx(render)
+      : await tx((d) => {
+          const fresh = catalogOnly && !role && !d.profiles[u]
+          const html = render(d)
+          const guest = d.profiles[u]
+          if (fresh && guest && JSON.stringify(guest) === JSON.stringify(profile(guest.created)))
+            delete d.profiles[u]
+          return html
+        })
   if (
     live &&
     !role &&
@@ -743,8 +877,12 @@ app.post('/:lang/do/:action', rateLimit({ limit: 70, windowMs: 60000 }), async (
     ['ar', 'en'].includes(lang) && req.body.csrf === csrf && req.get('sec-fetch-site') !== 'cross-site',
   )
   if (production) {
-    check(!['staff', 'sandbox', 'payquote', 'gift-difference', 'hosted'].includes(act))
-    if (act === 'cv') check(!['stripeRefund', 'pos'].includes(req.body.op))
+    check(
+      !['staff', 'sandbox', 'payquote', 'gift-difference'].includes(act) &&
+        (act !== 'hosted' || (live && stripeAccount()?.live)),
+    )
+    if (act === 'cv')
+      check(req.body.op !== 'pos' && (req.body.op !== 'stripeRefund' || (live && stripeAccount()?.live)))
   }
   const visit = visits.get(req)
   if (visit) {
@@ -771,8 +909,38 @@ app.post('/:lang/do/:action', rateLimit({ limit: 70, windowMs: 60000 }), async (
   check(!b.back || /^[a-zA-Z0-9/?_&=+%.-]*$/.test(b.back))
   const back = b.back || ''
   delete b.back
+  if ((catalogOnly || live) && accountActions.has(act) && !(act === 'login' && b.access && live)) {
+    const token = customers.get(req)?.token || ''
+    const result = await accountAction(tx, u, token, act, b, lang)
+    if (result.token !== token || !result.token) {
+      if (result.token) res.cookie(cookie, 'member-' + result.token, { ...s.options, maxAge: 30 * day })
+      else res.clearCookie(cookie)
+      res.clearCookie('cv021staff')
+      res.clearCookie('cv021grant')
+    }
+    if (act === 'logout' && b.office === 'yes') return res.redirect(303, '/' + lang + '/cv/start')
+    const locale =
+      'language' in result && result.language === 'ar'
+        ? 'ar'
+        : 'language' in result && result.language === 'en'
+          ? 'en'
+          : lang
+    return res.redirect(303, '/' + locale + '/' + result.path)
+  }
+  if (catalogOnly || live) check(act !== 'join')
+  if (catalogOnly) check(act !== 'hold' && act !== 'recover')
+  if (act === 'cv' && b.op === 'dispatchNotice') {
+    check(production && live)
+    await sendNotice(tx, staff, role, b.key, b.reason)
+    return res.redirect(303, '/' + lang + '/cv?tab=notices')
+  }
+  if (act === 'dinar') {
+    check(production && live)
+    const start = await tx((d) => intent(d, u, b.order, b.installment))
+    return res.redirect(303, await startDinar(start, lang))
+  }
   if (act === 'hosted' || (act === 'cv' && b.op === 'stripeRefund')) {
-    const cfg = testAccount()
+    const cfg = stripeAccount()
     check(cfg)
     if (act === 'hosted') {
       const order = await tx((d) => own(d.orders[b.order], u))
@@ -814,7 +982,7 @@ app.post('/:lang/do/:action', rateLimit({ limit: 70, windowMs: 60000 }), async (
     }
     res.type('html').send(
       await tx((d) => {
-        const c = context(d, owner, lang, 'account', {}, sign('csrf:' + owner, key))
+        const c = context(d, owner, lang, 'account', {}, owner === u ? csrf : sign('csrf:' + owner, key))
         return shell(
           c,
           act === 'backup'
@@ -859,6 +1027,7 @@ app.post('/:lang/do/:action', rateLimit({ limit: 70, windowMs: 60000 }), async (
         d.cfg.lastOtp = hash(b.otp)
       })
     } else {
+      check(!customers.has(req))
       const [raw, sig] = b.ticket.split('.')
       signed(raw, sig, process.env.CV021_BRIDGE_SECRET || '')
       const ticket = JSON.parse(Buffer.from(raw, 'base64url').toString())
@@ -1098,7 +1267,7 @@ app.use((err: unknown, req: express.Request, res: express.Response, _next: expre
         `<!doctype html><html lang="${ar ? 'ar' : 'en'}" dir="${ar ? 'rtl' : 'ltr'}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>021</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/shopper.css"><body class="store"><main class="page"><div class="emptyState">${icon('warning')}<h1>${title}</h1><a class="btn" href="/${ar ? 'ar' : 'en'}/${expired ? 'orders' : 'shop'}">${expired ? (ar ? 'تتبّع طلبك' : 'Track an order') : ar ? 'ارجع للمتجر' : 'Return to shop'}</a></div></main></body></html>`,
       )
   }
-  if (prelaunch && /\/(?:do|cv)\//.test(req.path)) {
+  if (prelaunch && !catalogOnly && /\/(?:do|cv)\//.test(req.path)) {
     const lang = ar ? 'ar' : 'en'
     return res
       .status(400)

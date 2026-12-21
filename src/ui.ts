@@ -1,3 +1,4 @@
+import { publishedPhoto } from './gallery.ts'
 import { visiblePhoto } from './field.ts'
 import { browseActions } from './environment.ts'
 import { restricted, listed } from './releases.ts'
@@ -78,6 +79,7 @@ export const styles: Dict<string> = {
 }
 export const img = (src: string | undefined, alt: string, cls = '', priority = false) => {
   if (!src) return icon('cap', alt)
+  src = publishedPhoto(src) || src
   return `<img src="${e(src)}" ${src.startsWith('/p/caps/') && cls !== 'primary' && cls !== 'portrait' ? 'srcset="' + e(src.replace('/caps/', '/small/')) + ' 1x"' : ''} alt="${e(alt)}" class="${cls}" ${cls === 'alt' ? 'fetchpriority="low"' : ''} ${priority ? 'fetchpriority="high"' : 'loading="lazy"'} width="418" height="418">`
 }
 export function context(
@@ -113,15 +115,17 @@ export function context(
     return `<form method="post" action="/${lang}/do/${act}" class="${body ? 'stack' : 'inline'}">${hidden({ ...data, csrf, back: path + (Object.keys(q).length ? '?' + new URLSearchParams(q) : '') })}${body}<button class="${cls}">${text}</button></form>`
   }
   const state = (v: Variant) =>
-    v.mode === 'soon'
-      ? t('Coming soon', 'قريباً')
-      : v.mode === 'restock'
-        ? t('Restocking', 'في الطريق')
-        : stock(v) < 1
-          ? t('Out of stock', 'نفد')
-          : v.mode === 'pre'
-            ? t('Pre-order', 'طلب مسبق')
-            : t('In stock', 'متوفر')
+    v.publication === 'display'
+      ? t('Display only', 'للعرض فقط')
+      : v.mode === 'soon'
+        ? t('Coming soon', 'قريباً')
+        : v.mode === 'restock'
+          ? t('Restocking', 'في الطريق')
+          : stock(v) < 1
+            ? t('Out of stock', 'نفد')
+            : v.mode === 'pre'
+              ? t('Pre-order', 'طلب مسبق')
+              : t('In stock', 'متوفر')
   const name = (v: Variant) => e(v.name[L])
   const color = (v: string) => e(ar ? shades[v]?.[1] || v : v.charAt(0).toUpperCase() + v.slice(1))
   const money = (n: number, c: 'LYD' | 'USD' = 'LYD') => '<bdi dir="ltr">' + format(n, c, ar) + '</bdi>'
@@ -159,7 +163,7 @@ export function context(
           index < 2 && ['shop', 'new', 'search', 'styles', 'ready'].includes(path),
         )
       : icon('cap')
-    return `<article class="card" data-product="${e(v.id)}"><div class="save">${heart(v)}</div>${a('product/' + v.id, `<div class="images">${image}${alt ? img(v.media[1], '', 'alt') : ''}</div><div class="between"><b>${name(v)}</b>${money(v.price.LYD)}</div><small><i aria-hidden="true" class="tone s${Object.keys(shades).indexOf(v.crown)}"></i>${color(v.crown)}</small><small class="availability">${state(v)}</small>${eta}`)}${alt ? `<button type="button" class="flip" aria-pressed="false" aria-label="${t('Another angle', 'زاوية ثانية')} ${name(v)}">${icon('angles')}</button>` : ''}<button type="button" data-quick aria-label="${label}" title="${label}">${icon('eye')}</button></article>`
+    return `<article class="card" data-product="${e(v.id)}"><div class="save">${heart(v)}</div>${a('product/' + v.id, `<div class="images">${image}${alt ? img(v.media[1], '', 'alt') : ''}</div><div class="between"><b>${name(v)}</b>${money(v.price[p.currency || 'LYD'], p.currency)}</div><small><i aria-hidden="true" class="tone s${Object.keys(shades).indexOf(v.crown)}"></i>${color(v.crown)}</small><small class="availability">${state(v)}</small>${eta}`)}${alt ? `<button type="button" class="flip" aria-pressed="false" aria-label="${t('Another angle', 'زاوية ثانية')} ${name(v)}">${icon('angles')}</button>` : ''}<button type="button" data-quick aria-label="${label}" title="${label}">${icon('eye')}</button></article>`
   }
   const grid = (vs: Variant[]) =>
     vs.filter(Boolean).length

@@ -3,8 +3,11 @@ const prod = process.env.VERCEL_ENV === 'production'
 const out = '.deployment'
 fs.mkdirSync(out, { recursive: true })
 fs.copyFileSync('dist/public/glb-loader.js', out + '/glb-loader.js')
-// Only explicitly enabled demo releases carry the approved display assets.
-const browse = prod && process.env.CV021_MODE === 'browse'
+// Approved catalog media accompanies the showcase, connected catalog and authorized launch.
+const browse =
+  prod &&
+  (['browse', 'catalog'].includes(process.env.CV021_MODE) ||
+    (process.env.CV021_MODE === 'live' && process.env.CV021_RELEASE === 'approved'))
 const review =
   process.env.VERCEL_ENV === 'preview' && process.env.VERCEL_GIT_COMMIT_REF === 'refine/021-storefront'
 if (browse) {
