@@ -54,13 +54,15 @@ function rotate(delta) {
   link.href =
     '/' + document.documentElement.lang + '/product/' + (n < 2 ? 'C1' : 'C9') + '-58' + link.search
   i.removeAttribute('srcset')
-  i.src = '/p/' + ['hero', '0b', '8', '8b'][n] + '.webp'
+  const frame = link.dataset.frames && JSON.parse(link.dataset.frames)[n]
+  i.src = frame?.src || '/p/' + ['hero', '0b', '8', '8b'][n] + '.webp'
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
     i.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 280 })
   i.alt = $('[data-caption]').textContent =
+    frame?.label ||
     t('Meridian · ', 'ميريديان · ') +
-    (n < 2 ? t('Midnight', 'كحلي') : t('Blue', 'أزرق')) +
-    (n % 2 ? t(' / Back', ' / خلف') : '')
+      (n < 2 ? t('Midnight', 'كحلي') : t('Blue', 'أزرق')) +
+      (n % 2 ? t(' / Back', ' / خلف') : '')
 }
 for (const el of $$('[data-frame]')) el.onclick = () => rotate(+el.dataset.frame)
 for (const el of $$('.show,.images,#zoom,.picture')) {

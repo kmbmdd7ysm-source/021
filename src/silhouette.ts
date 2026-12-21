@@ -1,4 +1,4 @@
-import { shades, taxonomy, type Variant } from './model.ts'
+import { displayShades as shades, taxonomy, type Variant } from './model.ts'
 import { e, styles, type Ctx } from './ui.ts'
 
 // Emit only fields already visible to this shopper. Never invent a worn image for a different SKU.

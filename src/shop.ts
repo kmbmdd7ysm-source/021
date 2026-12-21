@@ -75,19 +75,28 @@ export function home(c: Ctx) {
   const heroItem = poster?.showcase ? d.variants[poster.showcase] : undefined
   const heroVideo = asset(heroItem, 'film')
   const line = ar ? d.cfg.hero_ar : d.cfg.hero
-  const arrivals = picks('arrivals', [1, 2, 3, 0]).filter((v) => stock(v) > 0)
+  const gallery = d.cfg.authority === 'demo'
+  const frames = gallery
+    ? ['C1-58', 'C9-58'].flatMap((id) => {
+        const v = d.variants[id]
+        return v.media.slice(0, 2).map((src) => ({ src, label: v.name[c.L] }))
+      })
+    : []
+  const arrivals = picks('arrivals', gallery ? [1, 2, 8, 0] : [1, 2, 3, 0]).filter((v) => stock(v) > 0)
   const looks = slot('styles')?.sequence ? picks('styles', []) : models
-  const edit = slot('edit')?.sequence
-    ? picks('edit', [])
-    : models
-        .filter((v) => !arrivals.some((x) => v.model === x.model) && !v.equipment && stock(v) > 0)
-        .slice(0, 2)
+  const edit = gallery
+    ? [d.variants['P75-OS'], d.variants['C5-OS']]
+    : slot('edit')?.sequence
+      ? picks('edit', [])
+      : models
+          .filter((v) => !arrivals.some((x) => v.model === x.model) && !v.equipment && stock(v) > 0)
+          .slice(0, 2)
   const feature = models.find((x) => !!x.collection)
   return shell(
     c,
     t('Cap gallery', 'معرض الكابات'),
     `<section class="hero">
-<div class="copy"><div class="eyebrow">${operational ? e(models[0].collection) : t('Studio collection', 'تشكيلة الاستوديو')} <span></span> 01</div>
+<div class="copy"><div class="eyebrow">${operational ? e(models[0].collection) : gallery ? t('021 Collection', 'تشكيلة 021') : t('Studio collection', 'تشكيلة الاستوديو')} <span></span> 01</div>
 <h1>${line === 'IT’S ALWAYS 021.' ? 'IT’S <br>ALWAYS <br>021.' : e(line)}</h1>
 ${a(d.cfg.link || 'shop', t('Shop Now', 'تسوّق توا') + icon('next'), 'btn')}</div>
 <div class="show">${
@@ -109,15 +118,15 @@ ${a(d.cfg.link || 'shop', t('Shop Now', 'تسوّق توا') + icon('next'), 'bt
               '">'
           : operational
             ? img(models[0].media[0], models[0].name[c.L], '', true)
-            : `<a data-hero-link href="/${c.lang}/product/C1-58"><img id="hero" src="/p/hero.webp"  srcset="/p/hero-sm.webp 768w,/p/hero.webp 1536w" sizes="(max-width:700px) 95vw,55vw" fetchpriority="high" width="1536" height="1024" alt="${t('Navy Meridian cap', 'كاب ميريديان كحلي')}"></a>
-<div class="row switch"><button data-frame="-1" aria-label="${t('Previous view', 'السابقة')}">${icon('prev')}</button><span data-caption aria-live="polite">${t('Meridian · Midnight', 'ميريديان · كحلي')}</span><button data-frame="1" aria-label="${t('Next view', 'التالية')}">${icon('next')}</button>${spin(c, d.variants['C1-56'])}</div>`
+            : `<a data-hero-link ${gallery ? 'data-frames="' + e(JSON.stringify(frames)) + '"' : ''} href="/${c.lang}/product/C1-58"><img id="hero" src="${frames[0]?.src || '/p/hero.webp'}" ${gallery ? '' : 'srcset="/p/hero-sm.webp 768w,/p/hero.webp 1536w" sizes="(max-width:700px) 95vw,55vw"'} fetchpriority="high" width="1536" height="1024" alt="${gallery ? e(frames[0].label) : t('Navy Meridian cap', 'كاب ميريديان كحلي')}"></a>
+<div class="row switch"><button data-frame="-1" aria-label="${t('Previous view', 'السابقة')}">${icon('prev')}</button><span data-caption aria-live="polite">${gallery ? e(frames[0].label) : t('Meridian · Midnight', 'ميريديان · كحلي')}</span><button data-frame="1" aria-label="${t('Next view', 'التالية')}">${icon('next')}</button>${spin(c, d.variants['C1-56'])}</div>`
     }${heroItem && asset(heroItem, 'mesh') ? '<div class="row switch">' + spin(c, heroItem) + '</div>' : ''}</div></section>
 ${arrivals.length ? `<section>${heading(title('arrivals', t('New Arrivals', 'وصل حديثاً')), link('arrivals', 'new'))}${grid(arrivals)}</section>` : ''}
 ${looks.some((v) => !v.equipment) ? `<section>${heading(title('styles', t('Shop by Style', 'تسوّق حسب النوع')), link('styles', 'styles'))}${styleStrip(c, looks)}</section>` : ''}
-${feature || slot('featured') ? `<section class="duo collectionStory">${img(artwork('featured', '/p/look0.webp'), operational ? (feature || models[0]).name[c.L] : t('Coast study', 'تشكيلة الساحل'), 'portrait')}<div><span class="kicker">${t('Featured collection', 'تشكيلة مختارة')}</span><h2>${title('featured', operational ? feature?.collection || '021' : t('The Coast', 'الساحل'))}</h2>${slot('featured') || operational ? '' : '<p>' + t('Sea air, sun-washed cotton and a deep navy crown.', 'نسمة بحر، قطن مغسول وكحلي غامق.') + '</p>'}${a(link('featured', 'shop?collection=' + (operational ? encodeURIComponent(feature?.collection || '') : 'Coast')), t('Shop the collection', 'تسوّق التشكيلة') + icon('next'), 'under')}</div></section>` : ''}
+${feature || slot('featured') ? `<section class="duo collectionStory">${img(artwork('featured', '/p/look0.webp'), operational ? (feature || models[0]).name[c.L] : gallery ? e(d.variants['C5-OS'].name[c.L]) : t('Coast study', 'تشكيلة الساحل'), 'portrait')}<div><span class="kicker">${t('Featured collection', 'تشكيلة مختارة')}</span><h2>${title('featured', operational ? feature?.collection || '021' : gallery ? t('Streetwear', 'ستايل الشارع') : t('The Coast', 'الساحل'))}</h2>${slot('featured') || operational ? '' : '<p>' + (gallery ? t('AMIRI, Hellstar and Supreme. Explore the collection by color and fit.', 'أميري وهيلستار وسوبريم. اختار من التشكيلة حسب اللون والقصّة.') : t('Sea air, sun-washed cotton and a deep navy crown.', 'نسمة بحر، قطن مغسول وكحلي غامق.')) + '</p>'}${a(link('featured', 'shop?collection=' + (operational ? encodeURIComponent(feature?.collection || '') : gallery ? 'Streetwear' : 'Coast')), t('Shop the collection', 'تسوّق التشكيلة') + icon('next'), 'under')}</div></section>` : ''}
 ${
   edit.length
-    ? `<section>${heading(title('edit', t('The 021 Edit', 'اختيارات 021')), link('edit', 'edit'))}<div class="curated">${a(link('edit', 'edit'), img(artwork('edit', '/p/look1.webp'), operational ? edit[0].name[c.L] : t('The court edit', 'اختيارات الملعب'), 'portrait'))}<div class="picks">${edit
+    ? `<section>${heading(title('edit', t('The 021 Edit', 'اختيارات 021')), link('edit', 'edit'))}<div class="curated">${a(link('edit', 'edit'), img(artwork('edit', '/p/look1.webp'), operational ? edit[0].name[c.L] : gallery ? e(edit[0].name[c.L]) : t('The court edit', 'اختيارات الملعب'), 'portrait'))}<div class="picks">${edit
         .slice(0, 2)
         .map((v) => card(v))
         .join('')}</div></div></section>`

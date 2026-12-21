@@ -19,6 +19,24 @@ export const shades: Dict<[string, string]> = {
   cream: ['#f6e4c8', 'كريمي'],
   blue: ['#1738a0', 'أزرق'],
 }
+// Separate from the palette offered for custom orders.
+export const displayShades: Dict<[string, string]> = {
+  ...shades,
+  black: ['#171719', 'أسود'],
+  white: ['#fafafa', 'أبيض'],
+  red: ['#c02031', 'أحمر'],
+  orange: ['#ed772f', 'برتقالي'],
+  yellow: ['#f8c628', 'أصفر'],
+  pink: ['#ebabc5', 'وردي'],
+  grey: ['#989a9d', 'رمادي'],
+  gold: ['#c69d46', 'ذهبي'],
+  sky: ['#90c8e6', 'سماوي'],
+  camo: ['#746d4e', 'مموّه'],
+  teal: ['#269d95', 'فيروزي'],
+  tan: ['#d4b48e', 'جملي'],
+  green: ['#187548', 'أخضر'],
+  olive: ['#686836', 'زيتي'],
+}
 export const taxonomy = {
   teams: ['Yankees', 'Dodgers', 'Bulls', 'Celtics', 'Lakers', 'Nets', 'Heat'],
   models: ['59FIFTY', '9FORTY', '9FIFTY'],

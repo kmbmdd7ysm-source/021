@@ -1,3 +1,4 @@
+import { applyCollection } from './collection.ts'
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
 import { deflateRawSync, inflateRawSync } from 'node:zlib'
 import type { Request, Response } from 'express'
@@ -64,6 +65,7 @@ export function browseVisit(req: Request, res: Response, secret: string) {
     async tx<T>(fn: (d: Data) => T) {
       const d = seed()
       d.cfg.authority = 'demo'
+      applyCollection(d)
       d.profiles[u] = state.p
       for (const row of state.rows) d.rows[row.id] = row
       const result = fn(d)

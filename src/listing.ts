@@ -1,5 +1,5 @@
 import { search } from './discovery.ts'
-import { shades, taxonomy, type Variant } from './model.ts'
+import { displayShades as shades, taxonomy, type Variant } from './model.ts'
 import { e, icon, img, hidden, panel, styles, emptyState, type Ctx } from './ui.ts'
 
 export function labelFor(c: Ctx, x: string) {
@@ -17,6 +17,9 @@ export function labelFor(c: Ctx, x: string) {
     'Slip-on': 'بدون مشبك',
     Curved: 'منحنية',
     Flat: 'مستقيمة',
+    Clubhouse: 'الفرق الرياضية',
+    Seasonal: 'الموسمية',
+    Streetwear: 'ستايل الشارع',
     Coast: 'الساحل',
     'After Hours': 'بعد الدوام',
     OS: 'مقاس موحّد',
