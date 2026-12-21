@@ -63,6 +63,11 @@ export function confirmOpening(c: Ctx, b: Dict<string>) {
       b.reason?.trim().length >= 3,
   )
   const pending = b.basis === 'pre'
+  if (d.cfg.preModels)
+    check(
+      pending === d.cfg.preModels.split(',').includes(model),
+      'Check the approved reservation list / راجع قائمة موديلات الحجز',
+    )
   const lines = variants.map((v) => {
     const qty = units(b['qty' + v.size], 5),
       cost = units(b['cost' + v.size])
@@ -136,11 +141,16 @@ export function openingForm(
         ' · خمس قطع بالمجموع. أدخل العدد المتحقق منه.',
       ) +
       '</p>' +
-      select('basis', t('Source', 'المصدر'), {
-        '': '—',
-        ready: t('Counted on hand', 'جرد فعلي'),
-        pre: t('Confirmed supplier reservation', 'حجز مؤكّد من المورّد'),
-      }) +
+      select(
+        'basis',
+        t('Source', 'المصدر'),
+        {
+          '': '—',
+          ready: t('Counted on hand', 'جرد فعلي'),
+          pre: t('Confirmed supplier reservation', 'حجز مؤكّد من المورّد'),
+        },
+        d.cfg.preModels ? (d.cfg.preModels.split(',').includes(v.model) ? 'pre' : 'ready') : '',
+      ) +
       field('source', t('Count or supply document', 'مرجع محضر الجرد أو التوريد')) +
       field('supplier', t('Supplier', 'المورّد')) +
       family
@@ -149,7 +159,7 @@ export function openingForm(
             field(
               'qty' + x.size,
               x.size + t(' · proposed ', ' · المقترح ') + plan.data[x.id],
-              '',
+              d.cfg.preModels ? plan.data[x.id] : '',
               'number',
               'min="0" max="5" required',
             ) +
@@ -178,4 +188,47 @@ export function openingForm(
       tick('publish', t('Publish verified sizes after photo review', 'نشر المقاسات بعد مراجعة الصور')),
     t('Opening inventory', 'المخزون الافتتاحي'),
   )
+}
+
+// Reuse the verified model transaction for the owner's complete opening count.
+export function approveBatch(c: Ctx, b: Dict<string>) {
+  const { d } = c
+  const proposal = d.audit[planId]
+  check(
+    c.role === 'owner' &&
+      c.staff &&
+      b.confirmed === 'yes' &&
+      d.cfg.targetMargin === '30' &&
+      d.cfg.preModels === 'C3,P40,P46' &&
+      proposal?.kind === 'opening proposal',
+  )
+  const pack = units(d.cfg.cost_standard)
+  check(
+    pack > 0 && units(d.cfg.standard) > 0 && +d.cfg.fx > 0,
+    'Set the verified packaging cost and quantity first / أدخل تكلفة التغليف وعدد العبوات أولاً',
+  )
+  const models = new Set(
+    Object.keys(proposal.data)
+      .filter((k) => k !== 'reason')
+      .map((k) => d.variants[k]?.model || ''),
+  )
+  check(models.size === 92 && !models.has(''))
+  for (const model of models) {
+    const family = items(d, model)
+    const fields: Dict<string> = {
+      ...b,
+      key: model,
+      basis: d.cfg.preModels.split(',').includes(model) ? 'pre' : 'ready',
+      publish:
+        b.publish === 'yes' && family.every((x) => x.media.length >= 2 && x.media[0] !== x.media[1])
+          ? 'yes'
+          : '',
+    }
+    for (const x of family) {
+      fields['qty' + x.size] = proposal.data[x.id]
+      // Allocate the standard package once, separately from unit inventory cost.
+      fields['cost' + x.size] = String(Math.round((x.price.LYD * 70) / 100) - pack)
+    }
+    confirmOpening(c, fields)
+  }
 }

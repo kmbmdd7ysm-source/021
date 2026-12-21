@@ -28,7 +28,12 @@ export function estimate(c: Ctx, r: Route, pre: boolean) {
   })
   return (
     (pre
-      ? d.cfg.days + t(' supplier days + ', ' يوم للتوريد + ') + r.days + t(' local · ', ' للتوصيل · ')
+      ? r.days
+        ? d.cfg.days +
+          t(' supplier days + ', ' يوماً للتوريد + ') +
+          r.days +
+          t(' local · ', ' للتوصيل · ')
+        : t('Delivery on arrival · ', 'التوصيل يوم وصول المنتج · ')
       : '') +
     result +
     (pre ? ' ' + start : '') +
