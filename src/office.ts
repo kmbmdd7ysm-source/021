@@ -1,4 +1,4 @@
-import { approveBatch, confirmOpening, openingForm } from './opening.ts'
+import { launchPanel, approveBatch, confirmOpening, openingForm } from './opening.ts'
 import { verifyPart, payable, collectable, outstanding } from './payments.ts'
 import { locations, pick, recount, transferUnits } from './locations.ts'
 import { asset, setStudio } from './studio.ts'
@@ -721,6 +721,7 @@ export function office(c: Ctx) {
   const metrics = insight(d)
   if (tab === 'dashboard')
     actions.push(
+      launchPanel(c),
       overview(c),
       fold(
         t('Operational checks', 'فحص العمليات'),

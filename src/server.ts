@@ -1,3 +1,4 @@
+import { openingDecision } from './opening.ts'
 import { receiptPage } from './receipt.ts'
 import { intent, startDinar, verifyDinar } from './dinar.ts'
 import { dinarMerchant } from './merchant.ts'
@@ -384,7 +385,7 @@ const roleSet = new Set([
   'fulfillment',
   'partner',
 ])
-const pending = new WeakMap<express.Request, { role: string; staff: string }>()
+const pending = new WeakMap<express.Request, { role: string; staff: string; binding: string }>()
 const cookie = 'cv021'
 function hasGrant(req: express.Request) {
   const raw = req.get('cookie') || ''
@@ -447,7 +448,7 @@ app.use(async (req, res, next) => {
         user === cookies[cookie]?.split('.')[0] &&
         (await database.authorized(grant, sub, sid, role))
       )
-        pending.set(req, { role, staff: sub })
+        pending.set(req, { role, staff: sub, binding: hash('021-launch-v1/' + sid) })
     }
     if (!pending.has(req)) {
       res.clearCookie('cv021staff')
@@ -1146,7 +1147,10 @@ app.post('/:lang/do/:action', rateLimit({ limit: 70, windowMs: 60000 }), async (
       return 'bag'
     }
     if (act === 'cv') {
-      operate(c, b)
+      if (b.op === 'openingConsent') {
+        check(catalogOnly && pending.get(req)?.staff === staff && pending.get(req)?.role === 'owner')
+        openingDecision(c, b, pending.get(req)?.binding)
+      } else operate(c, b)
       return back
     }
     if (act === 'like' || act === 'compare') {

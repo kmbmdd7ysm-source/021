@@ -232,3 +232,151 @@ export function approveBatch(c: Ctx, b: Dict<string>) {
     confirmOpening(c, fields)
   }
 }
+
+// Only the authenticated owner may bind a launch decision to a verified CV session.
+// The deployment step is separate and continues to require the existing SQL controls.
+export function openingDecision(c: Ctx, b: Dict<string>, proof?: string) {
+  const { d, staff, role } = c
+  check(role === 'owner' && staff && proof && b.consent === 'yes' && b.confirmed === 'yes')
+  check(
+    d.cfg.methods === 'cod' &&
+      d.cfg.authority === 'center' &&
+      d.cfg.location === '021' &&
+      !d.audit['commercial-release-021-v1'],
+  )
+  check(
+    d.cfg.standard === b.packCount &&
+      b.packCount === '500' &&
+      d.cfg.cost_standard === b.packCost &&
+      b.packCost === '15000',
+  )
+  check(
+    d.cfg.fx === '9000' && d.cfg.libyaRate === '20000' && d.cfg.days === '15' && d.cfg.deposit === '50',
+  )
+  const prior = all(d.audit).filter((r) => r.kind === 'opening inventory')
+  if (!prior.length) {
+    approveBatch(c, {
+      key: planId,
+      source: '021-owner-count-20261221',
+      supplier: '021',
+      basis: 'ready',
+      counterpart: 'Opening equity',
+      confirmed: 'yes',
+      publish: 'yes',
+      reason: 'Owner confirmed initial inventory and fully paid capital',
+    })
+  }
+  const variants = all(d.variants)
+  check(
+    all(d.audit).filter((r) => r.kind === 'opening inventory' && r.state === 'committed').length === 92,
+  )
+  check(
+    variants.reduce((n, v) => n + v.available, 0) === 445 &&
+      variants.reduce((n, v) => n + v.incoming, 0) === 15,
+  )
+  check(variants.every((v) => v.cost + Number(b.packCost) === Math.round(v.price.LYD * 0.7)))
+  const available = variants
+    .filter((v) => v.publication === 'published')
+    .reduce((n, v) => n + v.available + v.incoming, 0)
+  check(available === 450)
+  const suppliesRef = '021-opening-packaging-v1'
+  if (!all(d.posts).some((p) => p.ref === suppliesRef)) {
+    check(!all(d.posts).some((p) => p.debit === 'Supplies'))
+    post(d, suppliesRef, 'Supplies', 'Opening equity', Number(b.packCost) * Number(b.packCount))
+  }
+  if (
+    !all(d.audit).some(
+      (r) => r.kind === 'commercial consent' && r.owner === staff && r.data.binding === proof,
+    )
+  )
+    row(
+      d,
+      'commercial consent',
+      staff,
+      {
+        binding: proof,
+        methods: 'cod',
+        units: String(available),
+        packCount: b.packCount,
+        packCost: b.packCost,
+        reason: 'Owner approves 021 cash launch after stock validation',
+      },
+      'approved',
+      0,
+      'audit',
+    )
+}
+
+export function launchPanel(c: Ctx) {
+  const { d, t, role, form, money } = c
+  if (
+    role !== 'owner' ||
+    d.cfg.authority !== 'center' ||
+    d.cfg.methods !== 'cod' ||
+    d.cfg.targetMargin !== '30' ||
+    !d.audit[planId] ||
+    d.audit['commercial-release-021-v1']
+  )
+    return ''
+  const count = d.cfg.standard,
+    pack = d.cfg.cost_standard
+  if (count !== '500' || pack !== '15000') return ''
+  const approved = all(d.audit).some((r) => r.kind === 'commercial consent' && r.owner === c.staff)
+  return (
+    '<section><h2>' +
+    t('021 launch approval', 'اعتماد افتتاح 021') +
+    '</h2>' +
+    (approved
+      ? '<p>' +
+        t(
+          'Approval recorded. Sales remain closed until deployment.',
+          'سُجّلت الموافقة. يبقى البيع مغلقاً حتى نشر التفعيل.',
+        ) +
+        '</p>'
+      : '') +
+    '<p>' +
+    t(
+      '445 units on hand and 15 pre-orders. The 10 units of P85 and P96 remain on display only.',
+      '445 قطعة جاهزة و15 بالحجز. تبقى 10 قطع من P85 وP96 للعرض فقط.',
+    ) +
+    '</p>' +
+    '<p>' +
+    t(
+      'Owner-supplied stock paid from opening capital. The 70% cost includes packaging. Packages available ',
+      'البضاعة من المالك ومدفوعة من رأس المال. التكلفة 70٪ شاملة التغليف. عدد العبوات ',
+    ) +
+    e(count) +
+    t(' at ', '، تكلفة الواحدة ') +
+    money(+pack, 'LYD') +
+    t(' per order, totaling ', ' للطلب، بإجمالي ') +
+    money(+pack * +count, 'LYD') +
+    '</p>' +
+    '<p>' +
+    t(
+      'Cash only. Delivery across Libya is LYD 20 per parcel. Pre-orders require a 50% deposit and 15 days for sourcing.',
+      'الدفع نقداً فقط. التوصيل في ليبيا بـ20 د.ل للشحنة. الحجز بعربون 50٪ ومدة توريد 15 يوماً.',
+    ) +
+    '</p>' +
+    form(
+      'cv',
+      tick(
+        'confirmed',
+        t('I confirm the inventory, cost and capital entries', 'أعتمد الجرد والتكاليف وقيود رأس المال'),
+        false,
+        true,
+      ) +
+        tick(
+          'consent',
+          t(
+            'I authorize live cash orders for the 450 eligible units',
+            'أوافق على فتح الطلبات النقدية للقطع الـ450 المستوفية للشروط',
+          ),
+          false,
+          true,
+        ),
+      { op: 'openingConsent', packCount: count, packCost: pack },
+      t('Confirm launch approval', 'تأكيد اعتماد الافتتاح'),
+    ) +
+    '</section>'
+  )
+}
