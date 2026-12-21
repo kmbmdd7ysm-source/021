@@ -13,7 +13,7 @@ export function redact(file, raw, node, button) {
     hint.className = 'redaction'
     hint.textContent =
       document.documentElement.lang === 'ar'
-        ? 'اسحب فوق الملصق لتغطيته قبل الإرسال. اختار الصورة من جديد للإعادة.'
+        ? 'اسحب فوق الملصق لإخفائه قبل الإرسال. لإعادة المحاولة، اختر الصورة مجدداً.'
         : 'Drag over labels to cover them. Select the file again to reset.'
     file.parentNode.after(hint, canvas)
     const xy = (e) => [

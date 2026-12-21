@@ -78,7 +78,7 @@ export function choice(c: Ctx, o: Order) {
           'consent',
           t(
             'I choose non-transferable store credit for full orders in this currency. This replaces the pending cash refund.',
-            'نختار رصيد متجر شخصي للدفع الكامل بنفس العملة بدل رد المبلغ نقداً.',
+            'أختار رصيداً شخصياً في المتجر بقيمة المبلغ كاملاً وبالعملة نفسها بدلاً من استرداده نقداً.',
           ),
           false,
           true,

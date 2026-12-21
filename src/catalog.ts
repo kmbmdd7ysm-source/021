@@ -185,7 +185,7 @@ export function equipmentShelf(c: Ctx) {
     ) +
     select(
       'base',
-      t('Match a cap', 'اختار كاب'),
+      t('Match a cap', 'اختر قبعة'),
       { '': '—', ...Object.fromEntries(caps.map((v) => [v.id, v.name[c.L] + ' · ' + v.size])) },
       q.base,
     ) +

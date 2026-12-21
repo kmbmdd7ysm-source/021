@@ -42,7 +42,7 @@ export function methodName({ t }: Ctx, m: string, cashNow = false) {
     jawwal: t('Jawwal Libya', 'جوال ليبيا'),
     local: t('Libyan bank card', 'بطاقة مصرفية ليبية'),
     bank: t('Bank transfer', 'حوالة مصرفية'),
-    cod: cashNow ? t('Cash deposit', 'عربون كاش') : t('Cash on delivery', 'كاش عند الاستلام'),
+    cod: cashNow ? t('Cash deposit', 'عربون نقدي') : t('Cash on delivery', 'الدفع عند الاستلام'),
     credit: t('Store credit', 'رصيد المتجر'),
     apple: 'Apple Pay',
     google: 'Google Pay',
@@ -90,7 +90,7 @@ export function paymentFields(c: Ctx, r: Route, pre: boolean, mixed: boolean) {
                   'ادفع ' + rate + '% الآن والباقي عند الاستلام',
                 )
             : value === 'cod' && initial && !split
-              ? t('Cash before confirmation', 'كاش قبل تأكيد الطلب')
+              ? t('Cash before confirmation', 'الدفع نقداً قبل تأكيد الطلب')
               : methodName(c, value, initial)
         return `<label><input type="radio" name="${name}" value="${value}" ${q[name] === value ? 'checked' : ''}><span>${label}</span></label>`
       })
@@ -112,30 +112,30 @@ export function paymentFields(c: Ctx, r: Route, pre: boolean, mixed: boolean) {
       d.cfg.authority === 'demo'
         ? t(
             'Preview only. A staff member must verify collection before confirmation.',
-            'معاينة فقط. الحجز يتأكد بعد ما الموظف يتحقق من استلام الكاش.',
+            'للمعاينة فقط. يتأكد الحجز بعد التحقق من استلام المبلغ نقداً.',
           )
         : e(d.cfg.cashInstructions) +
             ' · ' +
-            t('Confirmed after staff verification.', 'يتأكد الحجز بعد تحقق الموظف من الاستلام.'),
+            t('Confirmed after staff verification.', 'يتأكد الحجز بعد تحقق الموظف من استلام المبلغ.'),
     )
   if (pre && local && !first.includes('cod'))
     body += hint(
       t(
         'Upfront cash requires an approved collection point or courier here.',
-        'الدفع المسبق بالكاش يحتاج نقطة تحصيل أو مندوب معتمد في وجهتك.',
+        'يتطلب الدفع النقدي المسبق نقطة تحصيل أو مندوباً معتمداً في منطقتك.',
       ),
     )
-  if (split) body += radio('second', t('Balance on arrival', 'الباقي عند وصول الطلب'), second)
+  if (split) body += radio('second', t('Balance on arrival', 'المتبقي عند وصول الطلب'), second)
   if (split && q.second !== 'cod')
     body += hint(
       d.cfg.balanceWindow === 'packing'
         ? t(
             'Pay the balance from My payments once packing starts.',
-            'سدّد الباقي من «مدفوعاتي» لما نبدأوا تجهيز الشحنة.',
+            'سدّد المتبقي من «مدفوعاتي» عند بدء تجهيز الشحنة.',
           )
         : t(
             'Pay the balance from My payments when your cap arrives in Libya.',
-            'سدّد الباقي من «مدفوعاتي» لما يوصل الكاب لليبيا.',
+            'سدّد المتبقي من «مدفوعاتي» عند وصول القبعة إلى ليبيا.',
           ),
     )
   if (local && mixed && q.method !== 'credit')
@@ -151,7 +151,7 @@ export function paymentFields(c: Ctx, r: Route, pre: boolean, mixed: boolean) {
         ? t('Gift orders require prepayment.', 'طلب الهدية يحتاج دفع مسبق.')
         : t(
             'Cash on delivery is unavailable with this route or carrier.',
-            'التحصيل عند الاستلام مش متاح للوجهة أو المندوب هذا.',
+            'الدفع عند الاستلام غير متاح لهذه الوجهة أو مع هذا المندوب.',
           ),
     )
   if (local) {
@@ -183,7 +183,7 @@ export function breakdown(c: Ctx, x: Quote) {
       .map(
         (p) =>
           (p.method === 'cod' && p.when === 'now' && x.schedule?.percent === 100
-            ? t('Cash before confirmation', 'كاش قبل التأكيد')
+            ? t('Cash before confirmation', 'الدفع نقداً قبل التأكيد')
             : methodName(c, p.method, p.when === 'now')) + (list.length > 1 ? ' · ' + m(p.amount) : ''),
       )
       .join(' / ')
@@ -307,7 +307,7 @@ export function historyPanel(c: Ctx, o: Order) {
           ' · ' +
           t(
             'Keep your receipt until staff confirm collection.',
-            'احتفظ بإيصالك لين يتأكد استلام المبلغ.',
+            'احتفظ بالإيصال حتى تأكيد استلام المبلغ.',
           ) +
           '</p>'
       if (available && p.method === 'bank' && p.status !== 'review') {
@@ -362,7 +362,7 @@ export function historyPanel(c: Ctx, o: Order) {
             'chip',
           ),
         )
-      return `<section class="payEntry"><div class="between"><b>${title}</b>${m(p.amount)}</div><p>${p.method === 'cod' && now && o.schedule?.percent === 100 ? t('Cash before confirmation', 'كاش قبل التأكيد') : methodName(c, p.method, now)} · ${state}</p><small>${date(p.confirmed || p.created)}${p.receipt ? ' · ' + t('Receipt ', 'إيصال ') + e(p.receipt) : ''}</small>${p.refunds.map((r) => '<p>' + t('Refund', 'استرداد') + ' · ' + m(r.amount) + ' · ' + date(r.at) + ' · ' + (d.jobs[r.job]?.state === 'done' ? t('Completed', 'مكتمل') : t('Pending', 'قيد المعالجة')) + '</p>').join('')}${actions}</section>`
+      return `<section class="payEntry"><div class="between"><b>${title}</b>${m(p.amount)}</div><p>${p.method === 'cod' && now && o.schedule?.percent === 100 ? t('Cash before confirmation', 'الدفع نقداً قبل التأكيد') : methodName(c, p.method, now)} · ${state}</p><small>${date(p.confirmed || p.created)}${p.receipt ? ' · ' + t('Receipt ', 'إيصال ') + e(p.receipt) : ''}</small>${p.refunds.map((r) => '<p>' + t('Refund', 'استرداد') + ' · ' + m(r.amount) + ' · ' + date(r.at) + ' · ' + (d.jobs[r.job]?.state === 'done' ? t('Completed', 'مكتمل') : t('Pending', 'قيد المعالجة')) + '</p>').join('')}${actions}</section>`
     })
     .join('')
 }

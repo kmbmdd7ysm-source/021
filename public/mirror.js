@@ -74,7 +74,7 @@ sun.position.set(-2, 5, 3)
 scene.add(sun, new T.HemisphereLight(0xffffff, 0xb0a090, 1.8), hat)
 function stop() {
   clear.onclick()
-  status(t('Camera off. Start again when ready.', 'الكاميرا مسكّرة. شغّلها وقت ما تبي.'))
+  status(t('Camera off. Start again when ready.', 'الكاميرا متوقفة. يمكنك تشغيلها عند الحاجة.'))
   ctx.clearRect(0, 0, stage.width, stage.height)
   stream?.getTracks().forEach((track) => {
     track.onended = null
@@ -113,7 +113,7 @@ live.onclick = async () => {
   live.disabled = true
   $('#capture').hidden = false
   last = 0
-  label.textContent = t('Align your face in the center.', 'خلي وجهك في النص.')
+  label.textContent = t('Align your face in the center.', 'ضع وجهك في منتصف الإطار.')
   try {
     const feed = await navigator.mediaDevices.getUserMedia({
       video: { width: 640, height: 480, facingMode: 'user' },
@@ -208,7 +208,7 @@ live.onclick = async () => {
           ctx.drawImage(renderer.domElement, 0, 0)
         } else {
           lost = snap.disabled = true
-          status(t('Move into the light and center your face.', 'قرّب للإضاءة وخلي وجهك في النص.'))
+          status(t('Move into the light and center your face.', 'اقترب من مصدر الضوء وضع وجهك في منتصف الإطار.'))
         }
         frame = requestAnimationFrame(tick)
       } catch {
@@ -221,7 +221,7 @@ live.onclick = async () => {
     stop()
     label.textContent = t(
       'Camera unavailable. Use the studio look below.',
-      'الكاميرا مش متاحة. شوف الصورة التجريبية.',
+      'الكاميرا غير متاحة. يمكنك تجربة الصورة النموذجية.',
     )
   }
 }

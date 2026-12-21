@@ -174,7 +174,7 @@ if (local) {
       detect(0, 0, cn.width, cn.height)
     } catch {
       cn.hidden = true
-      $('#palette').textContent = ar ? 'اختار اللون يدوياً' : 'Choose a color manually.'
+      $('#palette').textContent = ar ? 'اختر اللون يدوياً' : 'Choose a color manually.'
     }
   }
   cn.onpointerdown = (e) => {
@@ -389,7 +389,7 @@ async function nearest(crop) {
       ? 'تطابق مرجّح، راجع الموديل'
       : 'Likely match · verify model'
     : ar
-      ? 'نتيجة غير مؤكدة. جرّب صورة أوضح.'
+      ? 'تعذّر تحديد اللون بدقة. جرّب صورة أوضح.'
       : 'Uncertain. Try a closer crop.'
   output.append(title)
   for (const [i, v] of list.slice(0, 3).entries()) {

@@ -71,11 +71,11 @@ export function days(c: Pick<Ctx, 't'>, n: number) {
 export const styles: Dict<string> = {
   Fitted: 'مقاس ثابت',
   Adjustable: 'قابل للتعديل',
-  'Dad Cap': 'كاب منخفض',
+  'Dad Cap': 'قبعة منخفضة',
   Trucker: 'شبكي',
   Snapback: 'سناب باك',
-  Bucket: 'قبعة صيد',
-  Beanie: 'قبعة صوف',
+  Bucket: 'قبعة باكت',
+  Beanie: 'قبعة شتوية',
 }
 export const img = (src: string | undefined, alt: string, cls = '', priority = false) => {
   if (!src) return icon('cap', alt)
@@ -122,7 +122,7 @@ export function context(
         : v.mode === 'restock'
           ? t('Restocking', 'في الطريق')
           : stock(v) < 1
-            ? t('Out of stock', 'نفد')
+            ? t('Out of stock', 'نفد المخزون')
             : v.mode === 'pre'
               ? t('Pre-order', 'طلب مسبق')
               : t('In stock', 'متوفر')
@@ -170,8 +170,8 @@ export function context(
       ? '<div class="grid">' + vs.filter(Boolean).map(card).join('') + '</div>'
       : emptyState(
           'search',
-          t('No matches yet.', 'ما فيش نتائج حالياً.'),
-          a('shop', t('All caps', 'كل الكابات'), 'under'),
+          t('No matches yet.', 'لا توجد نتائج حالياً.'),
+          a('shop', t('All caps', 'جميع القبعات'), 'under'),
         )
   return {
     d,
@@ -293,7 +293,7 @@ export function shell(c: Ctx, title: string, html: string, home = false) {
     ['support', 'Support', 'المساعدة'],
     ['policies', 'Policies', 'السياسات'],
     ['contact', 'Contact', 'تواصل معنا'],
-    ['story', 'Our story', 'عنّا'],
+    ['story', 'Our story', 'من نحن'],
   ]
   const links = (items: string[][]) =>
     items
@@ -354,13 +354,13 @@ ${
   customer
     ? navigation(c, langLink, close)
     : `<dialog id="drawer">${close}${langLink}${links([...primary, ...more, ...service])}</dialog>
-<dialog id="search"><div class="between"><strong>${t('Search', 'بحث')}</strong>${close}</div><form action="/${lang}/search" class="row"><input autofocus name="q" aria-label="${t('Search caps', 'ابحث عن كاب')}" value="${e(q.q)}"><button>${icon('search', t('Search', 'بحث'))}</button></form><div class="row">${a('finder', t('Find a cap', 'دور على كاب'))}${a('visual', t('Search by photo', 'بحث بصورة'))}</div></dialog>
+<dialog id="search"><div class="between"><strong>${t('Search', 'بحث')}</strong>${close}</div><form action="/${lang}/search" class="row"><input autofocus name="q" aria-label="${t('Search caps', 'ابحث عن كاب')}" value="${e(q.q)}"><button>${icon('search', t('Search', 'بحث'))}</button></form><div class="row">${a('finder', t('Find a cap', 'ابحث عن قبعة'))}${a('visual', t('Search by photo', 'بحث بصورة'))}</div></dialog>
 `
 }
 <div id="message" role="status" hidden></div>
 ${c.preview ? '<aside class="row">' + a('cv?tab=content', t('Preview · Back to publishing', 'معاينة · ارجع للنشر'), 'chip') + '</aside>' : ''}
 <main id="main"  class="${home ? 'home' : 'page'}">${home || (customer && product) ? '' : '<h1>' + e(title) + '</h1>'}${html}</main>
-<footer><div><img src="/reverse.png" width="147" height="40" alt="021"><p>${c.d.cfg.authority === 'center' ? t('IT’S ALWAYS 021.', 'ديما 021.') : c.d.cfg.authority === 'demo' ? t('Sample products and prices · Browsing only', 'منتجات وأسعار تجريبية · للتصفّح فقط') : t('Preview · No sales', 'معاينة · بدون بيع')}</p>${langLink}</div>${footer}</footer>${customer ? (path === 'account' && q.view === 'settings' ? panel(c, 'resetCheck', t('Clear preferences?', 'تمسح التفضيلات؟'), `<p>${t('This also removes your favorites, size, history and saved addresses.', 'بنمسحوا المفضلة والمقاس والسجل والعناوين المحفوظة.')}</p><div class="row"><button type="button" data-close>${t('Keep', 'احتفاظ')}</button><button type="button" data-reset-ok class="btn">${icon('remove')}${t('Clear', 'مسح')}</button></div>`, 'compactSheet') : '') + panel(c, 'miniBag', t('Your bag', 'سلّتك'), '<div data-lines></div>' + a('bag', t('View bag', 'شوف السلّة') + icon('next'), 'btn')) + panel(c, 'choice', t('Choose', 'اختار'), `<label class="searchLine">${icon('search')}<input type="search" aria-label="${t('Search options', 'بحث في الخيارات')}"></label><div data-options></div>`, 'compactSheet') + panel(c, 'inspect', t('Quick view', 'نظرة سريعة'), '<div data-inspect></div>', 'quick') + `<template id="symbols">${['check', 'down', 'location', 'upload', 'forward', 'next'].map((k) => icon(k)).join('')}</template>` : ''}</body></html>`
+<footer><div><img src="/reverse.png" width="147" height="40" alt="021"><p>${c.d.cfg.authority === 'center' ? t('IT’S ALWAYS 021.', 'ديما 021.') : c.d.cfg.authority === 'demo' ? t('Sample products and prices · Browsing only', 'منتجات وأسعار تجريبية · للتصفّح فقط') : t('Preview · No sales', 'معاينة · بدون بيع')}</p>${langLink}</div>${footer}</footer>${customer ? (path === 'account' && q.view === 'settings' ? panel(c, 'resetCheck', t('Clear preferences?', 'هل تريد مسح تفضيلاتك؟'), `<p>${t('This also removes your favorites, size, history and saved addresses.', 'ستُحذف المفضلة والمقاس والسجل والعناوين المحفوظة.')}</p><div class="row"><button type="button" data-close>${t('Keep', 'احتفاظ')}</button><button type="button" data-reset-ok class="btn">${icon('remove')}${t('Clear', 'مسح')}</button></div>`, 'compactSheet') : '') + panel(c, 'miniBag', t('Your bag', 'سلّتك'), '<div data-lines></div>' + a('bag', t('View bag', 'شوف السلّة') + icon('next'), 'btn')) + panel(c, 'choice', t('Choose', 'اختر'), `<label class="searchLine">${icon('search')}<input type="search" aria-label="${t('Search options', 'بحث في الخيارات')}"></label><div data-options></div>`, 'compactSheet') + panel(c, 'inspect', t('Quick view', 'نظرة سريعة'), '<div data-inspect></div>', 'quick') + `<template id="symbols">${['check', 'down', 'location', 'upload', 'forward', 'next'].map((k) => icon(k)).join('')}</template>` : ''}</body></html>`
 }
 
 function navigation(c: Ctx, langLink: string, close: string) {
@@ -371,7 +371,7 @@ function navigation(c: Ctx, langLink: string, close: string) {
       'Shop',
       'تسوّق',
       [
-        ['shop', 'cap', 'All caps', 'كل الكابات'],
+        ['shop', 'cap', 'All caps', 'جميع القبعات'],
         ['new', 'clock', 'New arrivals', 'وصل حديثاً'],
         ['ready', 'delivery', 'Ready to ship', 'جاهز للشحن'],
         ['shop?pre=yes', 'box', 'Pre-order', 'طلب مسبق'],
@@ -401,8 +401,8 @@ function navigation(c: Ctx, langLink: string, close: string) {
       [
         ['studio', 'cube', 'All studio tools', 'كل أدوات الاستوديو'],
         ['mirror', 'mirror', 'Virtual Mirror', 'المرآة الافتراضية'],
-        ['stylist', 'compass', 'Find your cap', 'اختار كابك'],
-        ['match', 'match', 'Style Match', 'نسّق مع لبستك'],
+        ['stylist', 'compass', 'Find your cap', 'اختر قبعتك'],
+        ['match', 'match', 'Style Match', 'نسّق إطلالتك'],
         ['visual', 'visual', 'Visual search', 'البحث بصورة'],
         ['color', 'palette', 'Color Room', 'غرفة الألوان'],
         ['custom', 'custom', 'Custom caps', 'تطريز حسب الطلب'],
@@ -458,7 +458,7 @@ function navigation(c: Ctx, langLink: string, close: string) {
         .filter(Boolean)
         .slice(0, 3)
     : []
-  const suggestions = `<div class="searchRest" data-personal="${p.personal}"><div data-history></div>${recent.length ? `<h3>${t('Recently viewed', 'شفتها مؤخراً')}</h3><div class="recentStrip">${recent.map((v) => a('product/' + v.id, img(v.media[0], c.name(v)) + c.name(v))).join('')}</div>` : ''}
+  const suggestions = `<div class="searchRest" data-personal="${p.personal}"><div data-history></div>${recent.length ? `<h3>${t('Recently viewed', 'شاهدتها مؤخراً')}</h3><div class="recentStrip">${recent.map((v) => a('product/' + v.id, img(v.media[0], c.name(v)) + c.name(v))).join('')}</div>` : ''}
  <h3>${t('Explore', 'استكشف')}</h3><div class="row">${[
    ['new', 'New arrivals', 'وصل حديثاً'],
    ['styles', 'Styles', 'الأنواع'],
@@ -477,7 +477,7 @@ function navigation(c: Ctx, langLink: string, close: string) {
       t('Search 021', 'البحث في 021'),
       `<form action="/${c.lang}/search" class="searchLine"><button aria-label="${t('Search', 'بحث')}">${icon('search')}</button><input type="search" name="q" maxlength="140" autocomplete="off" autofocus aria-controls="suggestions" aria-label="${t('Search caps', 'ابحث عن كاب')}" value="${e(c.q.q)}" placeholder="${t('Style, team or color', 'النوع، الفريق أو اللون')}"><button data-erase-search type="button" hidden aria-label="${t('Clear search', 'مسح البحث')}">${icon('close')}</button>${a('visual', icon('camera', t('Search by photo', 'بحث بصورة')), 'ico')}</form>
  <div data-suggestions id="suggestions"><div data-matches aria-live="polite" hidden></div>${suggestions}
- <div class="moreSearch">${a('stylist', icon('compass') + t('Find your cap', 'اختار كابك') + icon('forward'), 'linkRow')}${a('finder', icon('visual') + t('Request a specific cap', 'اطلب كاب معيّن') + icon('forward'), 'linkRow')}</div></div>`,
+ <div class="moreSearch">${a('stylist', icon('compass') + t('Find your cap', 'اختر قبعتك') + icon('forward'), 'linkRow')}${a('finder', icon('visual') + t('Request a specific cap', 'طلب قبعة محددة') + icon('forward'), 'linkRow')}</div></div>`,
       'tall',
     )
   )
@@ -489,5 +489,5 @@ export function measuring(c: Ctx) {
  <path d="M85 155q8-22 1-34C67 98 63 88 63 63c0-57 90-62 94-6l-3 23 8 17q1 4-8 5l-2 7-4 3 2 6-5 11q-3 4-19-1l-1 25M98 96q-9-19 2-18t7 19q-3 6-7 0M137 82l8-2M135 73l11-2"/>
  <path d="M56 58q-6 14 53 12t54-15V44q0 11-54 14T56 47zM66 55v6m10-4v7m11-6v4m10-3v7m10-7v4m10-6v8m10-8v4m10-6v6m10-8v4" fill="var(--cream)"/>
  <path d="M43 60H16m6-5-6 5 6 5m156-15h26m-6-5 6 5-6 5" stroke-dasharray="3 3"/></svg>
- <p>${t('Wrap a soft tape just above your ears and eyebrows. Keep it level and snug, without pulling.', 'لفّ شريط القياس فوق أذنيك وحاجبيك بشوية. خليه مستقيم ومن غير ما تشدّه.')}</p></div>`
+ <p>${t('Wrap a soft tape just above your ears and eyebrows. Keep it level and snug, without pulling.', 'لفّ شريط القياس فوق الأذنين والحاجبين بقليل. أبقه مستوياً دون شدّه.')}</p></div>`
 }

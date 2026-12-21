@@ -121,7 +121,7 @@ try {
   assert.match(prepaid, /107.50 د.ل/)
   assert.match(prepaid, /119.50 د.ل/)
   assert.match(prepaid, /17 يوماً/)
-  assert.match(prepaid, /عربون كاش/)
+  assert.match(prepaid, /عربون نقدي/)
   assert.equal(prepaid.match(/name="second" value=/g)?.length, 4)
   assert.match(await read('/en/payments'), /No order or payment/)
   assert.equal(JSON.parse(await read('/ar/account/export.json')).orders.length, 0)

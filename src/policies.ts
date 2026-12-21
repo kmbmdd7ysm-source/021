@@ -21,7 +21,7 @@ export function policyPage(c: Ctx) {
     t('Terms of use', 'شروط الاستخدام'),
     t('Terms of sale', 'شروط البيع'),
     t('Reservations', 'الحجز'),
-    t('Deposits and balances', 'العربون والباقي'),
+    t('Deposits and balances', 'العربون والمبلغ المتبقي'),
     t('Payment information', 'معلومات الدفع'),
     t('Order cancellation', 'إلغاء الطلب'),
     t('Returns, exchanges and refunds', 'الإرجاع والاستبدال واسترداد المبلغ'),
@@ -30,40 +30,40 @@ export function policyPage(c: Ctx) {
   ]
   const content = [
     t(
-      'Use your own account and accurate contact details. Keep your password, private keys and recovery codes to yourself. You can manage access from your account.',
-      'استعمل حسابك وبيانات تواصل صحيحة. حافظ على سرية كلمة المرور ومفاتيح الدخول ورموز الاسترجاع. تقدر تدير الدخول من حسابك.',
+      'Keep your contact details up to date and use only your own account. Manage access in your account settings. Never share passwords, private keys or recovery codes.',
+      'استخدم حسابك الشخصي وأدخل بيانات تواصل صحيحة. لا تشارك كلمة المرور أو مفاتيح الدخول أو رموز الاسترداد. يمكنك إدارة الوصول من إعدادات الحساب.',
     ),
     t(
-      'Display items cannot be purchased. For available items, check the size, currency, delivery fee and total before confirming. Saving a favorite or adding to the bag does not reserve stock.',
-      'القطع المعروضة فقط ما تتباعش. للقطع المتاحة، راجع المقاس والعملة والتوصيل والإجمالي قبل التأكيد. الحفظ في المفضلة أو السلة ما يحجزش القطعة.',
+      'Items marked for display only are unavailable for purchase. Check the size, currency, delivery fee and total before confirming your order. Saving an item to your favorites or bag does not reserve it.',
+      'لا يمكن شراء المنتجات المخصصة للعرض فقط. راجع المقاس والعملة ورسوم التوصيل والإجمالي قبل التأكيد. إضافة المنتج إلى المفضلة أو السلة لا تحجزه.',
     ),
     t(
-      `For eligible reservations, allow ${days} supplier days from ${d.cfg.start === 'supplier' ? 'supplier confirmation' : 'payment confirmation'}, plus the delivery estimate for your address. The payment deadline is shown on your order. An expired unpaid hold releases the item.`,
-      `للحجوزات المتاحة، مدة التوريد ${days} يوم من ${d.cfg.start === 'supplier' ? 'تأكيد المورّد' : 'تأكيد الدفع'}، ويضاف لها وقت التوصيل لعنوانك. تلقى مهلة الدفع في الطلب. بعد انتهاء مهلة الحجز غير المدفوع ترجع القطعة للمخزون.`,
+      `For eligible reservations, allow ${days} days for sourcing after ${d.cfg.start === 'supplier' ? 'supplier confirmation' : 'payment confirmation'}, plus the delivery estimate for your address. The payment deadline is shown on your order. If you miss the payment deadline, the item returns to stock.`,
+      `للحجوزات المتاحة، مدة التوريد ${days} يوماً من تاريخ ${d.cfg.start === 'supplier' ? 'تأكيد المورّد' : 'تأكيد الدفع'}، تُضاف إليها مدة التوصيل إلى عنوانك. يُلغى الحجز تلقائياً وتعود القطعة إلى المخزون إذا لم تدفع خلال المهلة الموضحة في طلبك.`,
     ),
     t(
-      `When split payment is offered, the deposit is ${rate}% of the reservable merchandise and the remaining ${100 - rate}% is due as shown on the order. Delivery and other charges appear separately. Choose an available payment method for the unpaid balance or pay in full where offered.`,
-      `لما يتوفر الدفع على دفعتين، العربون ${rate}% من قيمة القطع المحجوزة والباقي ${100 - rate}% حسب الموعد في طلبك. التوصيل وباقي الرسوم تظهر منفصلة. تقدر تختار وسيلة متاحة للباقي أو تدفع كامل المبلغ لو الخيار متاح.`,
+      `For split payments, pay a ${rate}% deposit on reserved items. Your order shows when the remaining ${100 - rate}% is due. Delivery and other charges appear separately. Choose an available payment method for the unpaid balance or pay in full where offered.`,
+      `عند الدفع على دفعتين، يبلغ العربون ${rate}% من قيمة القطع المحجوزة ويستحق المبلغ المتبقي (${100 - rate}%) في الموعد الموضح في طلبك. تظهر رسوم التوصيل والرسوم الأخرى بشكل منفصل. اختر وسيلة الدفع المناسبة للرصيد المتبقي، أو ادفع المبلغ كاملاً إذا توفر هذا الخيار.`,
     ),
     t(
-      'Use only the methods and instructions on your order. Cash is recorded after collection. For transfers, use the beneficiary shown on the order and include its reference. Upload your receipt privately. The transfer stays under review until verified.',
-      'استعمل وسائل وتعليمات الدفع الظاهرة في طلبك بس. الكاش يتسجل بعد التحصيل. للحوالة، استعمل بيانات المستفيد في الطلب وأضف مرجع الطلب. ارفع إيصالك بشكل خاص. الحوالة تبقى تحت المراجعة لين يتم التحقق منها.',
+      'Follow the payment instructions in your order. We record cash payments after collection. For a bank transfer, use the beneficiary shown, include your order reference and upload the receipt privately. We confirm payment after verifying the transfer.',
+      'اتبع تعليمات الدفع في طلبك. نسجّل الدفعات النقدية بعد التحصيل. للتحويل المصرفي، استخدم بيانات المستفيد المعروضة وأدرج رقم الطلب مرجعاً للحوالة. ارفع الإيصال عبر القناة الخاصة. تبقى الحوالة قيد المراجعة حتى التحقق من استلامها.',
     ),
     t(
       'Open your order to cancel an eligible item before fulfillment. If cancellation is unavailable, send the order number to support. A cancellation request alone does not confirm a refund.',
-      'افتح الطلب لإلغاء القطعة المؤهلة قبل التجهيز. لو الإلغاء مش متاح، ابعث رقم الطلب للدعم. طلب الإلغاء وحده ما يأكدش استرداد المبلغ.',
+      'لإلغاء قطعة مؤهلة قبل التجهيز، افتح الطلب واختر الإلغاء. إذا لم يظهر الخيار، أرسل رقم الطلب إلى الدعم. طلب الإلغاء لا يضمن استرداد المبلغ.',
     ),
     t(
       'Select your order and reason under Returns & exchanges. Support reviews eligibility and the item condition. Any approved adjustment is recorded against the order. Check payment history for its status.',
-      'اختار الطلب والسبب من الإرجاع والاستبدال. الدعم يراجع الأهلية وحالة القطعة. أي تسوية معتمدة تتسجل على الطلب. راجع حالتها في سجل الدفع.',
+      'اختر الطلب وسبب الإرجاع أو الاستبدال. يراجع فريق الدعم أهلية الطلب وحالة القطعة. تظهر التسويات المعتمدة في تفاصيل الطلب وسجل المدفوعات.',
     ),
     t(
       '021 uses the details you provide for your profile, orders, delivery, support and payment review. Receipts are private. Camera previews and color analysis stay on your device. Manage preferences, export your data or close your account in security settings. Order and accounting records are retained separately.',
-      'نستخدم بياناتك لإدارة حسابك وطلباتك والتوصيل والدعم ومراجعة الدفع. الإيصالات خاصة. معاينة الكاميرا وتحليل الألوان يبقوا على جهازك. تقدر تغيّر تفضيلاتك وتنزّل بياناتك أو تحذف الحساب من إعدادات الأمان. سجلات الطلبات والمحاسبة تبقى محفوظة بشكل منفصل.',
+      'نستخدم بياناتك لإدارة حسابك وطلباتك والتوصيل والدعم ومراجعة المدفوعات. نحتفظ بالإيصالات بشكل خاص. تتم معاينة الكاميرا وتحليل الألوان على جهازك. من إعدادات الأمان يمكنك إدارة تفضيلاتك وتصدير بياناتك وإغلاق حسابك. نحتفظ بسجلات الطلبات والمحاسبة بشكل منفصل.',
     ),
     t(
       'Cookies keep your session and selected destination. This device can remember language, display and search choices. Sign out on shared devices. Clearing cookies can end guest access to saved orders.',
-      'ملفات الارتباط تحفظ الجلسة والوجهة المختارة. الجهاز يقدر يحفظ اللغة وطريقة العرض والبحث. سجّل خروجك من الأجهزة المشتركة. مسح ملفات الارتباط ممكن ينهي وصول الزائر لطلباته.',
+      'تحفظ ملفات تعريف الارتباط جلستك ووجهة التوصيل. قد يحفظ جهازك تفضيلات اللغة والعرض والبحث. سجّل الخروج على الأجهزة المشتركة. قد يؤدي حذف ملفات تعريف الارتباط إلى فقدان الوصول إلى طلبات الزائر.',
     ),
   ]
   const current = sections.indexOf(path)

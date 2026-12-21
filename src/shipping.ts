@@ -19,7 +19,7 @@ export function book(d: Data, user: string, city: string, address: string, phone
   const list = all(d.rows).filter((r) => r.owner === user && r.kind === 'delivery address')
   if (list.some((r) => r.data.city === city && r.data.address === address && r.data.phone === phone))
     return
-  check(list.length < 12, 'Remove an old address first / امسح عنوان قديم الأول')
+  check(list.length < 12, 'Remove an old address first / احذف عنواناً سابقاً أولاً')
   row(d, 'delivery address', user, { city, address, phone }, 'saved')
 }
 export function addressPanel(c: Ctx, city: string) {

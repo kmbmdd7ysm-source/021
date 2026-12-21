@@ -35,7 +35,7 @@ for (const el of $$('[data-pic]'))
 for (const el of $$('.flip')) el.onclick = () => el.closest('article').classList.toggle('turn')
 for (const el of $$('img')) {
   const fallback = () => {
-    el.alt = t('Image unavailable', 'الصورة مش متاحة')
+    el.alt = t('Image unavailable', 'الصورة غير متاحة')
     el.classList.add('missing')
   }
   el.onerror = fallback
@@ -122,14 +122,14 @@ for (const el of $$('form'))
       return
     }
     el.setAttribute('aria-busy', 'true')
-    setTimeout(() => message(t('Still working…', 'لحظة لو سمحت…')), 2500)
+    setTimeout(() => message(t('Still working…', 'يرجى الانتظار…')), 2500)
     if (el.method === 'post') localStorage.setItem('021:sync', Date.now())
   })
 onstorage = (ev) => {
   if (ev.key === '021:sync' && !$('input:focus')) setTimeout(() => location.reload(), 550)
 }
 onoffline = () =>
-  message(t('Offline. Check your connection and retry.', 'ما فيش اتصال. تأكد من الشبكة وعاود.'))
+  message(t('Offline. Check your connection and retry.', 'لا يوجد اتصال بالإنترنت. تحقق من الشبكة وأعد المحاولة.'))
 ononline = () => location.reload()
 onpageshow = (ev) => {
   if (ev.persisted) location.reload()
@@ -147,7 +147,7 @@ for (const a of $$('.lang')) a.onclick = () => sessionStorage.setItem('021:resto
 for (const file of ['tools', 'mirror', 'office'])
   if ($('[data-' + file + ']'))
     import('/' + file + '.js').catch(() =>
-      message(t('Unavailable. Try the manual options.', 'جرّب الاختيارات اليدوية.')),
+      message(t('Unavailable. Try the manual options.', 'استخدم الخيارات اليدوية.')),
     )
 
 for (const file of $$('input[name=photo]')) {
@@ -168,7 +168,7 @@ for (const file of $$('input[name=photo]')) {
               'Use a single-page PDF or image up to 2.8 MB.',
               'أرفق صورة أو PDF من صفحة واحدة حتى 2.8 ميغا.',
             )
-          : t('Use a smaller JPEG, PNG or WebP.', 'اختار صورة أصغر.'),
+          : t('Use a smaller JPEG, PNG or WebP.', 'اختر صورة أصغر حجماً.'),
       )
       return
     }
@@ -215,7 +215,7 @@ for (const b of $$('[data-pin]'))
           ']'
         status.textContent = t(
           'Coordinates added. Edit the address to remove them.',
-          'ضفنا الموقع. تقدر تمسحه من العنوان.',
+          'أُضيف الموقع إلى العنوان. يمكنك حذفه في أي وقت.',
         )
       },
       () => (status.textContent = t('Use manual address entry.', 'اكتب العنوان يدوياً.')),
@@ -301,7 +301,7 @@ async function placeOrder(form) {
   } catch {
     help.textContent = t(
       'Could not confirm. Your details are still here. Retry this order.',
-      'تعذّر التأكيد. بياناتك ما زالت هنا. عاود بنفس الطلب.',
+      'تعذّر تأكيد الطلب. بياناتك محفوظة، أعد المحاولة بالطلب نفسه.',
     )
   }
   btn.disabled = false

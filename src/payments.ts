@@ -76,7 +76,7 @@ export function plan(
   const stockMethod = mixed
     ? v.readyMethod || (split && available.includes('cod') ? 'cod' : first)
     : first
-  const unavailable = 'Choose an eligible method for this destination / اختار وسيلة دفع متاحة للوجهة'
+  const unavailable = 'Choose an eligible method for this destination / اختر وسيلة دفع متاحة لهذه الوجهة'
   if (pre) check(options(d, r, 'initial').includes(first), unavailable)
   if (split) check(options(d, r, 'balance').includes(balance), unavailable)
   if (ready) check(available.includes(stockMethod), unavailable)

@@ -106,7 +106,7 @@ test('The Edit presents both published truckers in each language and defers unkn
   const { d } = gallery()
   for (const lang of ['en', 'ar']) {
     const page = extra(ctx(d, 'edit', {}, '', lang))
-    assert.match(page, lang === 'en' ? /Two AMIRI truckers/ : /موديلين تراكر من أميري/)
+    assert.match(page, lang === 'en' ? /Explore two AMIRI trucker caps/ : /قبعتان شبكيتان من أميري/)
     assert.deepEqual(
       [...page.matchAll(/data-product="([^"]+)"/g)].map((m) => m[1]),
       ['P75-OS', 'C5-OS'],

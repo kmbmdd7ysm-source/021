@@ -44,7 +44,7 @@ function derive(password: string, salt: string): Promise<Buffer> {
 async function createSecret(password: string) {
   check(
     password?.length >= 12 && password.length <= 128 && password.trim().length >= 10,
-    'Use 12 to 128 characters / استخدم من 12 إلى 128 حرف',
+    'Use 12 to 128 characters / استخدم من 12 إلى 128 حرفاً',
   )
   const salt = randomBytes(24).toString('base64url')
   return { salt, passwordHash: (await derive(password, salt)).toString('hex') }
@@ -75,7 +75,7 @@ async function sendCode(email: string, code: string, language: string, reset: bo
       to: [email],
       subject,
       text: ar
-        ? 'رمزك صالح لمدة 15 دقيقة. ما تشاركه مع حد.\n' + code
+        ? 'الرمز صالح لمدة 15 دقيقة. لا تشاركه مع أي شخص.\n' + code
         : 'Your single-use code expires in 15 minutes. Do not share it.\n' + code,
     }),
     redirect: 'error',
@@ -124,11 +124,11 @@ export async function accountAction(
   if (act === 'register-account') {
     check(
       !token && /^[\p{L}\d][\p{L}\d_.-]{2,39}$/u.test(login),
-      'Choose a unique username / اختار اسم مستخدم خاص بيك',
+      'Choose a unique username / اختر اسم مستخدم فريداً',
     )
     const credentials = await createSecret(b.password)
     return tx((d) => {
-      check(!lookup(d, login) && !get(d, u).member, 'Choose another username / اختار اسم مستخدم ثاني')
+      check(!lookup(d, login) && !get(d, u).member, 'Choose another username / اختر اسم مستخدم آخر')
       const owner = id()
       const p = get(d, owner)
       p.member = true

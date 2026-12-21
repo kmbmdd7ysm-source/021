@@ -38,7 +38,7 @@
   }
   const failure = t(
     'Couldn’t load this. Check your connection and try again.',
-    'تعذّر التحميل. تأكد من الاتصال وعاود المحاولة.',
+    'تعذّر التحميل. تحقق من اتصالك وأعد المحاولة.',
   )
   let timer
   function message(text, action) {
@@ -159,7 +159,7 @@
     if (select.multiple || select.closest('.nativeChoice,[data-office]')) return
     const label = select.closest('label')
     const name =
-      label?.firstChild?.textContent?.trim() || select.getAttribute('aria-label') || t('Choose', 'اختار')
+      label?.firstChild?.textContent?.trim() || select.getAttribute('aria-label') || t('Choose', 'اختر')
     const button = el('button', 'picker')
     button.type = 'button'
     button.setAttribute('aria-haspopup', 'dialog')
@@ -190,7 +190,7 @@
       const mark = swatch(select.selectedOptions[0])
       if (mark) button.append(mark)
       if (city) button.append(sym('location'))
-      const title = select.selectedOptions[0]?.textContent || t('Choose', 'اختار')
+      const title = select.selectedOptions[0]?.textContent || t('Choose', 'اختر')
       button.append(el('span', '', title), sym('down'))
       button.disabled = select.disabled
       button.setAttribute('aria-label', name + ' · ' + title)
@@ -204,7 +204,7 @@
     select.addEventListener('invalid', (evt) => {
       evt.preventDefault()
       button.focus()
-      message(t('Choose an option', 'اختار من القائمة'))
+      message(t('Choose an option', 'اختر من القائمة'))
     })
     new MutationObserver(update).observe(select, { childList: true, attributes: true, subtree: true })
     button.onclick = () => {
@@ -258,7 +258,7 @@
         }
         if (!list.children.length)
           list.append(
-            el('p', 'muted', t('No matches. Try another name.', 'ما لقيناش نتيجة. جرّب اسم ثاني.')),
+            el('p', 'muted', t('No matches. Try another name.', 'لا توجد نتائج. جرّب اسماً آخر.')),
           )
       }
       search.oninput = build
@@ -439,14 +439,14 @@
             'muted',
             t(
               'No matching caps. Try a style or send a request.',
-              'ما لقيناش كاب مطابق. جرّب اسم النوع أو اطلبه منّا.',
+              'لم نجد قبعة مطابقة. جرّب اسم الطراز أو أرسل طلباً خاصاً.',
             ),
           ),
         )
       const all = el(
         'a',
         'under',
-        t('View results', 'شوف النتائج') + ' (' + ($('[data-count]', doc)?.dataset.count || 0) + ')',
+        t('View results', 'عرض النتائج') + ' (' + ($('[data-count]', doc)?.dataset.count || 0) + ')',
       )
       all.href = path + 'search?q=' + encodeURIComponent(text)
       all.append(sym('next'))
@@ -821,13 +821,13 @@
   if (document.body.dataset.page === 'bag' && !$('.cartLine')) storage('bagTerms', null)
   if (document.body.dataset.page === 'bag') {
     if (storage('justAdded')) {
-      message(t('Added to bag', 'انضاف للسلة'))
+      message(t('Added to bag', 'أُضيف المنتج إلى السلة'))
       storage('justAdded', null)
     }
     const removed = storage('removed')
     if (removed) {
       storage('removed', null)
-      undo(t('Removed from bag', 'انحذف من السلة'), async () => {
+      undo(t('Removed from bag', 'حُذف المنتج من السلة'), async () => {
         try {
           const response = await fetch(path + 'do/bag', {
             method: 'POST',
@@ -942,7 +942,7 @@
           ),
         )
         history.replaceState(null, '', next)
-        if (!cityChange) message(t('Total updated', 'تحدّث المجموع'))
+        if (!cityChange) message(t('Total updated', 'تم تحديث الإجمالي'))
       } catch {
         message(failure)
       } finally {
