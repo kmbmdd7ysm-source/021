@@ -375,3 +375,60 @@ test('021 central rate, fixed prices, opening projection and bilingual non-bindi
   }
   assert.equal(all(d.orders).length, 0)
 })
+
+test('021 one-time count keeps supplier units separate, honors domestic tariff and allocates packaging once', async () => {
+  const { days } = await import('../../src/ui.ts')
+  const d = seed(),
+    variants = stockRecord(d)
+  Object.assign(d.cfg, {
+    preModels: 'C3,P40,P46',
+    targetMargin: '30',
+    libyaRate: '20000',
+    fx: '9000',
+    cost_standard: '0',
+    standard: '460',
+  })
+  assert.match(office(ctx(d, 'cv', { tab: 'stock' }, 'owner')), /Approve opening count/)
+  assert.throws(() => admin(d, 'opening', planId, physical))
+  d.cfg.cost_standard = '3000'
+  assert.throws(() => admin(d, 'opening', planId, physical, 'warehouse'))
+  assert.throws(() => admin(d, 'opening', 'C3', physical))
+  admin(d, 'opening', planId, physical)
+  assert.equal(
+    variants.reduce((s, v) => s + v.available, 0),
+    445,
+  )
+  assert.equal(
+    variants.reduce((s, v) => s + v.incoming, 0),
+    15,
+  )
+  assert.deepEqual(
+    variants
+      .filter((v) => v.incoming)
+      .map((v) => v.model)
+      .sort(),
+    ['C3', 'P40', 'P46'],
+  )
+  assert.ok(variants.every((v) => v.cost + 3000 === Math.round(v.price.LYD * 0.7)))
+  assert.deepEqual(
+    [...new Set(variants.filter((v) => v.publication === 'display').map((v) => v.model))].sort(),
+    ['P85', 'P96'],
+  )
+  assert.equal(balance(d).check, 0)
+  assert.deepEqual(drift(d), [])
+  admin(d, 'opening', planId, physical)
+  assert.equal(all(d.posts).length, 171)
+  admin(d, 'route', 'Tripoli', {
+    country: 'LY',
+    currency: 'LYD',
+    carrier: 'Courier',
+    active: 'yes',
+    cod: 'yes',
+    ar: 'طرابلس',
+    days: '0',
+    n: '1000',
+  })
+  assert.equal(d.routes.Tripoli.rate, 20000)
+  assert.equal(days(ctx(d, 'shipping'), 0), 'Same day')
+  assert.equal(days(ctx(d, 'shipping', {}, '', 'ar'), 0), 'في اليوم نفسه')
+})

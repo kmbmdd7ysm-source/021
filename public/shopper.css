@@ -2730,3 +2730,51 @@ body:has(.buyRail) footer {
 .store .methodGroup label:only-child {
   grid-column: 1/-1;
 }
+
+/* Keep names legible across scripts, including mixed Arabic and Latin model codes. */
+.store {
+  font-family: DM, Noto, Arial, sans-serif;
+  letter-spacing: normal;
+  font-synthesis: none;
+}
+.store :is(h1, h2, h3, .membership strong, .kicker, .card .between b, .line b) {
+  font-family: DM, Noto, Arial, sans-serif;
+  font-style: normal;
+  font-weight: 620;
+  text-transform: none;
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  hyphens: none;
+}
+.store :is(h1, h2, h3, .membership strong, .kicker, .card .between b):lang(ar) {
+  line-height: 1.6;
+  letter-spacing: normal;
+  font-weight: 600;
+}
+.store .card .between b {
+  min-width: 0;
+  display: block;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.store .card .between {
+  flex-wrap: wrap;
+  row-gap: 3px;
+}
+.store .card small,
+.store .card .availability {
+  font-size: 0.875rem;
+  line-height: 1.65;
+}
+.store :is(.hero h1, .detailColumn h1, .membership strong, .accountLayout h2.kicker) {
+  letter-spacing: normal;
+  text-transform: none;
+}
+.store .detailColumn h1 {
+  font-size: clamp(1.65rem, 2.55vw, 3rem);
+  line-height: 1.32;
+}
+.store:lang(ar) .detailColumn h1 {
+  line-height: 1.6;
+}

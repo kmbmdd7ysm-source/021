@@ -59,6 +59,7 @@ export const panel = (c: Ctx, id: string, label: string, content: string, cls = 
 export const emptyState = (key: string, msg: string, action = '') =>
   `<div class="emptyState">${icon(key)}<p>${msg}</p>${action}</div>`
 export function days(c: Pick<Ctx, 't'>, n: number) {
+  if (n === 0) return c.t('Same day', 'في اليوم نفسه')
   return c.t(
     `About ${n} ${n === 1 ? 'day' : 'days'}`,
     n === 1
@@ -152,7 +153,7 @@ export function context(
         : d.routes.Tripoli || all(d.routes).find((r) => r.active)
     const eta =
       route && stock(v) && ['shop', 'new', 'ready', 'search', 'styles', 'collections'].includes(path)
-        ? `<small data-stock-eta="${v.mode === 'pre' ? e(d.cfg.days) : 0}">${v.mode === 'pre' ? d.cfg.days + ' + ' + route.days + ' · ' : ''}${days({ t }, route.days + (v.mode === 'pre' ? +d.cfg.days : 0))}</small>`
+        ? `<small data-stock-eta="${v.mode === 'pre' ? e(d.cfg.days) : 0}">${v.mode === 'pre' && route.days ? d.cfg.days + ' + ' + route.days + ' · ' : ''}${days({ t }, route.days + (v.mode === 'pre' ? +d.cfg.days : 0))}</small>`
         : ''
     const label = t('Quick view', 'نظرة سريعة') + ' · ' + name(v)
     const image = v.media[0]

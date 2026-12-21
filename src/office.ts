@@ -1,4 +1,4 @@
-import { confirmOpening, openingForm } from './opening.ts'
+import { approveBatch, confirmOpening, openingForm } from './opening.ts'
 import { verifyPart, payable, collectable, outstanding } from './payments.ts'
 import { locations, pick, recount, transferUnits } from './locations.ts'
 import { asset, setStudio } from './studio.ts'
@@ -218,6 +218,7 @@ export function operate(c: Ctx, b: Dict<string>) {
       break
     }
     case 'opening':
+      if (key === 'opening-021-v1') return approveBatch(c, b)
       return confirmOpening(c, b)
     case 'bank': {
       check(
@@ -600,7 +601,10 @@ export function operate(c: Ctx, b: Dict<string>) {
         ar: b.ar,
         carrier: b.carrier,
         days: units(b.days, 120),
-        rate: n(),
+        rate:
+          d.cfg.libyaRate && (!b.country || b.country === 'LY') && b.currency === 'LYD'
+            ? units(d.cfg.libyaRate)
+            : n(),
         active: !!b.active,
         cod: !!b.cod && b.currency === 'LYD',
       }
@@ -746,6 +750,40 @@ export function office(c: Ctx) {
   if (tab === 'notices') actions.push(noticePanel(c, action))
   if (tab === 'charts') actions.push(chartPanel(c))
   if (tab === 'stock') {
+    if (
+      role === 'owner' &&
+      d.cfg.preModels === 'C3,P40,P46' &&
+      d.audit['opening-021-v1'] &&
+      !all(d.audit).some((x) => x.kind === 'opening inventory')
+    ) {
+      actions.push(
+        action(
+          'opening',
+          'opening-021-v1',
+          '<p>' +
+            t(
+              '445 on hand and 15 for pre-order. Each model has five units. Sizes 56, 58 and 60 receive 1, 3 and 1. Cost includes standard packaging and equals 70% of each list price. Items without two photos stay on display only.',
+              '445 قطعة جاهزة و15 بالحجز. خمس قطع لكل موديل. توزيع المقاسات 56 و58 و60 هو 1 و3 و1. التكلفة شاملة التغليف العادي تساوي 70٪ من سعر كل قطعة. تبقى المنتجات التي تنقصها صورة ثانية للعرض فقط.',
+            ) +
+            '</p>' +
+            field('source', t('Stock and supply reference', 'مرجع الجرد والتوريد')) +
+            field('supplier', t('Supplier', 'المورّد')) +
+            select('counterpart', t('Physical stock offset', 'الحساب المقابل للمخزون'), {
+              '': '—',
+              'Opening equity': t('Opening equity', 'حقوق الملكية الافتتاحية'),
+              'Supplier payable': t('Supplier payable', 'ذمم الموردين'),
+            }) +
+            tick(
+              'confirmed',
+              t('I verified the full inventory and costs', 'راجعت كامل الجرد والتكاليف'),
+              false,
+              true,
+            ) +
+            tick('publish', t('Publish eligible sizes', 'نشر المقاسات المستوفية للشروط')),
+          t('Approve opening count for all 92 models', 'اعتماد جرد الموديلات الـ92 دفعة واحدة'),
+        ),
+      )
+    }
     if (can('stock')) {
       actions.push(
         `<form class="stack">${'<label>SKU,count<textarea name="data" rows="4">' + e(q.data || (d.cfg.authority === 'center' ? '' : 'C1-56,5')) + '</textarea></label>'}<input type="hidden" name="tab" value="stock"><button>${t('Preview counts', 'معاينة الجرد')}</button></form>`,
@@ -1650,7 +1688,7 @@ export function office(c: Ctx) {
             'بافتراض بيع جميع القطع. يشمل سقف التكلفة التغليف ولا يشمل التوصيل والرسوم والضرائب والمصاريف التشغيلية. لا تُسجّل هذه التقديرات في الحسابات.',
           ) +
           '</p>' +
-          [30, 40, 50]
+          (d.cfg.targetMargin ? [Number(d.cfg.targetMargin)] : [30, 40, 50])
             .map((rate) => {
               const profit = Math.round((total * rate) / 100),
                 budget = total - profit
@@ -1830,7 +1868,12 @@ export function office(c: Ctx) {
           opt('exclude', t('Excluded SKUs, comma separated', 'القطع الممنوعة بفاصلة إنجليزية')) +
           opt('expense', t('Cost per shipment, minor units', 'تكلفة الشحنة بالوحدة الصغرى')) +
           currency +
-          amount +
+          (d.cfg.libyaRate
+            ? count(
+                t('Libya · fixed rate in dirhams', 'ليبيا · التعرفة الثابتة بالدرهم'),
+                d.cfg.libyaRate,
+              )
+            : amount) +
           count(t('Days', 'أيام'), '2', 'days') +
           tick('active', t('Active', 'تفعيل')) +
           tick('cod', 'COD'),

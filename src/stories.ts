@@ -69,7 +69,16 @@ export function stories(c: Ctx, upload: string) {
       const routes = all(d.routes).filter((r) => r.active)
       return show(
         t(en, ar),
-        intro +
+        (d.cfg.libyaRate
+          ? '<p class="intro">' +
+            t('Delivery across Libya costs ', 'رسوم التوصيل في جميع أنحاء ليبيا ') +
+            c.money(Number(d.cfg.libyaRate), 'LYD') +
+            t(
+              ' per parcel. Enter your city and neighborhood in the address.',
+              ' لكل شحنة. اكتب المدينة والمنطقة في العنوان.',
+            ) +
+            '</p>'
+          : intro) +
           '<p>' +
           t(
             'Delivery times vary by city. For pre-orders, add ' +

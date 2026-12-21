@@ -283,9 +283,25 @@ export function commerce(c: Ctx) {
     const advance = reservable
       ? money(roundedRatio(v.price[currency], depositRate(d), 100), currency)
       : ''
-    const promise = reservable
-      ? `<p class="reserveHint">${t('Reserve for ', 'احجز الآن بدفعة قدرها ')}${advance}${t(' and pay the rest on arrival.', ' والباقي عند الاستلام.')}</p>`
-      : ''
+    const promise =
+      v.publication === 'display' && v.mode === 'pre' && d.cfg.preModels?.split(',').includes(v.model)
+        ? '<p class="reserveHint">' +
+          t(
+            'Pre-order only. Sourcing takes ' +
+              d.cfg.days +
+              ' days after the ' +
+              depositRate(d) +
+              '% deposit is verified. Reservations are not open yet.',
+            'بالحجز فقط. مدة التوريد ' +
+              d.cfg.days +
+              ' يوماً بعد تأكيد العربون البالغ ' +
+              depositRate(d) +
+              '٪. لم يبدأ استقبال الحجوزات بعد.',
+          ) +
+          '</p>'
+        : reservable
+          ? `<p class="reserveHint">${t('Reserve for ', 'احجز الآن بدفعة قدرها ')}${advance}${t(' and pay the rest on arrival.', ' والباقي عند الاستلام.')}</p>`
+          : ''
     const deliveryInfo = available && stock(v) ? estimate(c, route, v.mode === 'pre') : state(v)
     const gallery = v.media
       .map(
@@ -701,7 +717,9 @@ export function commerce(c: Ctx) {
     const address =
       field(
         'address',
-        t('Delivery address', 'عنوان التوصيل'),
+        d.cfg.libyaRate
+          ? t('City, neighborhood and full address', 'المدينة والمنطقة والعنوان بالتفصيل')
+          : t('Delivery address', 'عنوان التوصيل'),
         saved.address,
         'text',
         attr + 'required minlength="5" maxlength="300" autocomplete="street-address"',
