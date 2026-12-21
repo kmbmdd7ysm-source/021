@@ -4,7 +4,7 @@ import { randomUUID, randomBytes } from 'node:crypto'
 import { ownerCommand } from '../src/center-office.ts'
 import { centerAdapter } from '../src/center.ts'
 import { evolve } from '../src/store.ts'
-import { sign } from '../src/commerce.ts'
+import { post, sign } from '../src/commerce.ts'
 import { office } from '../src/office.ts'
 import { context } from '../src/ui.ts'
 import { seed } from '../src/model.ts'
@@ -16,6 +16,7 @@ test('signed 021 owner access reuses every office section with no read-side chan
     [],
     (d) => {
       d.cfg.authority = 'center'
+      post(d, 'cost', 'Inventory', 'Capital', 15500)
     },
     true,
   ).updates
@@ -91,9 +92,14 @@ test('signed 021 owner access reuses every office section with no read-side chan
         value: { actions: string[]; items: { body: string }[] }
       }
       assert.equal(version, '8')
-      if (tab === 'journal') continue
+      if (tab === 'journal') {
+        assert.match(JSON.stringify(v.items), /15\.50/)
+        assert.doesNotMatch(JSON.stringify(v.items), /&lt;bdi/)
+        continue
+      }
       const d = seed()
       d.cfg.authority = 'center'
+      post(d, 'cost', 'Inventory', 'Capital', 15500)
       const web = office(context(d, 'local', lang, 'cv', { tab }, '', 'owner', 'A'))
       const native = controls(v.actions.join('') + v.items.map((x) => x.body).join(''))
       assert.deepEqual(native, controls(web), tab)
