@@ -248,6 +248,13 @@ test('Client-side product tools', async (t) => {
       await window.poll()
     })
     assert.notEqual(await p.locator('main strong').first().textContent(), 'Stale')
+    await p.route(
+      '**/shared/**',
+      (r) => r.fulfill({ contentType: 'text/html', body: '<p>Expired poll</p>' }),
+      { times: 1 },
+    )
+    await Promise.all([p.waitForEvent('load'), p.evaluate(() => window.poll())])
+    assert.ok(await p.locator('[data-poll]').count())
   })
   await t.test(
     'Office CSV protects formulas, quotes and line breaks, saved views stay scoped',
@@ -271,6 +278,142 @@ test('Client-side product tools', async (t) => {
         return [name, await data.text(), document.querySelector('#view').textContent]
       })
       assert.deepEqual(result, ['021.csv', '" \'=1+""test"" next"', '↗ orders'])
+    },
+  )
+
+  await t.test(
+    'Image matching drops late results, clips pointer coordinates and clears samples on pagehide',
+    async (t) => {
+      const { p } = await open(t, '/ar/visual')
+      await p.waitForFunction(() => document.querySelector('[name=local]').onchange !== null)
+      await p.locator('[name=local]').setInputFiles({ ...picture, mimeType: 'text/plain' })
+      await p.waitForFunction(() => document.querySelector('#palette').textContent.includes('يدوياً'))
+      await p.evaluate(() => {
+        const field = document.querySelector('[name=color]')
+        document.body.append(field)
+        const shade = field.cloneNode(true)
+        shade.name = 'shade'
+        document.body.append(shade)
+        document.querySelector('#likely').dataset.catalog = JSON.stringify([
+          { src: '/p/0.webp', name: 'Old result' },
+        ])
+        HTMLImageElement.prototype.decode = function () {
+          return new Promise((resolve) => {
+            window.decoded = resolve
+          })
+        }
+      })
+      await upload(p, 'tonal')
+      await p.waitForFunction(() => !!window.decoded)
+      assert.equal(await p.locator('[name=shade]').last().inputValue(), 'navy')
+      await p.evaluate(async () => {
+        const output = document.querySelector('#likely')
+        output.dataset.catalog = '[]'
+        document.querySelector('canvas + button').click()
+        window.decoded()
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+      assert.equal(await p.locator('#likely').textContent(), '')
+      await upload(p, 'tonal')
+      const state = await p.evaluate(() => {
+        const cn = document.querySelector('canvas')
+        const out = document.querySelector('#likely')
+        out.remove()
+        const rect = cn.getBoundingClientRect()
+        return { x: rect.left + 12, y: rect.top + 12 }
+      })
+      await p.mouse.click(state.x, state.y)
+      await p.evaluate(() => {
+        const cn = document.querySelector('canvas')
+        const outside = { offsetX: cn.clientWidth + 1, offsetY: cn.clientHeight + 1, pointerId: 1 }
+        cn.onpointerdown(outside)
+        cn.onpointerup(outside)
+        const clean = document.createElement('div')
+        clean.id = 'likely'
+        document.body.append(clean)
+        dispatchEvent(new PageTransitionEvent('pagehide'))
+      })
+      assert.ok(await p.locator('canvas').isHidden())
+      assert.equal(await p.locator('[name=local]').inputValue(), '')
+    },
+  )
+  await t.test(
+    'A superseded design releases the decoded bitmap and both languages retain price units',
+    async (t) => {
+      const { p, go } = await open(t, '/ar/custom')
+      await p.waitForFunction(() => document.querySelector('#estimate')?.textContent.includes('قطعة'))
+      await p.evaluate(() => {
+        const decode = window.createImageBitmap
+        window.createImageBitmap = async (file) => {
+          const bitmap = await decode(file)
+          window.delayed = bitmap
+          return new Promise((resolve) => {
+            window.finish = () => resolve(bitmap)
+          })
+        }
+      })
+      const field = p.locator('main [type=file]')
+      await field.setInputFiles(picture)
+      await p.waitForFunction(() => typeof window.finish === 'function')
+      await field.setInputFiles([])
+      await p.evaluate(() => window.finish())
+      await p.waitForFunction(() => window.delayed.width === 0)
+      await go('/en/team-orders')
+      await p.waitForFunction(() => !!document.querySelector('main form').oninput)
+      await p.locator('[name=roster]').fill('56=1,58=4')
+      assert.match(await p.locator('#estimate').textContent(), /^5 units · Pricing follows a team quote/)
+    },
+  )
+  await t.test(
+    'Invalid handoff fragments cannot submit credentials and export-less roles can save their view',
+    async (t) => {
+      const { p } = await open(t, '/en/desk?tab=stock#invalid', async (page) => {
+        await page.route('**/desk?tab=stock', (r) =>
+          r.fulfill({
+            contentType: 'text/html',
+            body: `<form><input name="ticket"></form><button id="save">Save</button><a id="view"></a>`,
+          }),
+        )
+      })
+      const state = await p.evaluate(async () => {
+        await import('/office.js')
+        document.querySelector('#save').click()
+        await import('/handoff.js')
+        return [
+          document.querySelector('#view').textContent,
+          location.hash,
+          document.querySelector('input').value,
+        ]
+      })
+      assert.deepEqual(state, ['↗ stock', '', ''])
+    },
+  )
+
+  await t.test(
+    'Losing a canvas backing store after readback never submits an empty color sample',
+    async (t) => {
+      const { p } = await open(t, '/en/match')
+      await p.waitForFunction(() => !!document.querySelector('[name=local]').onchange)
+      await p.evaluate(() => {
+        const canvas = document.querySelector('canvas')
+        const ctx = canvas.getContext('2d')
+        const native = ctx.getImageData.bind(ctx)
+        window.readbackSizes = []
+        // Emulate a graphics host releasing pixel memory immediately after the native read.
+        ctx.getImageData = (...args) => {
+          const pixels = native(...args)
+          window.readbackSizes.push([pixels.width, pixels.height])
+          canvas.width = 0
+          return pixels
+        }
+      })
+      await upload(p, 'tonal')
+      assert.deepEqual(await p.evaluate(() => window.readbackSizes), [[500, 320]])
+      assert.equal(await p.locator('#palette').textContent(), '')
+      assert.equal(await p.locator('#likely a').count(), 0)
+      await p.locator('canvas + button').evaluate((b) => b.click())
+      assert.equal(await p.locator('canvas').evaluate((canvas) => canvas.width), 500)
+      assert.equal(await p.locator('[name=local]').inputValue(), '')
     },
   )
 })

@@ -352,11 +352,14 @@ app.get('/:lang/cv/label/:order/:parcel', async (req, res) => {
     const o = d.orders[req.params.order],
       p = o?.parcels[i]
     check(o && Number.isInteger(i) && p && o.status === 'confirmed')
-    const gift = all(d.rows).find(
-      (r) => r.kind === 'recipient' && r.data.order === o.id && r.state === 'ready',
-    )
-    if (o.wrap === 'gift') check(gift)
+    const gift =
+      o.wrap === 'gift'
+        ? all(d.rows).find((r) => r.kind === 'recipient' && r.data.order === o.id && r.state === 'ready')
+        : undefined
+    if (o.wrap === 'gift') check(gift && gift.until > Date.now())
     const dest = gift?.data || o
+    const route = gift ? d.routes[gift.data.city] : o.route
+    check(route)
     const assign = all(d.rows).find(
       (x) =>
         x.kind === 'dispatch' &&
@@ -366,9 +369,9 @@ app.get('/:lang/cv/label/:order/:parcel', async (req, res) => {
     )
     return [
       o.id + ' · ' + (i + 1) + ' / ' + o.parcels.length,
-      o.route.carrier,
+      gift ? gift.data.carrier : o.route.carrier,
       assign?.data.driver || '',
-      ar ? o.route.ar : o.route.city,
+      ar ? route.ar : route.city,
       dest.address,
       dest.phone,
       p.tracking || '',

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { PGlite } from '@electric-sql/pglite'
 import { Server } from 'node:http'
 import { TOTP } from 'otpauth'
-import { clearEnv, loopback, client } from './support.mjs'
+import { clearEnv, client } from './support.mjs'
 export async function lab(t) {
   clearEnv()
   const root = process.cwd(),

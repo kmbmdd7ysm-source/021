@@ -71,6 +71,14 @@ test('Disposable customer and staff sessions', async (t) => {
       await staff.post('staff', { otp: code }, 400)
       await staff.request('/en/cv/products.json')
       await staff.post('cv', { op: 'import', reason: 'Invalid input', data: '[{}]' }, 400)
+      await staff.post('cv', {
+        op: 'catalogImage',
+        key: ready,
+        slot: 'front',
+        rights: 'Sample usage',
+        reason: 'trial media',
+        photo: 'data:image/webp;base64,' + readFileSync('public/p/0.webp').toString('base64'),
+      })
       await staff.post('exit')
       await staff.request('/en/cv/products.json', 400)
       await assert.rejects(safeImage('data:text/html;base64,Zm9v'))
@@ -284,5 +292,73 @@ test('Disposable customer and staff sessions', async (t) => {
       for (const k of ['CV021_STRIPE_TEST_KEY', 'CV021_PAYMENT_ORIGIN', 'CV021_STRIPE_WEBHOOK'])
         delete process.env[k]
     }
+  })
+
+  await t.test(
+    'Team quote, recipient shipping difference and deposit payments settle exactly once',
+    async () => {
+      const { adapter } = await import('../../src/store.ts')
+      const tx = adapter((fn) => db.transaction(fn), true)
+      const c = client()
+      await c.open()
+      const u = c.cookies.cv021.split('.')[0]
+      const quote = await tx((d) =>
+        row(
+          d,
+          'team',
+          u,
+          { amount: '100', deposit: '50', version: 'v1' },
+          'approved',
+          Date.now() + 86400000,
+        ),
+      )
+      const payment = { key: quote.id, confirmed: 'yes', version: 'v1' }
+      for (const state of ['deposit', 'paid']) {
+        await c.post('payquote', payment)
+        assert.equal(await tx((d) => d.rows[quote.id].state), state)
+      }
+      await c.post('payquote', payment, 400)
+      const order = await submit(c, ready, { wrap: 'gift' })
+      await c.post('sandbox', { order })
+      await c.post('gift', { order, message: 'Trial gift' })
+      const gift = await tx((d) =>
+        Object.values(d.rows).find((r) => r.kind === 'gift' && r.data.order === order),
+      )
+      const receiver = client()
+      await receiver.open('/en/gift/' + gift.link)
+      await receiver.post('claim', {
+        code: gift.link,
+        sku: ready,
+        city: 'Benghazi',
+        phone: '0910000000',
+        address: 'Recipient street',
+      })
+      const amount = await tx((d) => d.rows[gift.id].data.delta)
+      assert.ok(+amount > 0)
+      const settlement = { key: gift.id, confirmed: 'yes', amount }
+      await c.post('gift-difference', settlement)
+      await c.post('gift-difference', settlement, 400)
+      assert.equal(await tx((d) => d.rows[gift.id].state), 'claimed')
+      const advance = await submit(c, pre, { city: 'London', deposit: 'yes' })
+      for (const pay of ['deposit', 'paid']) {
+        await c.post('sandbox', { order: advance })
+        assert.equal(await tx((d) => d.orders[advance].pay), pay)
+      }
+      await c.post('sandbox', { order: advance }, 400)
+    },
+  )
+  await t.test('An unavailable sandbox masks storage errors in worker and public pages', async (t) => {
+    const log = t.mock.method(console, 'error', () => {})
+    let failure = Error('private fixture')
+    t.mock.method(db, 'transaction', async () => {
+      throw failure
+    })
+    await worker()
+    assert.equal(log.mock.calls[0].arguments[0], '021 worker failed')
+    for (failure of [Error('private fixture'), 'private fixture']) {
+      const resp = await client().request('/ar/account', 400)
+      assert.ok(!resp.s.includes('private fixture'))
+    }
+    assert.equal(log.mock.calls.at(-1).arguments[1], 'unknown')
   })
 })
