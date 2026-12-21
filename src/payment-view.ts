@@ -1,6 +1,7 @@
 import { all, check, day, type Order, type Quote, type Route, type Dict } from './model.ts'
 import {
   alternatives,
+  needsDetails,
   depositRate,
   options,
   outstanding,
@@ -78,7 +79,8 @@ export function paymentFields(c: Ctx, r: Route, pre: boolean, mixed: boolean) {
   const split = q.schedule === 'split'
   if (credit && !split) first.push('credit')
   if (!first.length) return ''
-  if (!first.includes(q.method)) q.method = first[0]
+  if (!first.includes(q.method))
+    q.method = d.cfg.bankFlow === 'request' && first.includes('cod') ? 'cod' : first[0]
   if (!second.includes(q.second)) q.second = second.includes('cod') ? 'cod' : second[0]
   if (!stock.includes(q.readyMethod))
     q.readyMethod =
@@ -160,6 +162,13 @@ export function paymentFields(c: Ctx, r: Route, pre: boolean, mixed: boolean) {
           ),
     )
   if (local) {
+    if (first.includes('bank') && d.cfg.bankFlow === 'request' && !d.cfg.bankAccount)
+      body += hint(
+        t(
+          'Bank transfer: wait for the account details on your order page before sending funds. Upload the receipt there for review.',
+          'للحوالة المصرفية، انتظر ظهور بيانات الحساب في صفحة طلبك قبل التحويل، ثم ارفع الإيصال فيها للمراجعة.',
+        ),
+      )
     const missing = ['card', 'local', 'bank'].filter(
       (m) => !first.includes(m) || (split && !second.includes(m)) || (mixed && !stock.includes(m)),
     )
@@ -243,6 +252,13 @@ export function orderETA(c: Ctx, o: Order, i: number) {
       : new Date(parcel.eta).toLocaleDateString(lang, { timeZone: 'Africa/Tripoli' }))
   )
 }
+export const waitingInstructions = ({ t }: Ctx) =>
+  '<p role="status">' +
+  t(
+    'Waiting for bank details. Reopen this order to see the instructions. Transfer only when the account is shown here, then upload the receipt.',
+    'بانتظار بيانات المصرف. افتح طلبك مجددًا للاطّلاع على التعليمات. حوّل المبلغ بعد ظهور الحساب هنا، ثم ارفع الإيصال للمراجعة.',
+  ) +
+  '</p>'
 export function historyPanel(c: Ctx, o: Order) {
   const { d, u, t, lang, form, money } = c
   check(o.owner === u)
@@ -325,21 +341,23 @@ export function historyPanel(c: Ctx, o: Order) {
             ' · <bdi>' +
             e(o.transfer.account) +
             '</bdi></p>'
-        actions += form(
-          'proof',
-          field(
-            'photo',
-            t(
-              'Private transfer receipt · image or single-page PDF',
-              'إيصال الحوالة الخاص · صورة أو PDF من صفحة واحدة',
-            ),
-            '',
-            'file',
-            'required accept="image/jpeg,image/png,image/webp,application/pdf"',
-          ),
-          details,
-          t('Submit for review', 'أرسل للمراجعة'),
-        )
+        actions += needsDetails(d, o)
+          ? waitingInstructions(c)
+          : form(
+              'proof',
+              field(
+                'photo',
+                t(
+                  'Private transfer receipt · image or single-page PDF',
+                  'إيصال الحوالة الخاص · صورة أو PDF من صفحة واحدة',
+                ),
+                '',
+                'file',
+                'required accept="image/jpeg,image/png,image/webp,application/pdf"',
+              ),
+              details,
+              t('Submit for review', 'أرسل للمراجعة'),
+            )
       }
       if (available && dinarEnabled(d, p.method))
         actions += form(

@@ -1,3 +1,4 @@
+import { retailUnits, tillReport } from './till.ts'
 import { all, check, day, type Data, type Dict, type Variant } from './model.ts'
 import { balance, allow } from './operations.ts'
 import { e, field, select, type Ctx } from './ui.ts'
@@ -145,7 +146,8 @@ type Control = (op: string, key: string, fields: string, label: string) => strin
 export function edits(c: Ctx, v: Variant, action: Control) {
   const { t } = c
   return (
-    (v.galleryFolder && v.publication !== 'published'
+    (v.galleryFolder &&
+    (v.publication !== 'published' || (c.role === 'owner' && c.d.cfg.authority === 'center'))
       ? action(
           'unitCost',
           v.id,
@@ -156,7 +158,12 @@ export function edits(c: Ctx, v: Variant, action: Control) {
             'number',
             'min="1" required',
           ),
-          t('Save cost', 'حفظ التكلفة'),
+          c.d.cfg.authority === 'center'
+            ? t(
+                'Correct remaining stock cost and record the difference',
+                'تصحيح تكلفة المخزون المتبقي وتسجيل فرق القيمة',
+              )
+            : t('Save cost', 'حفظ التكلفة'),
         )
       : '') +
     action(
@@ -231,13 +238,22 @@ export function edits(c: Ctx, v: Variant, action: Control) {
     )
   )
 }
-export function overview(c: Ctx) {
+export function overview(c: Ctx, native = false) {
   const { d, t, money, role } = c
   const orders = all(d.orders),
     stock = all(d.variants)
-  const tiles = (items: [string, string | number][]) =>
+  const tiles = (items: [string, string | number][], tab = 'orders') =>
     '<dl class="stats">' +
-    items.map(([title, value]) => '<div><dt>' + title + '</dt><dd>' + value + '</dd></div>').join('') +
+    items
+      .map(
+        ([title, value]) =>
+          '<div><dt>' +
+          title +
+          '</dt><dd>' +
+          (native ? '<button type="button" data-section="' + tab + '">' + value + '</button>' : value) +
+          '</dd></div>',
+      )
+      .join('') +
     '</dl>'
   const units = (k: 'available' | 'incoming' | 'held' | 'allocated') =>
     stock.reduce((s, v) => s + v[k], 0)
@@ -263,23 +279,44 @@ export function overview(c: Ctx) {
       ).length,
     ],
   ]
+  const retail = tillReport(d)
   let html = tiles(stats)
+  if (allow(role, 'cost') && d.cfg.authority === 'center') {
+    html +=
+      '<h2>' +
+      t('Point of sale', 'نقطة البيع') +
+      '</h2>' +
+      tiles(
+        [
+          [t('Receipts', 'الإيصالات'), retail.count],
+          [t('Units sold', 'القطع المباعة'), retail.units],
+          [t('Cash', 'كاش'), money(retail.cash)],
+          [t('Bank transfers', 'الحوالات'), money(retail.bank)],
+          [t('Sales', 'المبيعات'), money(retail.revenue)],
+          [t('Profit after packaging', 'الربح بعد التغليف'), money(retail.profit)],
+        ],
+        'till',
+      )
+  }
   if (allow(role, 'inventory') || allow(role, 'cost'))
     html +=
       '<h2>' +
       t('Inventory', 'المخزون') +
       '</h2>' +
-      tiles([
-        [t('Available', 'متوفر'), units('available')],
-        [t('Reserved', 'محجوز'), units('held')],
-        [t('Allocated', 'مخصّص'), units('allocated')],
-        [t('Incoming', 'وارد'), units('incoming')],
-        [t('Below threshold', 'دون الحد'), stock.filter((v) => v.available <= v.threshold).length],
+      tiles(
         [
-          t('Active products', 'قطع منشورة'),
-          stock.filter((v) => !v.publication || v.publication === 'published').length,
+          [t('Available', 'متوفر'), units('available')],
+          [t('Reserved', 'محجوز'), units('held')],
+          [t('Allocated', 'مخصّص'), units('allocated')],
+          [t('Incoming', 'وارد'), units('incoming')],
+          [t('Below threshold', 'دون الحد'), stock.filter((v) => v.available <= v.threshold).length],
+          [
+            t('Active products', 'قطع منشورة'),
+            stock.filter((v) => !v.publication || v.publication === 'published').length,
+          ],
         ],
-      ])
+        'stock',
+      )
   if (allow(role, 'cost')) {
     const now = new Date(),
       zone = d.cfg.zone || 'Africa/Tripoli'
@@ -305,20 +342,24 @@ export function overview(c: Ctx) {
         '<h2>' +
         title +
         '</h2>' +
-        tiles([
-          [t('Sales', 'المبيعات'), value('Revenue', -1)],
-          [t('Gross profit', 'مجمل الربح'), money(b.gross)],
-          [t('Contribution', 'هامش المساهمة'), money(b.contribution)],
-          [t('Net result', 'صافي النتيجة'), money(b.net)],
-          [t('Expenses', 'المصاريف'), value('Expenses')],
-          [t('Returns', 'المرتجعات'), value('Returns')],
-          [t('Delivery receivables', 'ذمم شركات التوصيل'), value('COD receivable')],
-          [t('Deposit liability', 'دفعات العملاء'), value('Advances', -1)],
-        ])
+        tiles(
+          [
+            [t('Sales', 'المبيعات'), value('Revenue', -1)],
+            [t('Gross profit', 'مجمل الربح'), money(b.gross)],
+            [t('Contribution', 'هامش المساهمة'), money(b.contribution)],
+            [t('Net result', 'صافي النتيجة'), money(b.net)],
+            [t('Expenses', 'المصاريف'), value('Expenses')],
+            [t('Returns', 'المرتجعات'), value('Returns')],
+            [t('Delivery receivables', 'ذمم شركات التوصيل'), value('COD receivable')],
+            [t('Deposit liability', 'دفعات العملاء'), value('Advances', -1)],
+          ],
+          'journal',
+        )
     }
   }
   if (allow(role, 'reports')) {
-    const sold = new Map(stock.map((v) => [v.id, 0]))
+    const counter = retailUnits(d)
+    const sold = new Map(stock.map((v) => [v.id, counter.get(v.id) || 0]))
     for (const o of orders.filter((o) => o.status === 'complete' && o.at > Date.now() - 30 * day))
       for (const l of o.lines)
         if (l.phase === 'delivered') sold.set(l.sku, (sold.get(l.sku) || 0) + l.qty)
@@ -327,7 +368,10 @@ export function overview(c: Ctx) {
       '<h2>' +
       t('Demand · 30 days', 'الطلب خلال 30 يوم') +
       '</h2>' +
-      tiles(ranked.filter((_, i) => i < 4 || i >= ranked.length - 4).map(([sku, n]) => [e(sku), n]))
+      tiles(
+        ranked.filter((_, i) => i < 4 || i >= ranked.length - 4).map(([sku, n]) => [e(sku), n]),
+        'stock',
+      )
   }
   return html
 }

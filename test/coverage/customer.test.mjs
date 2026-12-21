@@ -809,7 +809,7 @@ test('Unavailable sizes, missing photography and discontinued options show safe 
   const reminder = row(d, 'reminder', user, { sku: ready }, 'active', Date.now() + day)
   assert.match(page(d, 'product/' + ready), /Size alert saved/)
   reminder.until = Date.now() - 1
-  assert.match(page(d, 'product/' + ready), /Photograph unavailable/)
+  assert.match(page(d, 'product/' + ready), /Image unavailable/)
   d.variants = { [ready]: v }
   assert.match(page(d, 'shop'), /i-cap/)
   assert.ok(!page(d, 'product/' + ready).includes('More to explore'))
@@ -820,7 +820,7 @@ test('Opt-out, closed tools, search misses and browsing history in both language
     p = get(d, user)
   p.personal = true
   d.cfg.showFinder = 'off'
-  assert.match(page(d, 'search', { q: 'vrrwzzzztest' }), /No matches/)
+  assert.match(page(d, 'search', { q: 'vrrwzzzztest' }), /No results\. Try another color or size\./)
   assert.equal(last(d, 'search').state, 'miss')
   assert.match(page(d, 'search', { offset: '8' }), /Previous/)
   assert.match(page(d, 'fit', { model: 'C1' }), /C1/)
