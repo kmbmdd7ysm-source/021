@@ -1,3 +1,4 @@
+import { mailEnabled, loginFor } from './customers.ts'
 import { all, check, get, type Data, type Row, type Dict } from './model.ts'
 import { e, field, select, type Ctx } from './ui.ts'
 const templates: Dict<[string, string]> = {
@@ -100,9 +101,12 @@ export function noticePanel(
   action: (op: string, key: string, fields: string, label: string) => string,
 ) {
   const { d, t } = c
+  const mail = mailEnabled() && process.env.CV021_MODE === 'live' && d.cfg.authority === 'center'
   return (
     '<p>' +
-    t('Drafts only. External sending is disabled.', 'مسودات بس. الإرسال الخارجي مقفول.') +
+    (mail
+      ? t('Email requires a verified address and approval.', 'الإرسال يحتاج بريد مؤكّد واعتماد.')
+      : t('Drafts only. External sending is disabled.', 'مسودات بس. الإرسال الخارجي مقفول.')) +
     '</p>' +
     Object.entries(templates)
       .map(([key, copy]) =>
@@ -121,7 +125,7 @@ export function noticePanel(
       )
       .join('') +
     all(d.jobs)
-      .filter((x) => x.state === 'draft' && eligibleNotice(d, x))
+      .filter((x) => ['draft', 'sending'].includes(x.state) && eligibleNotice(d, x))
       .slice(-20)
       .map(
         (x) =>
@@ -129,7 +133,10 @@ export function noticePanel(
           e(x.data.channel) +
           ' · ' +
           e(renderNotice(d, x, get(d, x.owner).channel || 'email', c.lang)) +
-          '</p>',
+          '</p>' +
+          (mail && x.kind === 'notice' && x.data.channel === 'email' && loginFor(d, x.owner)?.data.email
+            ? action('dispatchNotice', x.id, '', t('Send order update', 'إرسال تحديث الطلب'))
+            : ''),
       )
       .join('')
   )

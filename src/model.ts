@@ -47,7 +47,8 @@ export type PickQuantity = { place: string; qty: number }
 export type Variant = {
   bins?: PickQuantity[]
   studio?: { film: string; mesh: string; rights: string }
-  publication?: 'draft' | 'published' | 'archived'
+  publication?: 'draft' | 'published' | 'archived' | 'display'
+  galleryFolder?: string
   sequence?: number
   publishedAt?: number
   unitsSold?: number
@@ -129,6 +130,9 @@ export type Route = {
   active: boolean
 }
 export type Profile = {
+  name?: string
+  language?: 'en' | 'ar'
+  currency?: Currency
   channel?: string
   bag: Item[]
   likes: string[]
@@ -434,7 +438,7 @@ export function seed(): Data {
   return d
 }
 export const stock = (v: Variant) =>
-  v.mode === 'ready' ? v.available : v.mode === 'pre' ? v.incoming : 0
+  v.publication === 'display' ? 0 : v.mode === 'ready' ? v.available : v.mode === 'pre' ? v.incoming : 0
 export const all = <T>(x: Dict<T>) => Object.values(x)
 export function own<T extends { owner: string }>(r: T | undefined, user: string) {
   check(r && r.owner === user, 'Private / خاص')

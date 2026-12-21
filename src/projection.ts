@@ -6,14 +6,14 @@ type Card = Pick<Variant, 'id' | 'name' | 'price' | 'media' | 'mode' | 'size' | 
 export function catalog(d: Data, u: string) {
   if (d.cfg.displayMode && d.cfg.displayMode !== 'normal') return { tenant: '021', variants: [] }
   const variants: Card[] = all(visible(d, u, 'catalog').variants).map(
-    ({ id, name, price, media, mode, size, available }) => ({
+    ({ id, name, price, media, mode, size, available, publication }) => ({
       id,
       name,
       price,
       media,
       mode,
       size,
-      available,
+      available: publication === 'display' ? 0 : available,
     }),
   )
   return { tenant: '021', variants }

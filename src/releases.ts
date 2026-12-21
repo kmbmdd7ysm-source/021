@@ -81,7 +81,12 @@ export function allocate(d: Data, u: string, r: Row, now = Date.now()) {
 }
 export function listed(d: Data, sku: string) {
   const v = d.variants[sku]
-  return !!v && (v.publication === 'published' || (!v.publication && d.cfg.authority !== 'center'))
+  return (
+    !!v &&
+    (v.publication === 'display' ||
+      v.publication === 'published' ||
+      (!v.publication && d.cfg.authority !== 'center'))
+  )
 }
 // Read projection only. Owned documents still render original SKUs under their own access checks.
 export function visible(d: Data, u: string, path: string) {

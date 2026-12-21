@@ -9,6 +9,7 @@ import {
   unpaid,
 } from './payments.ts'
 import { days, e, field, fold, icon, select, type Ctx } from './ui.ts'
+import { canHost, dinarEnabled } from './merchant.ts'
 import { wallet } from './credit.ts'
 import { documents } from './documents.ts'
 
@@ -38,6 +39,7 @@ export function estimate(c: Ctx, r: Route, pre: boolean) {
 export function methodName({ t }: Ctx, m: string, cashNow = false) {
   const labels: Dict<string> = {
     card: 'Visa / Mastercard',
+    jawwal: t('Jawwal Libya', 'جوال ليبيا'),
     local: t('Libyan bank card', 'بطاقة مصرفية ليبية'),
     bank: t('Bank transfer', 'حوالة مصرفية'),
     cod: cashNow ? t('Cash deposit', 'عربون كاش') : t('Cash on delivery', 'كاش عند الاستلام'),
@@ -56,14 +58,16 @@ export function paymentFields(c: Ctx, r: Route, pre: boolean, mixed: boolean) {
   const first = local
     ? options(d, r, pre ? 'initial' : 'ready')
     : ['card', 'apple', 'google'].filter(
-        (m) => d.cfg.authority !== 'center' && d.cfg.methods.split(',').includes(m),
+        (m) => (d.cfg.authority !== 'center' || canHost(d, m)) && d.cfg.methods.split(',').includes(m),
       )
   const second = options(d, r, 'balance'),
     stock = options(d, r, 'ready')
   const canSplit = pre && local && rules.split && first.length && second.length
   const choices =
     pre && local ? [...(rules.full ? ['full'] : []), ...(canSplit ? ['split'] : [])] : ['full']
-  if (q.wrap === 'gift' && first.includes('cod')) first.splice(first.indexOf('cod'), 1)
+  if (q.wrap === 'gift')
+    for (const m of ['cod', ...(d.cfg.authority === 'center' ? ['local', 'jawwal'] : [])])
+      if (first.includes(m)) first.splice(first.indexOf(m), 1)
   if (!choices.length || (!first.length && !credit)) return ''
   if (!choices.includes(q.schedule)) q.schedule = choices.at(-1)!
   const split = q.schedule === 'split'
@@ -328,6 +332,13 @@ export function historyPanel(c: Ctx, o: Order) {
           t('Submit for review', 'أرسل للمراجعة'),
         )
       }
+      if (available && dinarEnabled(d, p.method))
+        actions += form(
+          'dinar',
+          '',
+          details,
+          t('Pay securely', 'ادفع بأمان') + ' · ' + methodName(c, p.method),
+        )
       if (available && ['card', 'local'].includes(p.method) && d.cfg.authority !== 'center')
         actions +=
           form('sandbox', '', details, t('Test payment', 'دفع تجريبي')) +

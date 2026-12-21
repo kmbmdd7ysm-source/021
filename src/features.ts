@@ -1,3 +1,6 @@
+import { eligibleNotice, renderNotice } from './notices.ts'
+import { signIn, securityControls, details, addressForm } from './customer-view.ts'
+import { edition } from './gallery.ts'
 import { matches, collections, directory, toolbar, styleStrip, labelFor } from './listing.ts'
 import { silhouettes } from './silhouette.ts'
 import { balances, elect } from './credit.ts'
@@ -76,6 +79,7 @@ export function extra(c: Ctx) {
         a('support', t('Contact us', 'تواصل معنا'), 'linkRow'),
       )
   }
+  const accountsEnabled = d.cfg.authority === 'center' && d.cfg.gallery === edition
   const mine = all(d.rows).filter((r) => r.owner === u)
   const orders = all(d.orders).filter((o) => o.owner === u)
   const passes = mine.filter((r) => r.kind === 'passport'),
@@ -385,7 +389,7 @@ ${page === 'search' || !results.length ? '<div class="row alternatives">' + find
      <div><strong dir="auto">${p.member ? member : t('021 Club', 'نادي 021')}</strong>${p.member ? `<div class="between">${score} ${t('points', 'نقطة')}${next ? '<span dir="ltr">' + levels[level + 1] + ' · ' + next + '</span>' : ''}</div>${next ? `<progress value="${Math.max(0, score - thresholds[level])}" max="${next - thresholds[level]}" aria-label="${levels[level + 1]}"></progress>` : ''}` : ''}</div></div>`
       return show(
         t('021 Club', 'نادي 021'),
-        `<div class="duo clubLayout"><div>${card}${balances(c)}</div><div>${p.member ? '' : `<p>${t('Your collection, points and invitations in one place.', 'مجموعتك ونقاطك ودعواتك في مكان واحد.')}</p>${form('join', '', {}, d.cfg.authority === 'center' ? t('Join 021 Club', 'انضم لنادي 021') : t('Preview membership', 'جرّب العضوية'))}`}
+        `<div class="duo clubLayout"><div>${card}${balances(c)}</div><div>${p.member ? '' : `<p>${t('Your collection, points and invitations in one place.', 'مجموعتك ونقاطك ودعواتك في مكان واحد.')}</p>${accountsEnabled ? a('account?create=1', t('Create account', 'إنشاء حساب'), 'btn') : form('join', '', {}, d.cfg.authority === 'center' ? t('Join 021 Club', 'انضم لنادي 021') : t('Preview membership', 'جرّب العضوية'))}`}
      ${fold(t('Membership levels', 'مستويات العضوية'), thresholds.map((n, i) => `<div class="between sizeLine"><bdi dir="ltr">${levels[i]}</bdi><span>${n} ${t('points', 'نقطة')}</span></div>${perks(i) ? '<small>' + perks(i) + '</small>' : ''}`).join(''), true)}
      ${owned.length ? link('account?view=collection', 'cap', 'My collection', 'مجموعتي') : ''}${link('drops', 'bell', 'Upcoming drops', 'الإصدارات القادمة')}${link('hunt', 'compass', 'The 021 Hunt', 'تحدّي 021')}
      ${
@@ -427,7 +431,8 @@ ${page === 'search' || !results.length ? '<div class="row alternatives">' + find
     const preferences =
       form(
         'settings',
-        field('address', t('Saved address', 'عنوان محفوظ'), p.address, 'text', '') +
+        (accountsEnabled ? details(c) : '') +
+          field('address', t('Saved address', 'عنوان محفوظ'), p.address, 'text', '') +
           field('birthday', t('Birthday · optional', 'عيد الميلاد · اختياري'), p.birthday, 'date', '') +
           select(
             'channel',
@@ -445,6 +450,7 @@ ${page === 'search' || !results.length ? '<div class="row alternatives">' + find
         t('Save', 'احفظ'),
       ) + form('reset', '', {}, t('Clear preferences', 'مسح التفضيلات'), 'chip')
     const privacy =
+      (accountsEnabled ? securityControls(c) : '') +
       a('account/export.json', t('Download my account data', 'تنزيل بيانات حسابي'), 'chip') +
       (p.member
         ? form(
@@ -458,18 +464,20 @@ ${page === 'search' || !results.length ? '<div class="row alternatives">' + find
             {},
             t('Create recovery code', 'إنشاء رمز استرجاع'),
           )
-        : form(
-            'recover',
-            field(
-              'access',
-              t('One-time recovery code', 'رمز استرجاع لمرة واحدة'),
-              '',
-              'password',
-              'required minlength="48" maxlength="48" autocomplete="off"',
-            ),
-            {},
-            t('Recover and replace key', 'استرجاع وتغيير رمز الدخول'),
-          ))
+        : accountsEnabled
+          ? a('account?forgot=1', t('Password recovery', 'استرجاع كلمة المرور'), 'chip')
+          : form(
+              'recover',
+              field(
+                'access',
+                t('One-time recovery code', 'رمز استرجاع لمرة واحدة'),
+                '',
+                'password',
+                'required minlength="48" maxlength="48" autocomplete="off"',
+              ),
+              {},
+              t('Recover and replace key', 'استرجاع وتغيير رمز الدخول'),
+            ))
     const collection =
       (passes.length
         ? passes
@@ -624,7 +632,9 @@ ${page === 'search' || !results.length ? '<div class="row alternatives">' + find
     const pages: Dict<[string, string]> = {
       addresses: [
         t('Saved addresses', 'عناويني'),
-        saved + (p.address ? '<p>' + e(p.address) + '</p>' : '') ||
+        (accountsEnabled && p.member ? addressForm(c) : '') +
+          saved +
+          (p.address ? '<p>' + e(p.address) + '</p>' : '') ||
           emptyState(
             'location',
             t('No saved addresses yet.', 'ما عندكش عناوين محفوظة.'),
@@ -632,10 +642,27 @@ ${page === 'search' || !results.length ? '<div class="row alternatives">' + find
           ),
       ],
       settings: [t('Profile & preferences', 'بياناتي وتفضيلاتي'), preferences],
-      security: [t('Privacy & security', 'الخصوصية والأمان'), privacy],
+      security: [
+        t('Privacy & security', 'الخصوصية والأمان'),
+        privacy +
+          (accountsEnabled ? a('policies', t('Privacy & terms', 'الخصوصية والشروط'), 'linkRow') : ''),
+      ],
       requests: [
         t('Service requests', 'طلبات الخدمة'),
-        requests ||
+        (accountsEnabled
+          ? all(d.jobs)
+              .filter(
+                (x) =>
+                  x.owner === u &&
+                  ['notice', 'price', 'restock'].includes(x.kind) &&
+                  eligibleNotice(d, x) &&
+                  !['suppressed', 'cancelled'].includes(x.state),
+              )
+              .sort((a, b) => b.at - a.at)
+              .slice(0, 25)
+              .map((x) => '<p>' + e(renderNotice(d, x, 'email', lang)) + '</p>')
+              .join('')
+          : '') + requests ||
           emptyState(
             'contact',
             t('No open requests.', 'ما عندكش طلبات خدمة.'),
@@ -657,6 +684,8 @@ ${page === 'search' || !results.length ? '<div class="row alternatives">' + find
       ],
     }
     const view = page === 'orders-more' ? 'requests' : q.view
+    if (accountsEnabled && !p.member && ['settings', 'addresses'].includes(view))
+      return show(t('My 021', 'حسابي في 021'), signIn(c))
     if (Object.hasOwn(pages, view)) {
       const [title, content] = pages[view]
       return show(
@@ -667,12 +696,14 @@ ${page === 'search' || !results.length ? '<div class="row alternatives">' + find
     const title = (en: string, ar: string) => '<h2 class="kicker">' + t(en, ar) + '</h2>'
     const auth = p.member
       ? `<div class="memberIntro">${icon('club')}<strong dir="ltr">${member}</strong><span>${score} ${t('points', 'نقطة')}</span></div>${balances(c)}`
-      : `<div class="guestIntro">${fold(t('Sign in', 'تسجيل الدخول'), form('login', field('access', t('Access code', 'رمز الدخول'), '', 'password', 'required autocomplete="current-password"'), {}, t('Sign in', 'دخول')))}${link('club', 'account', 'Create account', 'إنشاء حساب')}</div>`
+      : accountsEnabled
+        ? signIn(c)
+        : `<div class="guestIntro">${fold(t('Sign in', 'تسجيل الدخول'), form('login', field('access', t('Access code', 'رمز الدخول'), '', 'password', 'required autocomplete="current-password"'), {}, t('Sign in', 'دخول')))}${link('club', 'account', 'Create account', 'إنشاء حساب')}</div>`
     const payments = link('payments', 'wallet', 'My payments', 'مدفوعاتي')
     if (!p.member)
       return show(
         t('My 021', 'حسابي في 021'),
-        `<div class="guestHome">${auth}${link('orders', 'tracking', 'Track an order', 'تتبّع طلبك')}${payments}${link('favorites', 'heart', 'Favorites on this device', 'المفضلة على جهازك')}${link('support', 'help', 'Help', 'المساعدة')}</div>`,
+        `<div class="guestHome">${auth}${link('orders', 'tracking', 'Track an order', 'تتبّع طلبك')}${payments}${accountsEnabled ? link('account?view=requests', 'contact', 'Service requests', 'طلبات الخدمة') : ''}${link('favorites', 'heart', 'Favorites on this device', 'المفضلة على جهازك')}${link('support', 'help', 'Help', 'المساعدة')}</div>`,
       )
     const active = orders
       .filter(
@@ -1230,6 +1261,25 @@ export function action(c: Ctx, act: string, b: Dict<string>, back: string): stri
       p.fitChoice = !b.choice || b.choice === 'auto' ? undefined : +b.choice
       return back
 
+    case 'save-address': {
+      const address = b.address?.trim(),
+        city = b.city?.trim(),
+        phone = b.phone?.replace(/[\s-]/g, '')
+      check(
+        p.member &&
+          address?.length >= 5 &&
+          address.length <= 300 &&
+          city &&
+          city.length <= 80 &&
+          /^(?:09\d{8}|\+[1-9]\d{7,14})$/.test(phone),
+      )
+      const saved = mine.filter((r) => r.kind === 'delivery address')
+      check(saved.length < 12 && !saved.some((r) => r.data.address === address && r.data.city === city))
+      row(d, 'delivery address', u, { address, city, phone }, 'active')
+      p.address = address
+      p.phone = phone
+      return 'account?view=addresses'
+    }
     case 'forget-address': {
       const r = record()
       check(r.kind === 'delivery address')
@@ -1258,6 +1308,17 @@ export function action(c: Ctx, act: string, b: Dict<string>, back: string): stri
     }
     case 'settings':
       check(!b.channel || ['email', 'sms', 'whatsapp'].includes(b.channel))
+      if (b.currency || b.language) {
+        check(p.member && ['LYD', 'USD'].includes(b.currency) && ['ar', 'en'].includes(b.language))
+        check(
+          (b.name || '').length <= 100 &&
+            (!b.phone || /^(?:09\d{8}|\+[1-9]\d{7,14})$/.test(b.phone.replace(/[\s-]/g, ''))),
+        )
+        p.name = b.name?.trim() || ''
+        p.phone = b.phone?.replace(/[\s-]/g, '') || ''
+        p.language = b.language === 'ar' ? 'ar' : 'en'
+        p.currency = b.currency === 'USD' ? 'USD' : 'LYD'
+      }
       p.channel = b.channel || 'email'
       p.personal = !!b.personal
       p.consent = !!b.consent
@@ -1395,13 +1456,16 @@ export function action(c: Ctx, act: string, b: Dict<string>, back: string): stri
       return back
     case 'case': {
       const kind = b.kind
-      check(['finder', 'custom', 'team', 'support', 'submission', 'restore'].includes(kind) && b.text)
+      check(
+        ['finder', 'custom', 'team', 'support', 'submission', 'restore'].includes(kind) &&
+          b.text?.trim(),
+      )
       if (b.url) check(/^https:\/\/[a-z0-9.-]+\//i.test(b.url))
       if (b.order) own(d.orders[b.order], u)
       if (kind === 'support') {
         check(
-          b.confirmed &&
-            ['question', 'address', 'return', 'exchange'].includes(b.request) &&
+          b.confirmed === 'yes' &&
+            ['question', 'payment', 'order', 'address', 'return', 'exchange'].includes(b.request) &&
             (b.request === 'question' || b.order),
         )
         check(!b.cause || ['size', 'condition', 'color', 'delay', 'other'].includes(b.cause))
@@ -1458,7 +1522,7 @@ export function action(c: Ctx, act: string, b: Dict<string>, back: string): stri
         kind === 'submission' ? 'moderation' : 'open',
         kind === 'submission' ? now + 30 * day : 0,
       )
-      return 'account'
+      return kind === 'support' && d.cfg.authority === 'center' ? 'account?view=requests' : 'account'
     }
     case 'approve':
     case 'accept': {

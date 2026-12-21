@@ -13,6 +13,7 @@ import {
   options,
   schedules,
 } from './payments.ts'
+import { dinarEnabled, canHost } from './merchant.ts'
 import { wallet, storeCredit } from './credit.ts'
 import { book, served } from './shipping.ts'
 import { authorized, eligible, releaseInvites, restricted } from './releases.ts'
@@ -98,7 +99,7 @@ export function prices(d: Data, v: Dict<string>, bag: Item[], owner: string): Qu
         (!pre || schedules(d).full)) ||
         (c === 'LYD'
           ? options(d, route, 'ready').includes(method)
-          : d.cfg.authority !== 'center' &&
+          : (d.cfg.authority !== 'center' || canHost(d, method)) &&
             d.cfg.methods.split(',').includes(method) &&
             ['card', 'apple', 'google'].includes(method)),
       'Payment unavailable / وسيلة الدفع غير متاحة',
@@ -120,7 +121,10 @@ export function prices(d: Data, v: Dict<string>, bag: Item[], owner: string): Qu
   if (wrap === 'gift' || wrap === 'black') check(n === 1 && !split && !d.variants[bag[0].sku].equipment)
   if (wrap === 'gift')
     check(
-      n === 1 && !pre && method !== 'cod',
+      n === 1 &&
+        !pre &&
+        method !== 'cod' &&
+        !(d.cfg.authority === 'center' && ['local', 'jawwal'].includes(method)),
       'Gift needs one paid ready cap / اختار كاب واحد جاهز وادفع مسبقاً',
     )
   const lines = bag.map(({ sku, qty }) => {
@@ -563,7 +567,7 @@ export function signed(raw: string, sig: string, secret: string) {
     'Signature',
   )
 }
-export function callback(d: Data, e: Callback, now = Date.now()) {
+export function callback(d: Data, e: Callback, now = Date.now(), verifiedAttempt = '') {
   expire(d, now)
   const o = d.orders[e.order]
   check(o && o.currency === e.currency && (o.installments || !['cod', 'credit'].includes(o.method)))
@@ -581,8 +585,12 @@ export function callback(d: Data, e: Callback, now = Date.now()) {
         : undefined
     check(
       p &&
-        ['card', 'local'].includes(p.method) &&
-        d.cfg.authority !== 'center' &&
+        (d.cfg.authority === 'center'
+          ? e.method &&
+            dinarEnabled(d, e.method) &&
+            d.events[verifiedAttempt]?.kind === 'hosted request' &&
+            d.events[verifiedAttempt].data.installment === p.id
+          : ['card', 'local'].includes(p.method)) &&
         Number.isSafeInteger(e.amount) &&
         e.amount > 0,
     )
@@ -624,7 +632,7 @@ export function callback(d: Data, e: Callback, now = Date.now()) {
         reference: e.reference,
         installment: p.id,
         amount: String(e.amount),
-        method: p.method,
+        method: e.method || p.method,
       },
       e.status,
       0,
