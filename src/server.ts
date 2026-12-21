@@ -1,3 +1,4 @@
+import { ownerCommand } from './center-office.ts'
 import { openingDecision } from './opening.ts'
 import { receiptPage } from './receipt.ts'
 import { intent, startDinar, verifyDinar } from './dinar.ts'
@@ -144,6 +145,88 @@ app.use((_req, res, next) => {
     .set('X-Robots-Tag', 'noindex, nofollow')
   next()
 })
+function parcelLabel(d: Data, order: string, i: number, ar: boolean) {
+  const o = d.orders[order],
+    p = o?.parcels[i]
+  check(o && Number.isInteger(i) && p && o.status === 'confirmed')
+  const gift =
+    o.wrap === 'gift'
+      ? all(d.rows).find((r) => r.kind === 'recipient' && r.data.order === o.id && r.state === 'ready')
+      : undefined
+  if (o.wrap === 'gift') check(gift && gift.until > Date.now())
+  const dest = gift?.data || o
+  const route = gift ? d.routes[gift.data.city] : o.route
+  check(route)
+  const assign = all(d.rows).find(
+    (x) =>
+      x.kind === 'dispatch' &&
+      x.state === 'assigned' &&
+      x.data.order === o.id &&
+      x.data.parcel === String(i),
+  )
+  return [
+    o.id + ' · ' + (i + 1) + ' / ' + o.parcels.length,
+    gift ? gift.data.carrier : o.route.carrier,
+    assign?.data.driver || '',
+    ar ? route.ar : route.city,
+    dest.address,
+    dest.phone,
+    p.tracking || '',
+    collectable(o, i) ? 'COD · ' + format(collectable(o, i), o.currency, ar) : '',
+  ]
+    .filter(Boolean)
+    .map((x) => '<p dir="auto">' + e(x) + '</p>')
+    .join('')
+}
+async function ownerRefund(staff: string, role: string, b: Record<string, string>) {
+  const cfg = stripeAccount()
+  check(cfg)
+  check(staff && allow(role, 'refund') && b.reason?.trim().length >= 3)
+  const task = await tx((d) => {
+    const task = d.jobs[b.key]
+    check(
+      task &&
+        hostedPayment(d.orders[task.data.order]) &&
+        task.state === 'queued' &&
+        task.until <= Date.now() &&
+        all(d.events).some(
+          (r) =>
+            r.state === 'paid' && r.data.order === task.data.order && r.data.reference === b.reference,
+        ),
+    )
+    return task
+  })
+  const commit = await stripe(cfg).refund(task, b.reference)
+  await tx((d) => {
+    commit(d)
+    audit(d, staff, 'stripe refund', b.key, b.reason, task, d.jobs[b.key])
+  })
+}
+// Signed, short-lived server requests only. Never accept the buyer or staff cookie here.
+app.post(
+  '/api/v1/center-office',
+  express.raw({ type: 'application/json', limit: '4mb' }),
+  async (req, res) => {
+    res.set('Cache-Control', 'private,no-store')
+    if (
+      !production ||
+      !connected ||
+      !live ||
+      req.get('origin') ||
+      req.get('cookie') ||
+      !Buffer.isBuffer(req.body)
+    )
+      return res.sendStatus(403)
+    const reply = await ownerCommand(
+      connected,
+      process.env.CV021_SERVICE_SECRET || '',
+      req.body.toString(),
+      req.get('x-021-office') || '',
+      { safeImage, parcelLabel, ownerRefund },
+    )
+    res.status(reply.status).json(reply.data)
+  },
+)
 if (!production)
   app.get('/glb-loader.js', (_, res) => res.sendFile('glb-loader.js', { root: 'dist/public' }))
 if (!production) app.use(express.static('public', { maxAge: '1h', index: false }))
@@ -463,39 +546,7 @@ app.get('/:lang/cv/label/:order/:parcel', async (req, res) => {
   check(staff && allow(role, 'ship') && ['ar', 'en'].includes(req.params.lang))
   const ar = req.params.lang === 'ar',
     i = Number(req.params.parcel)
-  const label = await tx((d) => {
-    const o = d.orders[req.params.order],
-      p = o?.parcels[i]
-    check(o && Number.isInteger(i) && p && o.status === 'confirmed')
-    const gift =
-      o.wrap === 'gift'
-        ? all(d.rows).find((r) => r.kind === 'recipient' && r.data.order === o.id && r.state === 'ready')
-        : undefined
-    if (o.wrap === 'gift') check(gift && gift.until > Date.now())
-    const dest = gift?.data || o
-    const route = gift ? d.routes[gift.data.city] : o.route
-    check(route)
-    const assign = all(d.rows).find(
-      (x) =>
-        x.kind === 'dispatch' &&
-        x.state === 'assigned' &&
-        x.data.order === o.id &&
-        x.data.parcel === String(i),
-    )
-    return [
-      o.id + ' · ' + (i + 1) + ' / ' + o.parcels.length,
-      gift ? gift.data.carrier : o.route.carrier,
-      assign?.data.driver || '',
-      ar ? route.ar : route.city,
-      dest.address,
-      dest.phone,
-      p.tracking || '',
-      collectable(o, i) ? 'COD · ' + format(collectable(o, i), o.currency, ar) : '',
-    ]
-      .filter(Boolean)
-      .map((x) => '<p dir="auto">' + e(x) + '</p>')
-      .join('')
-  })
+  const label = await tx((d) => parcelLabel(d, req.params.order, i, ar))
   res.send(
     `<!doctype html><html lang="${ar ? 'ar' : 'en'}" dir="${ar ? 'rtl' : 'ltr'}"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>021</title><link rel="stylesheet" href="/style.css"><main class="label"><img class="logo" src="/logo.png" alt="021">${label}<button data-print>${ar ? 'طباعة' : 'Print'}</button></main><script src="/app.js" defer></script></html>`,
   )
@@ -949,26 +1000,7 @@ app.post('/:lang/do/:action', rateLimit({ limit: 70, windowMs: 60000 }), async (
       check(hostedPayment(order))
       return res.redirect(303, await stripe(cfg).start(order, lang))
     }
-    check(staff && allow(role, 'refund') && b.reason?.trim().length >= 3)
-    const task = await tx((d) => {
-      const task = d.jobs[b.key]
-      check(
-        task &&
-          hostedPayment(d.orders[task.data.order]) &&
-          task.state === 'queued' &&
-          task.until <= Date.now() &&
-          all(d.events).some(
-            (r) =>
-              r.state === 'paid' && r.data.order === task.data.order && r.data.reference === b.reference,
-          ),
-      )
-      return task
-    })
-    const commit = await stripe(cfg).refund(task, b.reference)
-    await tx((d) => {
-      commit(d)
-      audit(d, staff, 'stripe refund', b.key, b.reason, task, d.jobs[b.key])
-    })
+    await ownerRefund(staff, role, b)
     return res.redirect(303, '/' + lang + '/cv?tab=finance')
   }
   if (act === 'join' || act === 'backup' || act === 'recover') {
