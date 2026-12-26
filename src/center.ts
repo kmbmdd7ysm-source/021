@@ -14,7 +14,25 @@ type ResponseData = {
   version: string
   asset?: string
 }
-export function centerAdapter(origin: string, secret: string, expected: string) {
+export function centerAdapter(origin: string, secret: string, expected: string, onNotice?: () => void) {
+  // Wake the queue only after Center Vision committed a new order notice.
+  // Never schedule on a conflict, a read, or a delivery-status write.
+  function committed(updates: Cell[]) {
+    if (!onNotice) return
+    for (const cell of updates) {
+      if (cell.kind !== 'jobs') continue
+      const j = cell.body as Row
+      if (
+        j.kind === 'notice' &&
+        j.data.mailTarget &&
+        !j.data.superseded &&
+        ['queued', 'draft'].includes(j.state)
+      ) {
+        onNotice()
+        break
+      }
+    }
+  }
   async function call(request: Record<string, unknown>, nonce: string = randomUUID()) {
     const body = JSON.stringify({ ...request, tenant: '021' })
     const prefix = Date.now() + '.' + nonce
@@ -80,6 +98,7 @@ export function centerAdapter(origin: string, secret: string, expected: string) 
       const saved = await call({ action: 'apply', version, updates, deletes })
       if (saved.conflict) return { conflict: true } as const
       check(saved.ok)
+      committed(updates)
       return { ok: true, result } as const
     },
     async catalog(subject: string) {
@@ -109,7 +128,10 @@ export function centerAdapter(origin: string, secret: string, expected: string) 
         const { updates, deletes, result } = evolve(cells, fn, false)
         if (!updates.length && !deletes.length) return result
         const r = await call({ action: 'apply', version, updates, deletes })
-        if (r.ok) return result
+        if (r.ok) {
+          committed(updates)
+          return result
+        }
         check(r.conflict)
         await new Promise((resolve) => setTimeout(resolve, 25 * 2 ** i + Math.random() * 30))
       }

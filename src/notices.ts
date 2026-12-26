@@ -1,5 +1,6 @@
 import { mailEnabled, loginFor } from './customers.ts'
-import { all, check, get, type Data, type Row, type Dict } from './model.ts'
+import { centerMailEnabled } from './transactional-mail.ts'
+import { all, check, get, hash, type Data, type Row, type Dict } from './model.ts'
 import { e, field, select, type Ctx } from './ui.ts'
 const templates: Dict<[string, string]> = {
   notice: ['Order {order} · {state}', 'طلبك {order} · {state}'],
@@ -32,18 +33,26 @@ export function renderNotice(d: Data, r: Row, channel: string, lang: string) {
     received: ['Order received', 'استلمنا طلبك'],
     deposit: ['Deposit confirmed', 'تم تأكيد استلام العربون'],
     paid: ['Paid', 'تم الدفع'],
-    cod: ['Cash on delivery', 'الدفع عند الاستلام'],
+    cod: ['Order confirmed · Cash on delivery', 'تم تأكيد الطلب · الدفع عند الاستلام'],
     balance: ['Balance available for payment', 'يمكنك سداد المبلغ المتبقي الآن'],
     supplier: ['Product secured', 'أكّد المورّد توفر القطعة'],
     warehouse: ['Supplier processing', 'المورّد يجهّز القطعة'],
     inbound: ['In transit', 'في الطريق'],
     arrived: ['Arrived in Libya', 'وصلت إلى ليبيا'],
-    packing: ['Preparing delivery', 'نجهّزوا في التوصيل'],
+    packing: ['Preparing delivery', 'نجهّز طلبك للتوصيل'],
     courier: ['Out for delivery', 'مع المندوب'],
     delivered: ['Delivered', 'تم التوصيل'],
     'balance paid': ['Balance paid', 'تم سداد المبلغ المتبقي'],
     'payment received': ['Payment received', 'تم استلام الدفعة'],
     'payment rejected': ['Payment declined', 'تعذّر اعتماد الدفعة'],
+    'receipt review': ['Receipt received for review', 'استلمنا الإيصال وهو قيد المراجعة'],
+    'shipping adjusted': ['Delivery details updated', 'تم تحديث تفاصيل التوصيل'],
+    'partial cancellation': ['Part of your order was cancelled', 'تم إلغاء جزء من طلبك'],
+    delay: ['Delivery delayed', 'تأخر موعد التوصيل'],
+    returned: ['Return received', 'استلمنا المرتجع'],
+    cancelled: ['Order cancelled', 'تم إلغاء الطلب'],
+    expired: ['Reservation expired', 'انتهت مهلة الحجز'],
+    settled: ['Payment settled', 'تمت تسوية الدفعة'],
   }
   const eta =
     o && r.kind === 'notice' && o.status === 'confirmed'
@@ -61,8 +70,11 @@ export function renderNotice(d: Data, r: Row, channel: string, lang: string) {
                   o.route.days +
                   (ar ? ' توصيل · ' : ' local · ')
                 : '') +
-              o.parcelDays[i] +
-              (ar ? ' يوم' : ' days') +
+              (o.parcelDays[i] === 0
+                ? ar
+                  ? 'توصيل في نفس اليوم'
+                  : 'Same-day delivery'
+                : o.parcelDays[i] + (ar ? ' يوم' : o.parcelDays[i] === 1 ? ' day' : ' days')) +
               (!p.eta
                 ? ar
                   ? ' من تأكيد المورّد'
@@ -78,6 +90,28 @@ export function renderNotice(d: Data, r: Row, channel: string, lang: string) {
       k === 'state' ? labels[r.data.state]?.[ar ? 1 : 0] || r.data.state || '' : r.data[k] || '',
     ) + (eta ? ' · ' + eta : '')
   )
+}
+// Only new transactional events can enter the automatic queue. A later sign-in
+// or email change must never backfill old updates to a different address.
+export function bindOrderEmail(d: Data, r: Row) {
+  const order = d.orders[r.data.order]
+  if (
+    d.cfg.authority !== 'center' ||
+    order?.channel !== 'online' ||
+    order.owner !== r.owner ||
+    r.data.state === 'settled'
+  )
+    return
+  // COD checkout can create received and confirmed together. Keep the in-app
+  // timeline intact but only mail the latest unsent update for this order.
+  for (const prior of all(d.jobs)) {
+    if (prior.data.mailTarget && prior.data.order === order.id && prior.state !== 'accepted')
+      prior.data.superseded = 'yes'
+  }
+  const buyer = d.profiles[r.owner]
+  if (!buyer?.member || (buyer.channel || 'email') !== 'email') return
+  const address = loginFor(d, r.owner)?.data.email
+  if (address) r.data.mailTarget = hash(r.id + '\n' + address)
 }
 export function eligibleNotice(d: Data, r: Row) {
   const p = get(d, r.owner)
@@ -104,9 +138,14 @@ export function noticePanel(
   const mail = mailEnabled() && process.env.CV021_MODE === 'live' && d.cfg.authority === 'center'
   return (
     '<p>' +
-    (mail
-      ? t('Email requires a verified address and approval.', 'الإرسال يحتاج بريد مؤكّد واعتماد.')
-      : t('Drafts only. External sending is disabled.', 'مسودات بس. الإرسال الخارجي مقفول.')) +
+    (mail && centerMailEnabled()
+      ? t(
+          'Order updates go automatically to verified email addresses.',
+          'تُرسل تحديثات الطلبات تلقائيًا إلى عناوين البريد المؤكدة.',
+        )
+      : mail
+        ? t('Email requires a verified address and approval.', 'الإرسال يحتاج بريد مؤكّد واعتماد.')
+        : t('Drafts only. External sending is disabled.', 'مسودات بس. الإرسال الخارجي مقفول.')) +
     '</p>' +
     Object.entries(templates)
       .map(([key, copy]) =>
@@ -125,7 +164,9 @@ export function noticePanel(
       )
       .join('') +
     all(d.jobs)
-      .filter((x) => ['draft', 'sending'].includes(x.state) && eligibleNotice(d, x))
+      .filter(
+        (x) => !x.data.superseded && ['draft', 'sending'].includes(x.state) && eligibleNotice(d, x),
+      )
       .slice(-20)
       .map(
         (x) =>
@@ -134,7 +175,11 @@ export function noticePanel(
           ' · ' +
           e(renderNotice(d, x, get(d, x.owner).channel || 'email', c.lang)) +
           '</p>' +
-          (mail && x.kind === 'notice' && x.data.channel === 'email' && loginFor(d, x.owner)?.data.email
+          (mail &&
+          x.kind === 'notice' &&
+          x.data.channel === 'email' &&
+          (d.profiles[x.owner]?.channel || 'email') === 'email' &&
+          loginFor(d, x.owner)?.data.email
             ? action('dispatchNotice', x.id, '', t('Send order update', 'إرسال تحديث الطلب'))
             : ''),
       )
