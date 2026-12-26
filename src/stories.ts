@@ -6,7 +6,20 @@ import { copy as content } from './content.ts'
 import { galleryActive } from './gallery.ts'
 import { launches } from './campaign-data.ts'
 import { all, check, own, type Dict } from './model.ts'
-import { days, icon, fold, emptyState, e, field, select, shell, tick, img, type Ctx } from './ui.ts'
+import {
+  days,
+  emailLink,
+  icon,
+  fold,
+  emptyState,
+  e,
+  field,
+  select,
+  shell,
+  tick,
+  img,
+  type Ctx,
+} from './ui.ts'
 import { resolve } from './discovery.ts'
 export function stories(c: Ctx, upload: string) {
   const { t, d, u, path, q, a, form, lang, grid, models } = c
@@ -166,7 +179,9 @@ export function stories(c: Ctx, upload: string) {
       : contact
         ? t('Contact 021', 'تواصل مع 021')
         : t('How can we help?', 'كيف يمكننا مساعدتك؟')
-    const methods = e(content(d, 'contact', lang, '', c.preview))
+    const methods = [e(content(d, 'contact', lang, '', c.preview)), emailLink(c)]
+      .filter(Boolean)
+      .join('<br>')
     const terms = !Number(d.cfg.returns)
       ? t(
           'Contact us to check your order’s return eligibility.',

@@ -4,7 +4,8 @@ import { all, seed, get, row, id, type Data, type Dict } from '../src/model.ts'
 import { operate, officeView } from '../src/office.ts'
 import { context } from '../src/ui.ts'
 import { balance } from '../src/operations.ts'
-import { add, prices, proof, hold, fingerprint } from '../src/commerce.ts'
+import { add, prices, proof, hold, fingerprint, progress } from '../src/commerce.ts'
+import { commerce } from '../src/shop.ts'
 import { tillReport, tillView, retailUnits, tickets, saleLines } from '../src/till.ts'
 import { options, awaitingBank } from '../src/payments.ts'
 import { historyPanel } from '../src/payment-view.ts'
@@ -216,6 +217,71 @@ test('021 transfer instructions are private to the order. No receipt before deta
   assert.throws(() => run(d, sale(d, { method: 'bank', reference: 'tx-12345' })))
   run(d, { ...set, value: 'cod' })
   assert.deepEqual(options(d, d.routes.Tripoli, 'ready'), ['cod'])
+})
+
+test('Only a valid Libyan IBAN can omit the holder. Private details follow both installments', () => {
+  const d = fixture(),
+    u = id(),
+    iban = 'LY75000000000000000012345',
+    fields = { op: 'bank', key: '', bank: 'Fixture Bank', account: 'ly75 0000-0000 0000 0000 1234 5' }
+  run(d, { op: 'paymentChannels', key: 'methods', value: 'cod,bank' })
+  for (const account of ['LOCAL-123', 'LY751234', iban.slice(0, -1) + '6', 'LY75' + 'A'.repeat(21)])
+    assert.throws(() => run(d, { ...fields, account }))
+  assert.throws(() => run(d, { ...fields, holder: 'Test', account: 'LY00' + iban.slice(4) }))
+  assert.throws(() => run(d, fields, 'service'))
+  run(d, fields)
+  assert.equal(d.cfg.bankHolder, '')
+  assert.equal(d.cfg.bankAccount, iban)
+  assert.ok(!JSON.stringify(d.audit).includes(iban))
+  delete d.cfg.bankFlow
+  assert.ok(options(d, d.routes.Tripoli, 'initial').includes('bank'))
+  d.cfg.bankFlow = 'request'
+  const values = { method: 'bank', second: 'bank', schedule: 'split', city: 'Tripoli' }
+  add(d, u, 'C3-OS', 1)
+  const o = hold(d, u, {
+    ...values,
+    phone: '0911234567',
+    address: 'test street',
+    key: id(),
+    quote: fingerprint(prices(d, values, get(d, u).bag, u)),
+  })
+  const [deposit, rest] = o.installments!
+  const order = (owner = u, lang = 'en') =>
+    commerce(context(d, owner, lang, 'order/' + o.id, {}, ''))!
+  assert.deepEqual(o.transfer, { account: iban, bank: fields.bank, holder: '' })
+  assert.ok(order().includes('<p>Fixture Bank</p><bdi dir="ltr">' + iban + '</bdi>'))
+  assert.match(order(), /Copy IBAN/)
+  assert.match(order(u, 'ar'), /نسخ الآيبان/)
+  assert.throws(() => order(id()))
+  assert.ok(!commerce(context(d, id(), 'en', 'track', { code: o.track }, ''))!.includes(iban))
+  assert.throws(() => proof(d, u, o.id, 'too-early', rest.id))
+  for (const p of [deposit, rest]) {
+    const review = {
+      op: 'collectPart',
+      key: o.id,
+      n: String(p.amount),
+      installment: p.id,
+      reference: 'TEST-' + p.when,
+      digest: 'fixture-' + p.when,
+    }
+    assert.ok(order().includes(iban))
+    assert.throws(() => run(d, review))
+    const paid = o.paid
+    proof(d, u, o.id, review.digest, p.id)
+    assert.equal(o.paid, paid)
+    assert.ok(!order().includes(iban))
+    run(d, review)
+    assert.equal(o.paid, paid + p.amount)
+    assert.throws(() => run(d, review))
+    if (p === deposit) {
+      run(d, { ...fields, account: 'TEST-123456', holder: 'Updated', pending: 'yes' })
+      for (const stage of ['supplier', 'warehouse', 'inbound', 'arrived']) progress(d, o, 0, stage)
+    }
+  }
+  assert.ok(!order().includes(iban))
+  assert.equal(o.paid, o.total)
+  assert.equal(balance(d).accounts.Bank, o.total)
+  assert.equal(balance(d).check, 0)
 })
 
 test('021 inventory count and verified cost corrections leave previous profits and invoices intact', () => {

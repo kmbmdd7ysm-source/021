@@ -1,5 +1,6 @@
 import {
   estimate,
+  bankInstructions,
   waitingInstructions,
   paymentFields,
   breakdown,
@@ -939,7 +940,7 @@ export function commerce(c: Ctx) {
       `<div class="duo start"><div><bdi>${o.id}</bdi> · ${tr(o.status)} · ${tr(o.pay)}
 ${o.lines.map((l, i) => '<p>' + name(d.variants[l.sku]) + ' · ' + color(d.variants[l.sku].crown) + ' · ' + labelFor(c, d.variants[l.sku].size) + ' × ' + l.qty + ' · ' + (l.parcel + 1) + '</p>' + (o.status === 'confirmed' && l.phase === 'allocated' && o.lines.length > 1 ? form('cancel', '', { ...details, index: String(i) }, t('Cancel line', 'ألغِ القطعة'), 'chip') : '')).join('')}
 ${totals({ ...o, due: Math.max(0, o.paid - o.refunded) }, true)}
-${historyPanel(c, o)}${bank && pay && o.transfer ? '<section class="transfer"><h2>' + t('Bank transfer', 'تحويل مصرفي') + '</h2><p>' + e(o.transfer.bank) + ' · ' + e(o.transfer.holder) + '</p><bdi>' + e(o.transfer.account) + '</bdi><p>' + money(o.status === 'holding' ? o.due : o.total - o.paid, o.currency) + '</p></section>' : ''}
+${historyPanel(c, o)}${bank && pay && o.transfer ? '<section class="transfer"><h2>' + t('Bank transfer', 'تحويل مصرفي') + '</h2>' + bankInstructions(c, o) + '<p>' + money(o.status === 'holding' ? o.due : o.total - o.paid, o.currency) + '</p></section>' : ''}
 ${pay ? (hostedPayment(o) ? form('hosted', '', details, d.cfg.authority === 'center' ? t('Pay by card', 'الدفع بالبطاقة') : t('Open Stripe test checkout', 'الدفع التجريبي عبر Stripe')) : bank ? (needsDetails(d, o) ? waitingInstructions(c) : o.receipt ? t('Under review', 'قيد المراجعة') : form('proof', field('photo', t('Private receipt · image or single-page PDF', 'إيصال خاص · صورة أو PDF من صفحة واحدة'), '', 'file', 'required accept="image/jpeg,image/png,image/webp,application/pdf"'), details, t('Submit for review', 'أرسل للمراجعة'))) : `<p>${e(o.method)} · ${t('Sandbox', 'تجريبي')} · ${money(o.status === 'holding' ? o.due : o.total - o.paid, o.currency)}</p>${form('sandbox', '', details, t('Approve test payment', 'وافق على الدفع التجريبي'))} ${o.status === 'holding' ? form('sandbox', '', { ...details, fail: '1' }, t('Test decline', 'جرّب الرفض'), 'chip') : ''}`) : ''}
 ${o.status === 'holding' ? '<p data-time="' + o.expires + '"></p>' : ''}
 ${['holding', 'confirmed'].includes(o.status) && o.parcels.every((x) => x.stage === 'received') ? form('cancel', '', details, t('Cancel order', 'إلغاء الطلب'), 'chip') : ''}

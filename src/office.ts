@@ -1,6 +1,6 @@
 import { adjustStock, recordSale, voidSale, saleLines, tickets } from './till.ts'
 import { launchPanel, approveBatch, confirmOpening, openingForm } from './opening.ts'
-import { awaitingBank, verifyPart, payable, collectable, outstanding } from './payments.ts'
+import { awaitingBank, verifyPart, payable, collectable, outstanding, validLibyanIban } from './payments.ts'
 import { locations, pick, recount, transferUnits } from './locations.ts'
 import { asset, setStudio } from './studio.ts'
 import { noticePanel, setTemplate } from './notices.ts'
@@ -243,39 +243,40 @@ export function operate(c: Ctx, b: Dict<string>) {
     }
     case 'bankForOrder':
     case 'bank': {
+      const bank = b.bank?.trim(),
+        holder = b.holder?.trim() || ''
       check(
-        b.bank?.trim() &&
-          b.holder?.trim() &&
+        bank &&
           b.bank.length < 120 &&
-          b.holder.length < 120 &&
+          (b.holder || '').length < 120 &&
+          b.account &&
           /^[A-Za-z0-9 -]{6,48}$/.test(b.account),
       )
+      const compact = b.account.replace(/[ -]/g, '').toUpperCase()
+      const libyan = compact.startsWith('LY')
+      check(libyan ? validLibyanIban(compact) : holder)
+      const account = libyan ? compact : b.account.trim()
       if (d.cfg.authority === 'center') {
         check(
-          !/[<>\p{Cc}]/u.test(b.bank + b.holder) &&
-            b.account.replace(/[ -]/g, '').length >= 6 &&
+          !/[<>\p{Cc}]/u.test(b.bank + (b.holder || '')) &&
+            compact.length >= 6 &&
             ((d.cfg.bankFlow !== 'request' && !d.cfg.gallery) || /\d/.test(b.account)),
         )
         if (op === 'bankForOrder') {
           check(o && awaitingBank(o) && d.cfg.bankFlow === 'request')
-          o.transfer = { bank: b.bank.trim(), holder: b.holder.trim(), account: b.account.trim() }
-          after = { order: o.id, ending: b.account.slice(-4) }
+          o.transfer = { bank, holder, account }
+          after = { order: o.id, ending: account.slice(-4) }
           break
         }
       }
       check(op === 'bank')
-      d.cfg.bankName = b.bank.trim()
-      d.cfg.bankHolder = b.holder.trim()
-      d.cfg.bankAccount = b.account.trim()
+      d.cfg.bankName = bank
+      d.cfg.bankHolder = holder
+      d.cfg.bankAccount = account
       if (d.cfg.authority === 'center' && b.pending === 'yes')
         for (const order of all(d.orders))
-          if (awaitingBank(order))
-            order.transfer = {
-              bank: d.cfg.bankName,
-              holder: d.cfg.bankHolder,
-              account: d.cfg.bankAccount,
-            }
-      after = { bank: b.bank, ending: b.account.slice(-4) }
+          if (awaitingBank(order)) order.transfer = { bank, holder, account }
+      after = { bank, ending: account.slice(-4) }
       break
     }
     case 'studio':
@@ -767,6 +768,14 @@ export function officeView(c: Ctx, journal = false) {
       ),
     )
   const opt = (name: string, label: string, val = '') => field(name, label, val, 'text', '')
+  const bankFields = () =>
+    field('bank', t('Bank', 'المصرف'), d.cfg.bankName) +
+    opt(
+      'holder',
+      t('Account holder (optional for a Libyan IBAN)', 'اسم صاحب الحساب (اختياري للآيبان الليبي)'),
+      d.cfg.bankHolder,
+    ) +
+    field('account', t('Account or IBAN', 'رقم الحساب أو الآيبان'), d.cfg.bankAccount)
   const count = (label: string, val = '0', k = 'n') => field(k, label, val, 'number', 'required min="0"')
   const amount = count(t('Minor units', 'بالوحدة الصغرى')),
     currency = select('currency', t('Currency', 'العملة'), ['LYD', 'USD'])
@@ -1075,9 +1084,7 @@ export function officeView(c: Ctx, journal = false) {
           ? action(
               'bankForOrder',
               k,
-              field('bank', t('Bank', 'المصرف'), d.cfg.bankName) +
-                field('holder', t('Account holder', 'اسم صاحب الحساب'), d.cfg.bankHolder) +
-                field('account', t('Account or IBAN', 'رقم الحساب أو الآيبان'), d.cfg.bankAccount),
+              bankFields(),
               t('Provide bank details for this order only', 'إضافة بيانات التحويل لهذا الطلب فقط'),
             )
           : '') +
@@ -2030,9 +2037,7 @@ export function officeView(c: Ctx, journal = false) {
       action(
         'bank',
         '',
-        field('bank', t('Bank', 'المصرف'), d.cfg.bankName) +
-          field('holder', t('Account holder', 'اسم صاحب الحساب'), d.cfg.bankHolder) +
-          field('account', t('Account or IBAN', 'رقم الحساب أو الآيبان'), d.cfg.bankAccount) +
+        bankFields() +
           (d.cfg.authority === 'center'
             ? tick(
                 'pending',

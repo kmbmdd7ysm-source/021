@@ -8,6 +8,7 @@ import {
   payable,
   schedules,
   unpaid,
+  validLibyanIban,
 } from './payments.ts'
 import { days, e, field, fold, icon, select, type Ctx } from './ui.ts'
 import { canHost, dinarEnabled } from './merchant.ts'
@@ -259,6 +260,14 @@ export const waitingInstructions = ({ t }: Ctx) =>
     'بانتظار بيانات المصرف. افتح طلبك مجددًا للاطّلاع على التعليمات. حوّل المبلغ بعد ظهور الحساب هنا، ثم ارفع الإيصال للمراجعة.',
   ) +
   '</p>'
+export function bankInstructions({ u, t }: Ctx, o: Order) {
+  check(o.owner === u && o.transfer)
+  const { bank, holder, account } = o.transfer
+  const copy = validLibyanIban(account)
+    ? ` <button type="button" class="under" data-copy-iban hidden>${t('Copy IBAN', 'نسخ الآيبان')}</button>`
+    : ''
+  return `<p>${e(bank)}${holder ? ' · ' + e(holder) : ''}</p><bdi dir="ltr">${e(account)}</bdi>${copy}`
+}
 export function historyPanel(c: Ctx, o: Order) {
   const { d, u, t, lang, form, money } = c
   check(o.owner === u)
@@ -332,15 +341,7 @@ export function historyPanel(c: Ctx, o: Order) {
           ) +
           '</p>'
       if (available && p.method === 'bank' && p.status !== 'review') {
-        if (o.transfer)
-          actions +=
-            '<p>' +
-            e(o.transfer.bank) +
-            ' · ' +
-            e(o.transfer.holder) +
-            ' · <bdi>' +
-            e(o.transfer.account) +
-            '</bdi></p>'
+        if (o.transfer) actions += bankInstructions(c, o)
         actions += needsDetails(d, o)
           ? waitingInstructions(c)
           : form(

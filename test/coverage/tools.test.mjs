@@ -103,7 +103,7 @@ test('Client-side product tools', async (t) => {
       await drag(p, 'canvas')
       await upload(p, 'tonal')
       await p.waitForFunction(() =>
-        /Uncertain|غير مؤكدة/.test(document.querySelector('#likely').textContent),
+        /Uncertain\. Try a closer crop\.|تعذّر تحديد اللون بدقة\. جرّب صورة أوضح\./.test(document.querySelector('#likely').textContent),
       )
       await collect()
       await p.evaluate(() => {

@@ -201,7 +201,7 @@ test('Local graphics and privacy lifecycle', async (t) => {
         window.denied = true
         await document.querySelector('[data-start]').onclick()
       })
-      assert.match(await p.locator('#cameraState').innerText(), /مش متاحة/)
+      assert.match(await p.locator('#cameraState').innerText(), /الكاميرا غير متاحة\. يمكنك تجربة الصورة النموذجية\./)
     },
   )
 

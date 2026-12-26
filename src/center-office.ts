@@ -79,7 +79,7 @@ async function image(gateway: Gateway, path: string) {
     const r = all(d.rows).find((x) => x.kind === kind && x.link === token && x.until > Date.now())
     check(r && (kind === 'tag' ? r.state !== 'revoked' : r.state === 'approved'))
   })
-  const origin = process.env.CV021_PASSPORT_ORIGIN || 'https://cv-021.vercel.app'
+  const origin = process.env.CV021_PASSPORT_ORIGIN || 'https://www.021brandly.com'
   check(new URL(origin).protocol === 'https:' && new URL(origin).origin === origin)
   return QRCode.toDataURL(origin + (kind === 'tag' ? '/tap/' : '/en/' + kind + '/') + token, {
     width: 384,
