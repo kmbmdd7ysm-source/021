@@ -17,6 +17,11 @@ import { dinarEnabled } from './merchant.ts'
 import { confirm, note, post, refund } from './commerce.ts'
 
 export const methods = ['card', 'local', 'bank', 'cod']
+export function validLibyanIban(account: string) {
+  if (!/^LY\d{23}$/.test(account)) return false
+  // ISO 13616: move LY00 to the end, with L = 21 and Y = 34.
+  return BigInt(account.slice(2, 4)) === 98n - (BigInt(account.slice(4) + '213400') % 97n)
+}
 export const depositRate = (d: Data) => Number(d.cfg.deposit) || 50
 export const schedules = (d: Data) => ({
   split: d.cfg.splitPayment !== 'off',
@@ -48,7 +53,8 @@ export function options(d: Data, r: Route, kind: 'initial' | 'balance' | 'ready'
     // The signed Center adapter accepts only supported live methods. Demo credentials never unlock it.
     if (a.authority === 'center')
       return m === 'bank'
-        ? a.bankFlow === 'request' || !!(a.bankName && a.bankHolder && a.bankAccount)
+        ? a.bankFlow === 'request' ||
+            !!(a.bankName && a.bankAccount && (a.bankHolder || validLibyanIban(a.bankAccount)))
         : dinarEnabled(d, m)
     return true
   })

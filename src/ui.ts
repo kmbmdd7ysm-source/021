@@ -15,6 +15,7 @@ import {
   type Dict,
   type Variant,
 } from './model.ts'
+import { supportEmail } from './support-email.ts'
 import { shapes } from './icons.ts'
 export const e = (s: unknown = '') =>
   String(s)
@@ -257,6 +258,10 @@ export function visibleSection(c: Ctx, path: string) {
       return true
   }
 }
+export function emailLink(c: Ctx) {
+  const email = supportEmail(c.d)
+  return email ? `<a href="mailto:${e(email)}" dir="ltr">${e(email)}</a>` : ''
+}
 export function shell(c: Ctx, title: string, html: string, home = false) {
   const { path, t, ar, a, lang, p, q } = c
   const customer = path !== 'cv' && !path.startsWith('cv/')
@@ -301,11 +306,12 @@ export function shell(c: Ctx, title: string, html: string, home = false) {
       .filter(([href]) => visibleSection(c, href))
       .map(([k, en, arabic]) => a(k, t(en, arabic)))
       .join('')
-  const group = (title: string, items: string[][]) =>
+  const group = (title: string, items: string[][], extra = '') =>
     '<details class="footGroup" open><summary>' +
     title +
     '</summary><div>' +
     links(items) +
+    extra +
     '</div></details>'
   const footer =
     group(t('Shop', 'تسوّق'), [
@@ -317,6 +323,7 @@ export function shell(c: Ctx, title: string, html: string, home = false) {
     group(
       t('Customer care', 'خدمة العملاء'),
       service.filter((x) => !['story', 'policies'].includes(x[0])),
+      customer ? emailLink(c) : '',
     ) +
     group(t('About 021', 'عن 021'), [
       ...service.filter((x) => ['story', 'policies'].includes(x[0])),

@@ -50,6 +50,19 @@
     timer = setTimeout(() => (msg.hidden = true), action ? 5400 : 3200)
   }
   window.shopMessage = message
+  for (const button of $$('[data-copy-iban]')) {
+    const iban = button.previousElementSibling
+    button.hidden = false
+    button.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(iban.textContent)
+        message(t('IBAN copied', 'تم نسخ الآيبان'))
+      } catch {
+        window.getSelection()?.selectAllChildren(iban)
+        message(t('Copy the selected IBAN manually.', 'انسخ الآيبان المحدد يدويًا.'))
+      }
+    }
+  }
   const undo = (text, run) => {
     const button = el('button', '', t('Undo', 'تراجع'))
     button.onclick = () => {

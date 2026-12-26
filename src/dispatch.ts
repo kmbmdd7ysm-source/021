@@ -1,3 +1,4 @@
+import { supportEmail } from './support-email.ts'
 import { all, check, hash, type Data } from './model.ts'
 import { loginFor, mailEnabled } from './customers.ts'
 import { allow, audit } from './operations.ts'
@@ -22,7 +23,8 @@ export async function sendNotice(tx: Tx, staff: string, role: string, job: strin
       email = loginFor(d, j.owner)?.data.email
     check(email && (buyer.channel || 'email') === 'email' && d.orders[j.data.order]?.owner === j.owner)
     const text = renderNotice(d, j, 'email', buyer.language || 'ar')
-    const fingerprint = hash(email + '\n' + text)
+    const replyTo = supportEmail(d)
+    const fingerprint = hash(email + '\n' + text + (replyTo ? '\n' + replyTo : ''))
     if (j.state === 'sending')
       check(j.data.fingerprint === fingerprint && Date.now() - Number(j.data.sending) < 23 * 3600000)
     else {
@@ -31,7 +33,7 @@ export async function sendNotice(tx: Tx, staff: string, role: string, job: strin
       j.state = 'sending'
       audit(d, staff, 'send notice', job, reason, 'draft', 'sending')
     }
-    return { text, email, fingerprint }
+    return { text, email, fingerprint, replyTo }
   })
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
@@ -45,6 +47,7 @@ export async function sendNotice(tx: Tx, staff: string, role: string, job: strin
     body: JSON.stringify({
       from: process.env.CV021_MAIL_FROM,
       to: [pending.email],
+      ...(pending.replyTo ? { reply_to: pending.replyTo } : {}),
       subject: '021 · Order / طلب',
       text: pending.text,
     }),

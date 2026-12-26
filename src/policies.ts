@@ -46,8 +46,8 @@ export function policyPage(c: Ctx) {
       `عند الدفع على دفعتين، يبلغ العربون ${rate}% من قيمة القطع المحجوزة ويستحق المبلغ المتبقي (${100 - rate}%) في الموعد الموضح في طلبك. تظهر رسوم التوصيل والرسوم الأخرى بشكل منفصل. اختر وسيلة الدفع المناسبة للرصيد المتبقي، أو ادفع المبلغ كاملاً إذا توفر هذا الخيار.`,
     ),
     t(
-      'Follow the payment instructions in your order. We record cash payments after collection. For a bank transfer, use the beneficiary shown, include your order reference and upload the receipt privately. We confirm payment after verifying the transfer.',
-      'اتبع تعليمات الدفع في طلبك. نسجّل الدفعات النقدية بعد التحصيل. للتحويل المصرفي، استخدم بيانات المستفيد المعروضة وأدرج رقم الطلب مرجعاً للحوالة. ارفع الإيصال عبر القناة الخاصة. تبقى الحوالة قيد المراجعة حتى التحقق من استلامها.',
+      'We record cash payments after collection. For bank transfers, use only the account shown in your order. Include your order number as the transfer reference and upload the receipt on the order page. We confirm payment after verifying the transfer.',
+      'نسجّل الدفعات النقدية بعد التحصيل. للتحويل المصرفي، استخدم الحساب الظاهر في طلبك فقط. أدرج رقم الطلب مرجعًا للحوالة وارفع الإيصال في صفحة الطلب. نؤكد الدفع بعد التحقق من استلام الحوالة.',
     ),
     t(
       'Open your order to cancel an eligible item before fulfillment. If cancellation is unavailable, send the order number to support. A cancellation request alone does not confirm a refund.',
