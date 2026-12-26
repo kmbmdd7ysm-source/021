@@ -2,6 +2,9 @@ import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import { all, check, day, get, hash, id, row, type Data, type Dict } from './model.ts'
 import { mergeCustomer } from './contracts.ts'
 import { outstanding } from './payments.ts'
+import { mailEnabled, sendAccountEmail } from './transactional-mail.ts'
+
+export { mailEnabled }
 
 type Tx = <T>(fn: (d: Data) => T) => Promise<T>
 const denied = 'Check your sign-in details / راجع بيانات الدخول'
@@ -49,43 +52,51 @@ async function createSecret(password: string) {
   const salt = randomBytes(24).toString('base64url')
   return { salt, passwordHash: (await derive(password, salt)).toString('hex') }
 }
-export function mailEnabled() {
-  return (
-    !!process.env.CV021_RESEND_KEY &&
-    /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(process.env.CV021_MAIL_FROM || '')
-  )
-}
-async function sendCode(email: string, code: string, language: string, reset: boolean) {
-  const ar = language === 'ar'
-  const subject = reset
-    ? ar
-      ? 'تغيير كلمة مرور 021'
-      : 'Reset your 021 password'
-    : ar
-      ? 'تأكيد بريدك في 021'
-      : 'Verify your 021 email'
-  const result = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      authorization: 'Bearer ' + process.env.CV021_RESEND_KEY,
-      'content-type': 'application/json',
-    },
-    body: JSON.stringify({
-      from: process.env.CV021_MAIL_FROM,
-      to: [email],
-      subject,
-      text: ar
-        ? 'الرمز صالح لمدة 15 دقيقة. لا تشاركه مع أي شخص.\n' + code
-        : 'Your single-use code expires in 15 minutes. Do not share it.\n' + code,
-    }),
-    redirect: 'error',
-    signal: AbortSignal.timeout(8000),
-  })
+function address(value: string) {
+  const email = normalize(value)
   check(
-    result.ok && typeof (await result.json()).id === 'string',
-    'Email delivery unavailable / تعذّر إرسال البريد',
+    email.length <= 254 &&
+      /^[a-z0-9_+%.'-]{1,64}@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(email) &&
+      !email.includes('..') &&
+      !email.startsWith('.') &&
+      !email.includes('.@'),
+    'Enter a valid email address / أدخل بريداً إلكترونياً صحيحاً',
   )
+  return email
 }
+
+// Reserve the code in the same transaction as the new account. Network calls must
+// happen only after commit because Center Vision may replay a transaction.
+function reserveCode(d: Data, owner: string, email: string, reset: boolean) {
+  const purpose = reset ? 'password' : 'verify'
+  const prior = all(d.rows).filter(
+    (x) =>
+      x.kind === 'email code' &&
+      x.data.purpose === purpose &&
+      (x.owner === owner || x.data.email === email),
+  )
+  const now = Date.now()
+  if (prior.some((x) => x.at > now - 60000)) return
+  if (!reset && lookup(d, email)) return
+  for (const item of prior) if (item.owner === owner || item.until <= now) delete d.rows[item.id]
+  const code = id()
+  row(d, 'email code', owner, { purpose, email, digest: hash(code) }, 'active', now + 900000)
+  return code
+}
+
+async function deliverCode(email: string, code: string | undefined, lang: string, reset: boolean) {
+  if (code) {
+    try {
+      await sendAccountEmail(email, code, lang, reset)
+    } catch {
+      // Keep the just-created session usable even during provider outages. The
+      // recovery response must not expose whether this address has an account.
+      if (!reset) return 'account?view=security&verify=retry'
+    }
+  }
+  return reset ? 'account?forgot=sent' : 'account?view=security&verify=1'
+}
+
 export const accountActions = new Set([
   'register-account',
   'login',
@@ -126,8 +137,9 @@ export async function accountAction(
       !token && /^[\p{L}\d][\p{L}\d_.-]{2,39}$/u.test(login),
       'Choose a unique username / اختر اسم مستخدم فريداً',
     )
+    const email = mailEnabled() && b.email !== undefined ? address(b.email) : ''
     const credentials = await createSecret(b.password)
-    return tx((d) => {
+    const registered = await tx((d) => {
       check(!lookup(d, login) && !get(d, u).member, 'Choose another username / اختر اسم مستخدم آخر')
       const owner = id()
       const p = get(d, owner)
@@ -136,30 +148,21 @@ export async function accountAction(
       p.currency = 'LYD'
       row(d, 'identity', owner, { username: login, ...credentials }, 'active')
       mergeCustomer(d, u, owner)
-      return { path: security, token: open(d, owner) }
+      return { token: open(d, owner), code: email ? reserveCode(d, owner, email, false) : undefined }
     })
+    const path = email ? await deliverCode(email, registered.code, lang, false) : security
+    return { path, token: registered.token }
   }
   if (act === 'send-code' || act === 'forgot') {
     const reset = act === 'forgot'
     check(mailEnabled())
-    const email = normalize(b.email)
-    check(email.length <= 254 && /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email))
-    const code = id(),
-      purpose = reset ? 'password' : 'verify'
-    const deliver = await tx((d) => {
+    const email = address(b.email)
+    const code = await tx((d) => {
       const identity = reset ? lookup(d, email) : authenticated(d)
-      if (!identity || (!reset && lookup(d, email))) return false
-      const owner = identity.owner
-      const prior = all(d.rows).filter(
-        (x) => x.owner === owner && x.kind === 'email code' && x.data.purpose === purpose,
-      )
-      if (prior.some((x) => x.at > Date.now() - 60000)) return false
-      for (const item of prior) delete d.rows[item.id]
-      row(d, 'email code', owner, { purpose, email, digest: hash(code) }, 'active', Date.now() + 900000)
-      return true
+      if (!identity || (reset && identity.data.email !== email)) return
+      return reserveCode(d, identity.owner, email, reset)
     })
-    if (deliver) await sendCode(email, code, lang, reset)
-    return { path: reset ? 'account?forgot=1' : security, token }
+    return { path: await deliverCode(email, code, lang, reset), token }
   }
   if (act === 'verify-email')
     return tx((d) => {
@@ -169,7 +172,8 @@ export async function accountAction(
           x.owner === u &&
           x.kind === 'email code' &&
           x.data.purpose === 'verify' &&
-          x.data.digest === hash(b.code || '') &&
+          x.state === 'active' &&
+          x.data.digest === hash(b.code?.trim() || '') &&
           x.until > Date.now(),
       )
       check(code && !lookup(d, code.data.email), denied)
@@ -190,7 +194,10 @@ export async function accountAction(
       )
       check(code, denied)
       const r = loginFor(d, code.owner)
-      check(r, denied)
+      check(
+        r && (code.kind === 'recovery' || (r.data.email && r.data.email === code.data.email)),
+        denied,
+      )
       Object.assign(r.data, credentials)
       invalidate(d, r.owner)
       return { path: 'account?reset=1', token: '' }

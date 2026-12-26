@@ -4,7 +4,9 @@ import { receiptPage } from './receipt.ts'
 import { intent, startDinar, verifyDinar } from './dinar.ts'
 import { dinarMerchant } from './merchant.ts'
 import { switchMethod, part, collectable, outstanding, payable } from './payments.ts'
-import { sendNotice } from './dispatch.ts'
+import { waitUntil } from '@vercel/functions'
+import { drainNotices, sendNotice } from './dispatch.ts'
+import { centerMailEnabled } from './transactional-mail.ts'
 import { accountAction, accountActions, sessionOwner } from './customers.ts'
 import { publishedPhoto, edition } from './gallery.ts'
 import { browseRoute, browseVisit } from './browse.ts'
@@ -64,7 +66,9 @@ const {
   remote: stage,
 } = mode(process.env)
 const connected = center
-  ? centerAdapter(center, process.env.CV021_SERVICE_SECRET!, live ? 'live' : 'prelaunch')
+  ? centerAdapter(center, process.env.CV021_SERVICE_SECRET!, live ? 'live' : 'prelaunch', () => {
+      if (centerMailEnabled()) waitUntil(drainNotices(tx))
+    })
   : undefined
 const customers = new WeakMap<express.Request, { owner: string; token: string }>()
 const root = process.env.TEST_LAB === '1' ? 'runtime/test' : 'runtime/021'
@@ -202,6 +206,30 @@ async function ownerRefund(staff: string, role: string, b: Record<string, string
     audit(d, staff, 'stripe refund', b.key, b.reason, task, d.jobs[b.key])
   })
 }
+// A scheduled, signed wake-up can only process the existing queue. No recipient
+// or content is accepted from this request.
+app.post('/api/v1/center-mail/drain', async (req, res) => {
+  res.set('Cache-Control', 'private,no-store')
+  const proof = /^(\d{13})\.([a-f0-9]{64})$/.exec(req.get('x-021-mail') || '')
+  if (
+    !production ||
+    !connected ||
+    !live ||
+    !centerMailEnabled() ||
+    req.get('origin') ||
+    req.get('cookie') ||
+    !proof ||
+    Math.abs(Date.now() - Number(proof[1])) > 30000
+  )
+    return res.sendStatus(403)
+  try {
+    signed('021/drain/v1.' + proof[1], proof[2], process.env.CV021_MAIL_SECRET!)
+  } catch {
+    return res.sendStatus(403)
+  }
+  await drainNotices(tx)
+  res.sendStatus(204)
+})
 // Signed, short-lived server requests only. Never accept the buyer or staff cookie here.
 app.post(
   '/api/v1/center-office',

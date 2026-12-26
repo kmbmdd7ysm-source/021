@@ -1,5 +1,17 @@
 import { loginFor, mailEnabled } from './customers.ts'
+import { all } from './model.ts'
 import { e, field, fold, select, tick, type Ctx } from './ui.ts'
+const emailField = (label: string, value = '') =>
+  field(
+    'email',
+    label,
+    value,
+    'email',
+    'required dir="ltr" maxlength="254" autocomplete="email" autocapitalize="none"',
+  )
+const codeAttrs =
+  'required dir="ltr" autocomplete="one-time-code" autocapitalize="none" spellcheck="false"'
+
 const password = (c: Ctx, name = 'password', fresh = false) =>
   field(
     name,
@@ -45,6 +57,7 @@ export function signIn(c: Ctx) {
           'text',
           'required minlength="3" maxlength="40" autocomplete="username"',
         ) +
+          (mailEnabled() ? emailField(t('Email address', 'البريد الإلكتروني')) : '') +
           password(c, 'password', true) +
           a('policies', t('Privacy & terms', 'الخصوصية والشروط'), 'under'),
         {},
@@ -57,11 +70,19 @@ export function signIn(c: Ctx) {
       (mailEnabled()
         ? form(
             'forgot',
-            field('email', t('Verified email', 'البريد المؤكّد'), '', 'email'),
+            emailField(t('Verified email', 'البريد المؤكّد')),
             {},
             t('Request a code', 'طلب رمز'),
           )
         : '') +
+        (q.forgot === 'sent' && mailEnabled()
+          ? '<p role="status">' +
+            t(
+              'If this email is verified, check your inbox for a code valid for 15 minutes. You can request another in one minute.',
+              'إذا كان البريد مؤكّداً، راجع صندوق الوارد. رمز الاسترجاع صالح لمدة 15 دقيقة، ويمكنك طلب رمز جديد بعد دقيقة.',
+            ) +
+            '</p>'
+          : '') +
         form(
           'reset-password',
           field(
@@ -69,7 +90,7 @@ export function signIn(c: Ctx) {
             t('One-time recovery code', 'رمز الاسترجاع لمرة واحدة'),
             '',
             'password',
-            'required autocomplete="one-time-code"',
+            codeAttrs,
           ) + password(c, 'password', true),
           {},
           t('Reset password', 'تعيين كلمة مرور جديدة'),
@@ -83,33 +104,50 @@ export function securityControls(c: Ctx) {
   const { d, u, form, t } = c
   const user = loginFor(d, u)
   if (!user) return ''
+  const pending = all(d.rows).find(
+    (x) =>
+      x.owner === u &&
+      x.kind === 'email code' &&
+      x.data.purpose === 'verify' &&
+      x.state === 'active' &&
+      x.until > Date.now(),
+  )
+  const verifying = !!(pending || c.q.verify)
+  const send = form(
+    'send-code',
+    emailField(t('Your email', 'بريدك الإلكتروني'), pending?.data.email),
+    {},
+    verifying ? t('Resend code', 'إعادة إرسال الرمز') : t('Send code', 'أرسل الرمز'),
+  )
+  const verify = form(
+    'verify-email',
+    field('code', t('Verification code', 'رمز التأكيد'), '', 'text', codeAttrs),
+    {},
+    t('Verify', 'تأكيد'),
+  )
+  const prompt =
+    c.q.verify === 'retry'
+      ? t(
+          'We couldn’t confirm delivery. Request a new code in one minute.',
+          'تعذّر تأكيد الإرسال. اطلب رمزاً جديداً بعد دقيقة.',
+        )
+      : t(
+          'Check your inbox. Enter the code within 15 minutes. If it hasn’t arrived, check the address and try again after one minute.',
+          'راجع بريدك وأدخل رمز التأكيد خلال 15 دقيقة. إذا لم يصلك الرمز، تأكّد من العنوان وأعد المحاولة بعد دقيقة.',
+        )
   const address = mailEnabled()
     ? fold(
         t('Verify email', 'تأكيد البريد الإلكتروني'),
-        form(
-          'send-code',
-          field('email', t('Your email', 'بريدك الإلكتروني'), '', 'email'),
-          {},
-          t('Send code', 'أرسل الرمز'),
-        ) +
-          form(
-            'verify-email',
-            field(
-              'code',
-              t('Verification code', 'رمز التأكيد'),
-              '',
-              'text',
-              'required autocomplete="one-time-code"',
-            ),
-            {},
-            t('Verify', 'تأكيد'),
-          ),
+        verifying ? '<p role="status">' + prompt + '</p>' + verify + send : send + verify,
+        verifying,
       )
     : ''
   return (
     '<p dir="auto">' +
     e(user.data.username) +
-    (user.data.email ? ' · ' + e(user.data.email) : '') +
+    (user.data.email
+      ? ' · ' + t('Verified email', 'البريد المؤكّد') + ' <bdi dir="ltr">' + e(user.data.email) + '</bdi>'
+      : '') +
     '</p>' +
     address +
     fold(

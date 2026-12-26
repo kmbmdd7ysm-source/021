@@ -1,3 +1,4 @@
+import { bindOrderEmail } from './notices.ts'
 import { needsDetails } from './payments.ts'
 import {
   plan,
@@ -270,7 +271,8 @@ export function add(d: Data, u: string, sku: string, delta: number) {
 }
 export function note(d: Data, o: Order, state: string, at = Date.now()) {
   row(d, 'order', o.owner, { order: o.id }, state, 0, 'events', at)
-  row(d, 'notice', o.owner, { order: o.id, state, attempt: '0' }, 'queued', 0, 'jobs', at)
+  const update = row(d, 'notice', o.owner, { order: o.id, state, attempt: '0' }, 'queued', 0, 'jobs', at)
+  bindOrderEmail(d, update)
 }
 export function hold(d: Data, u: string, v: Dict<string>, now = Date.now()) {
   expire(d, now)
@@ -689,7 +691,8 @@ export function proof(d: Data, u: string, order: string, digest: string, key = '
     const eligible = o.installments.filter(
       (p) => p.method === 'bank' && payable(o, p) && p.status !== 'review',
     )
-    return submitProof(d, o, key || (eligible.length === 1 ? eligible[0].id : ''), digest)
+    submitProof(d, o, key || (eligible.length === 1 ? eligible[0].id : ''), digest)
+    return note(d, o, 'receipt review')
   }
   check(
     (o.status === 'holding' || (o.status === 'confirmed' && o.pay === 'deposit' && o.paid < o.total)) &&
@@ -708,6 +711,7 @@ export function proof(d: Data, u: string, order: string, digest: string, key = '
   )
   o.receipt = digest
   o.pay = 'review'
+  note(d, o, 'receipt review')
 }
 export const journey = [
   'received',
